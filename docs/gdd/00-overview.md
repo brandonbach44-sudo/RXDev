@@ -268,7 +268,7 @@ Ascension 1 needs Rebirth 25; every later Ascension needs Rebirth 10, so later A
 
 ### Rebirth Tokens and shop
 
-Tokens earned equal the tier number of the best gem found this run (Common 1 through Celestial 9) plus 1 per cave cleared. Tokens buy leveled upgrades that make the next run faster:
+Tokens earned equal the tier number of the best gem found this run (Common 1 through Celestial 9) plus 1 per cave opened (about 10 at Rebirth 1, 20 at Rebirth 25). Tokens buy leveled upgrades that make the next run faster:
 
 - Starting Cash and Head Start (begin with a better pickaxe)
 - Swift Climb (pickaxes cost less to re-buy after a rebirth)
@@ -313,7 +313,10 @@ Cash is the main loop currency. Gems have a second life as inventory, which keep
 | --- | --- | --- |
 | Cash | Selling gems | Pickaxes, upgrades, cave fees, respecs, rebirth cost |
 | Gems (inventory) | Mining, drones | Collection book, forging, sockets, drone fuel, recutting fakes |
-| Prisms | Quests, achievements, events, battle pass | Cosmetics, companions, potions |
+| Prisms | Quests, requests, the streak, wheels, achievements, battle pass | Cosmetics, the Magnet charm, speed and XP potions, a companion of the week, streak shields |
+| Gem Dust | The Grinder, shattered gems, wheels | Enchanting, polishing, Awakening |
+| Mutation Essence | Guardians, higher wheels | Infusing mutations |
+| Guardian Shards | Guardian fights | Relic pickaxes, trophies, summon totems |
 | Rebirth Tokens | Rebirth | Rebirth shop |
 | Robux | Real money | Shop items and passes only |
 

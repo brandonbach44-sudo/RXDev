@@ -13,6 +13,7 @@ python3 player_sim.py 300      # 300 rock-by-rock players through the first run 
 python3 full_player_sim.py     # 60 players from day 1 to Ascension 10 (about 3 minutes)
 python3 calibrate_run1.py      # re-tune first-run prices to the median player (about 1 minute)
 python3 completion2.py         # hours to finish each cave's gem page
+python3 currencies.py          # earn rates and prices for the non-coin currencies
 python3 celebration.py --luau  # reveal-level cash cutoffs, as a Luau config module
 ```
 
@@ -30,6 +31,7 @@ python3 celebration.py --luau  # reveal-level cash cutoffs, as a Luau config mod
 | `median_check.py` | Median versus average income per hour (prices target the median player) |
 | `calibrate_run1.py` | Tunes `RUN1_CAL` in `journey3.py` so the median player hits each minute target |
 | `completion2.py` | Coupon-collector time to complete each cave, with prized gems |
+| `currencies.py` | Prisms, Gem Dust, Rebirth Tokens, Mutation Essence and Guardian Shards: earn rates on the simulated journey, prices and timing checks |
 | `celebration.py` | Celebration (reveal) level cutoffs by cave and luck |
 | `tests.py` | Validation suite: odds sum to 1, Monte Carlo matches the formula, prices rise, pacing lands in its windows |
 

@@ -48,7 +48,7 @@ joins. Day 7 is the big one. Breaking the streak restarts the calendar at day 1.
 
  1               Iron Roll and a Luck Potion
 
- 2               Stone Geode and Gem Dust
+ 2               Stone Geode and 500 Gem Dust
 
  3               10 minutes of income
 
@@ -60,7 +60,7 @@ joins. Day 7 is the big one. Breaking the streak restarts the calendar at day 1.
 
  7               Streak Chest: 30 minutes of income, a Diamond
                  Roll (a Mythic Roll from week 3 of the streak on)
-                 and 1 Streak Token
+                 and 300 Prisms
 
 3. Wheel jackpots. +5% jackpot chance on every wheel per streak day, up to +35% at 7
 days.
@@ -82,13 +82,13 @@ days.
  100 days     "Unbreakable" title and the Eternal Flame pickaxe
               skin
 
-Streak Tokens (one per Streak Chest) are spent at the Notice Board on cosmetics, a
-Streak Shield, or an extra Daily Request.
+Streak Chest Prisms go to the Prism shop like any other Prisms: cosmetics, a Streak
+Shield or an extra Daily Request (prices on Numbers and Balance).
 
 Missing a day:
 
    One free Streak Shield a week covers one missed day automatically, with a short
-   notice: "Your shield saved your 12-day streak." Extra shields cost 3 Streak Tokens
+   notice: "Your shield saved your 12-day streak." Extra shields cost 1,000 Prisms
    (never Robux), and a player can hold at most 2.
    With no shield, the streak is halved, not reset (a 20-day streak becomes 10), so a long
    streak never feels lost in one day. The calendar restarts at day 1.
@@ -115,7 +115,7 @@ Copper Wheel
 
  1 minute of income                          30%
 
- Gem Dust                                    20%
+ 150 Gem Dust                                20%
 
  3 Stone Rolls                               15%
 
@@ -143,9 +143,9 @@ Silver Wheel
 
  Crystal Geode                                    12%
 
- 100 Prisms                                       12%
+ 50 Prisms                                        12%
 
- Large Gem Dust bag                               10%
+ 1,500 Gem Dust                                   10%
 
  XP Potion                                        6%
 
@@ -165,7 +165,7 @@ Gold Wheel
 
  Variant Polish                                  10%
 
- 300 Prisms                                      10%
+ 150 Prisms                                      10%
 
  Prize                                           Chance
 
@@ -189,7 +189,7 @@ Diamond Wheel
 
  3 Star Geodes             11%
 
- 1,000 Prisms              10%
+ 400 Prisms                10%
 
  Jackpot: Celestial Roll   5%
 
@@ -207,7 +207,7 @@ Celestial Wheel
 
  3 Mutation Essences                                  12%
 
- 3,000 Prisms                                         10%
+ 1,000 Prisms                                         10%
 
  A Fortune outfit piece                               10%
 

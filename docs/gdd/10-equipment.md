@@ -42,8 +42,8 @@ Relics are rare side-grades. A relic copies the stats of the best pickaxe you ow
 Enchantments let one pickaxe do things another cannot, including making some mutations possible anywhere. Players enchant at the Enchanter in Gem Plaza using Gem Dust. Enchants are never sold for Robux.
 
 - **Slots:** Iron and Steel have 1, Cobalt to Dragonbone have 2, Voidsteel and Starforged have 3, and an Awakened Starforged has 4.
-- **Rolling:** enchanting picks a random enchant at level I using the weights below, which the bench shows. Rerolling costs more Dust; locking one slot doubles the reroll cost.
-- **Levelling:** spend Dust to raise an enchant up to its maximum level.
+- **Rolling:** enchanting picks a random enchant at level I using the weights below, which the bench shows. A roll or reroll costs 600 Dust on slot 1, 4,000 on slot 2, 6,000 on slot 3 and 10,000 on slot 4; locking one slot doubles the reroll cost.
+- **Levelling:** reaching level II, III, IV and V costs 1, 2, 4 and 8 times the slot's roll cost. Enchants stay on their slots through rebirth.
 - **Transfer:** enchants move to a new pickaxe for free, so Dust is never wasted.
 
 | Enchant | Max level | Effect per level | Weight |
@@ -66,7 +66,7 @@ Enchantments let one pickaxe do things another cannot, including making some mut
 
 ### Awakening
 
-At Ascension 1, the Starforged pickaxe can be **Awakened** at the Forge with one of every Divine gem and 100,000 Gem Dust. Awakening adds +1 hardness, a 4th enchant slot and a glowing star trail. It is the only way to keep a Celestial without the Hard Rock perk.
+At Ascension 1, the Starforged pickaxe can be **Awakened** at the Forge with one of every Divine gem and 50,000 Gem Dust. Awakening adds +1 hardness, a 4th enchant slot and a glowing star trail. It is the only way to keep a Celestial without the Hard Rock perk.
 
 ## Armour and tools
 

@@ -157,3 +157,9 @@ for _run, _cave, _pick, _n, _A, _cap in [(1, 0, 1, 0, 0, 1.15), (1, 2, 3, 0, 0, 
     _group = _s3.active_income(_cave, _pick, 5, _n, _A, _st, 0.2)
     assert _group / _solo < _cap, f"social edge too big in run {_run}: {_group/_solo:.3f}"
 print("social luck OK")
+
+# ---- secondary currencies: Prisms, Gem Dust, Rebirth Tokens, Essence, Shards (currencies.py)
+import currencies as _cur
+_cf = _cur.check()
+assert not _cf, "currency checks failed:\n - " + "\n - ".join(_cf)
+print("currencies OK")

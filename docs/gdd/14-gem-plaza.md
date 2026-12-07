@@ -107,7 +107,8 @@ animation, so every upgrade feels like a moment and the plaza stays busy with pl
  Battle Pass    The premium track and tier skips
 
 Every item has a gift button. There is also a Prism tab for things bought with earned
-Prisms: cosmetics, Vault decorations and the Magnet charm.
+Prisms: cosmetics, Vault decorations, the Magnet charm, speed and XP potions, a
+companion of the week and Streak Shields (prices on Numbers and Balance).
 
 5. Notice Board: today's goals
 

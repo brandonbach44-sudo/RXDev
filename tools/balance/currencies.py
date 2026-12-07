@@ -1,0 +1,441 @@
+"""Secondary currencies: Prisms, Gem Dust, Rebirth Tokens, Mutation Essence and Guardian Shards.
+
+Cash is simulated in sim3.py / journey3.py. This file takes the same simulated journey
+(cave, pickaxe, luck and hours for every run) and works out how much of each other
+currency a typical player earns, then checks that every price lands at its target time.
+
+Run:  python3 currencies.py          (tables)
+      tests.py imports check() and fails on any miss.
+"""
+import io
+import contextlib
+import math
+
+from sim3 import (progress_state, seconds_per_rock, tier_probs, gem_hardness, CAVE_MULT,
+                  PLAY_H_PER_DAY)
+from model2 import TIER_BASE
+import journey3
+
+TIERS = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Exotic", "Divine", "Celestial"]
+TIER_NUM = {t: i + 1 for i, t in enumerate(TIERS)}
+PICK_NAMES = ["Wooden", "Stone", "Copper", "Iron", "Steel", "Cobalt", "Mythril", "Dragonbone",
+              "Voidsteel", "Starforged"]
+
+# ============================================================ PRISMS (earned only, never sold)
+PRISM_SOURCES = {           # per-unit amounts; how often each happens is in prisms_on_day()
+    "daily_quest": 25,      # 3 a day
+    "weekly_quest": 150,    # 3 a week
+    "request": 100,         # 3 requests a day; 1 in 3 pays Prisms (others pay cash or rolls)
+    "streak_day6": 100,     # streak calendar day 6
+    "streak_chest": 300,    # streak calendar day 7 (replaces the old Streak Token)
+    "wheel_silver": 50,     # 12% slice, about 6 spins a day
+    "wheel_gold": 150,      # 10% slice, about 4 spins a day
+    "wheel_diamond": 400,   # 10% slice, 2 spins a day
+    "wheel_celestial": 1000,  # 10% slice, 1 spin a day
+    "pass_free_season": 3000,  # free battle pass track, per 8-week season
+    "vault_like": 2,        # per like, capped at 40 a day
+}
+ACHIEVEMENT_TIERS = {"Easy": (90, 10), "Medium": (60, 25), "Hard": (35, 60), "Epic": (15, 150)}  # count, Prisms
+ONE_TIME = {"mutation_first_finds": 22 * 50, "zones": 15 * 25, "miner_notes": 60 * 10}
+
+PRISM_PRICES = {
+    "Magnet charm": 1500,
+    "Speed Potion (2 a day max)": 150,
+    "XP Potion (2 a day max)": 200,
+    "Extra Daily Request": 250,
+    "Streak Shield (hold 2 max)": 1000,
+    "Vault decoration": (300, 3000),
+    "Cosmetic, common": 800,
+    "Cosmetic, rare": 2500,
+    "Cosmetic, epic": 6000,
+    "Cosmetic, legendary (weekly rotation)": 15000,
+    "Companion of the week (fixed, not a roll)": 5000,
+}
+
+
+def achievements_total():
+    return sum(n * p for n, p in ACHIEVEMENT_TIERS.values())
+
+
+def achievement_prisms(day):
+    """Achievements are front-loaded: most easy ones fall in week 1."""
+    tot = achievements_total()
+    if day <= 3:
+        return 0.15 * tot / 3
+    if day <= 14:
+        return 0.25 * tot / 11
+    if day <= 60:
+        return 0.35 * tot / 46
+    if day <= 180:
+        return 0.25 * tot / 120
+    return 0.0
+
+
+def prisms_on_day(day, hours=PLAY_H_PER_DAY, streak=True):
+    """Prisms earned on calendar day `day` by a player who plays `hours` that day."""
+    S = PRISM_SOURCES
+    p = 3 * S["daily_quest"] + 3 * S["weekly_quest"] / 7 + S["request"]
+    p += S["pass_free_season"] / 56
+    p += 10 * S["vault_like"] if day >= 7 else 0
+    p += achievement_prisms(day)
+    p += sum(ONE_TIME.values()) / 60 if day <= 60 else 0
+    silver_spins = min(6, 3 + hours)           # hourly, banks 3
+    gold_spins = min(4, 2 + hours / 4) if hours < 3 else 4
+    if day >= 3:
+        p += silver_spins * 0.12 * S["wheel_silver"]
+    if day >= 7:
+        p += gold_spins * 0.10 * S["wheel_gold"]
+    if day >= 14:
+        p += 2 * 0.10 * S["wheel_diamond"]
+    if day >= 30:
+        p += 1 * 0.10 * S["wheel_celestial"]
+    if streak and day >= 6:
+        p += (S["streak_day6"] + S["streak_chest"]) / 7
+    return p
+
+
+def prisms_cumulative(days, **kw):
+    out, c = [], 0.0
+    for d in range(1, days + 1):
+        c += prisms_on_day(d, **kw)
+        out.append(c)
+    return out
+
+
+def wheel_share(day):
+    S = PRISM_SOURCES
+    w = 6 * 0.12 * S["wheel_silver"] + 4 * 0.10 * S["wheel_gold"] + 2 * 0.10 * S["wheel_diamond"] \
+        + 0.10 * S["wheel_celestial"]
+    return w / prisms_on_day(day)
+
+
+# ============================================================ GEM DUST
+DUST_PER_GEM = {"Common": 1, "Uncommon": 3, "Rare": 10, "Epic": 40, "Legendary": 200, "Mythic": 1000,
+                "Exotic": 8000, "Divine": 60000, "Celestial": 1_000_000}
+FOOL_DUST = 3
+FOOL_GROUND = 0.8          # most fakes go to the Grinder (keep a few for the set and recuts)
+GRIND_COMMONS_FROM_RUN = 3  # the Grinder takes Commons by default from Rebirth 2 on
+WHEEL_DUST = {"copper": 150, "silver_bag": 1500, "streak_day2": 500}
+STEADY_TIERS = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic")  # Exotic+ shatters are windfalls
+
+ENCHANT_ROLL = [600, 4000, 6000, 10000]          # per slot; reroll costs the same; locking one slot doubles it
+ENCHANT_LEVEL_MULT = {2: 1, 3: 2, 4: 4, 5: 8}     # cost to reach level N = mult x the slot's roll cost
+AWAKEN_DUST = 50_000
+SLOT_PICK = [3, 5, 8, 10]                         # Iron, Cobalt, Voidsteel, Awakened Starforged (index 10 = awakened)
+
+POLISH_STEP = ["Cracked>Flawed", "Flawed>Standard", "Standard>Polished", "Polished>Radiant",
+               "Radiant>Flawless", "Flawless>Prismatic", "Prismatic>Glitched"]
+POLISH_SUCCESS = [0.90, 0.80, 0.60, 0.40, 0.20, 0.08, 0.02]
+POLISH_STEP_MULT = [1, 1, 2, 3, 5, 8, 15]
+POLISH_BASE = {"Common": 1, "Uncommon": 2, "Rare": 5, "Epic": 15, "Legendary": 60, "Mythic": 200,
+               "Exotic": 600, "Divine": 2000, "Celestial": 8000}
+# Design rule: a polished or infused gem keeps the sale value of the quality it was found at,
+# so the Bench feeds the Variant Book, Vault and Signature Gem, never cash.
+
+
+def polish_cost(tier, start, end):
+    """Expected Dust to polish one gem from step index `start` up to `end` (failures keep the gem)."""
+    return sum(POLISH_BASE[tier] * POLISH_STEP_MULT[i] / POLISH_SUCCESS[i] for i in range(start, end))
+
+
+def dust_per_hour(e):
+    """Steady Dust per active hour for journey run e (median player: no Exotic+ shatters)."""
+    run = e["run"]
+    s = progress_state(run)
+    cave = max(0, e["cave"] - 1)
+    rph = 3600 / seconds_per_rock(cave, e["pick"], journey3.PICK_LEVEL, s) * (1 + s["worker_share"])
+    pr = tier_probs(cave, e["L"])
+    ph = e["pick"] + 1 + s["hard_bonus"]
+    per_break = pr.get("Fool", 0) * FOOL_DUST * FOOL_GROUND
+    for t, p in pr.items():
+        if t == "Fool":
+            continue
+        shatter = gem_hardness(cave, t) > ph
+        if shatter and t in STEADY_TIERS:
+            per_break += p * DUST_PER_GEM[t]
+        elif t == "Common" and run >= GRIND_COMMONS_FROM_RUN:
+            per_break += p * DUST_PER_GEM[t]
+    wheel = 4 * 0.20 * WHEEL_DUST["copper"]
+    return rph * per_break + wheel
+
+
+def dust_per_day_extra(days):
+    d = 0.0
+    if days >= 3:
+        d += 6 * 0.10 * WHEEL_DUST["silver_bag"]
+    d += WHEEL_DUST["streak_day2"] / 7
+    return d
+
+
+def common_cash_share(e):
+    """Share of cash income that Commons would have paid (what grinding them gives up)."""
+    cave = max(0, e["cave"] - 1)
+    pr = tier_probs(cave, e["L"])
+    ev = sum(p * TIER_BASE[t] for t, p in pr.items() if t != "Fool")
+    return pr.get("Common", 0) * TIER_BASE["Common"] / ev
+
+
+# ============================================================ REBIRTH TOKENS
+# Earned at each rebirth: the tier number of the best gem found that run (Common 1 to
+# Celestial 9) plus 1 per cave opened. Ascension resets tokens and the token shop.
+TOKEN_SHOP = [  # (upgrade, level costs, what the journey sim assumes, buy priority)
+    ("Head Start", [10, 40], "start 3 pickaxe tiers below your best (L1), 2 below (L2)"),
+    ("Early Automation", [15], "Auto-Swing and Auto-Collect from minute one"),
+    ("Bedroll", [10, 15, 20, 25], "+1 offline hour per level"),
+    ("Starting Cash", [5, 10, 15, 20, 25], "start each run with 1% of the last rebirth cost per level"),
+    ("Swift Climb", [8, 12, 16, 20, 24], "pickaxes below your best cost 5% less per level"),
+    ("Bigger Drone Vault", [10, 15, 20], "+50% drone vault per level"),
+    ("Pity Memory", [15, 25], "keep 25% / 50% of pity counters"),
+    ("Gem Memory", [30], "keep one gem of your best tier"),
+]
+BUY_ORDER = ["Head Start", "Head Start", "Early Automation", "Bedroll", "Starting Cash", "Swift Climb",
+             "Bedroll", "Pity Memory", "Starting Cash", "Swift Climb", "Bigger Drone Vault", "Bedroll",
+             "Starting Cash", "Swift Climb", "Gem Memory", "Pity Memory", "Bedroll", "Bigger Drone Vault",
+             "Starting Cash", "Swift Climb", "Starting Cash", "Swift Climb", "Bigger Drone Vault"]
+
+
+def shop_total():
+    return sum(sum(c) for _, c, _ in TOKEN_SHOP)
+
+
+def best_tier_in_run(e):
+    """Highest tier a median player finds in run e (chance of at least one >= 50%)."""
+    s = progress_state(e["run"])
+    cave = max(0, e["cave"] - 1)
+    breaks = 3600 / seconds_per_rock(cave, e["pick"], journey3.PICK_LEVEL, s) * e["run_h"]
+    pr = tier_probs(cave, e["L"])
+    best = "Common"
+    for t in TIERS:
+        p = pr.get(t, 0)
+        if p > 0 and 1 - (1 - p) ** breaks >= 0.5:
+            best = t
+    return best
+
+
+def caves_opened(e):
+    return e["cave"]
+
+
+def token_timeline(log):
+    """Tokens per rebirth and when each shop purchase happens, per Ascension."""
+    rows, bank, bought, by_asc = [], 0, [], {}
+    cur_A = 0
+    levels = {name: 0 for name, _, _ in TOKEN_SHOP}
+    for e in log:
+        if e["A"] != cur_A:          # Ascension: tokens and shop reset
+            by_asc[cur_A] = dict(levels)
+            cur_A, bank = e["A"], 0
+            levels = {name: 0 for name, _, _ in TOKEN_SHOP}
+        earned = TIER_NUM[best_tier_in_run(e)] + caves_opened(e)
+        bank += earned
+        for name in BUY_ORDER:
+            costs = dict((n, c) for n, c, _ in TOKEN_SHOP)[name]
+            lv = levels[name]
+            if lv < len(costs) and bank >= costs[lv]:
+                bank -= costs[lv]
+                levels[name] += 1
+                bought.append((e["A"], e["n"] + 1, name, lv + 1))
+            elif lv < len(costs):
+                break                 # buy in order; save for the next item
+        rows.append((e["A"], e["n"] + 1, best_tier_in_run(e), earned, bank))
+    by_asc[cur_A] = dict(levels)
+    return rows, bought, by_asc
+
+
+# ============================================================ ESSENCE AND SHARDS
+GUARDIANS_JOINED_PER_DAY = 2.0      # a 3-hour player near a busy cave, 1 per hour per busy cave
+ESSENCE_GUARDIAN_CHANCE = 0.10
+SHARDS_PER_FIGHT = 2.5              # 1 to 5 by damage share
+SHARDS_RELIC, SHARDS_TROPHY, SHARDS_TOTEM = 30, 10, 5
+INFUSE_COST = {"x2 to x3 mutations": 1, "x5 to x10 mutations": 3, "x25 to x50 mutations": 10}
+
+
+def essence_per_day(day):
+    e = GUARDIANS_JOINED_PER_DAY * ESSENCE_GUARDIAN_CHANCE
+    if day >= 7:
+        e += 4 * 0.05            # Gold jackpot
+    if day >= 14:
+        e += 2 * 0.12            # Diamond slice
+    if day >= 30:
+        e += 0.12 * 3            # Celestial slice (3 Essences)
+    return e
+
+
+def shards_per_day():
+    return GUARDIANS_JOINED_PER_DAY * SHARDS_PER_FIGHT
+
+
+# ============================================================ RUN
+def journey():
+    with contextlib.redirect_stdout(io.StringIO()):
+        _, log = journey3.simulate(verbose=False)
+    return log
+
+
+def dust_timeline(log):
+    """Cumulative steady Dust by total hours; returns list of (total_h, day, cum_dust, run)."""
+    out, cum = [], 0.0
+    for e in log:
+        cum += dust_per_hour(e) * e["run_h"] + dust_per_day_extra(e["days"]) * e["run_h"] / PLAY_H_PER_DAY
+        out.append((e["total"], e["days"], cum, e))
+    return out
+
+
+def hours_to_dust(timeline, amount):
+    for t, d, c, e in timeline:
+        if c >= amount:
+            return t, d
+    return math.inf, math.inf
+
+
+def run1_minutes_to_dust(amount):
+    """Minute of play in run 1 when steady Dust first reaches `amount` (Fool's gems and the Copper wheel)."""
+    stops = sorted((m, k, i) for k, i, m in journey3.RUN1_TARGETS)
+    s = progress_state(1)
+    cave, pick, last, cum = 0, 0, 0.0, 0.0
+    for m, k, i in stops + [(10_000, "end", 0)]:
+        rph = 3600 / seconds_per_rock(cave, pick, 0, s)
+        pr = tier_probs(cave, 1.1)
+        rate = (rph * pr.get("Fool", 0) * FOOL_DUST * FOOL_GROUND + 4 * 0.20 * WHEEL_DUST["copper"]) / 60
+        if cum + rate * (m - last) >= amount:
+            return last + (amount - cum) / rate
+        cum += rate * (m - last)
+        last = m
+        if k == "cave":
+            cave = i
+        elif k == "pick":
+            pick = i
+    return math.inf
+
+
+def enchant_plan_cost(slot, rerolls=2):
+    roll = ENCHANT_ROLL[slot]
+    return roll * (1 + rerolls) + roll * sum(ENCHANT_LEVEL_MULT.values())
+
+
+def first_pick_time(log, pick):
+    for e in log:
+        if e["pick"] >= pick:
+            return e["total"] - e["run_h"]
+    return math.inf
+
+
+def check(verbose=False):
+    """Return a list of failures. Targets are written next to each check."""
+    fails = []
+    log = journey()
+
+    # Prisms
+    cum3 = prisms_cumulative(180)
+    cum1 = prisms_cumulative(180, hours=1.0)
+    day_magnet = next(d for d, c in enumerate(cum3, 1) if c >= PRISM_PRICES["Magnet charm"])
+    if day_magnet > 3:
+        fails.append(f"Magnet charm on day {day_magnet}, target day 3 or sooner")
+    late = prisms_on_day(60)
+    days_leg = PRISM_PRICES["Cosmetic, legendary (weekly rotation)"] / late
+    if not 14 <= days_leg <= 35:
+        fails.append(f"legendary cosmetic takes {days_leg:.0f} days of late earnings, target 14 to 35")
+    if not 1 <= PRISM_PRICES["Streak Shield (hold 2 max)"] / late <= 3:
+        fails.append("Streak Shield should cost 1 to 3 days of Prisms")
+    if wheel_share(60) > 0.5:
+        fails.append(f"wheels give {wheel_share(60):.0%} of Prisms, target under 50%")
+    if cum1[29] < 0.6 * cum3[29]:
+        fails.append("a 1-hour player gets under 60% of a 3-hour player's Prisms by day 30")
+
+    # Dust
+    tl = dust_timeline(log)
+    for e in log:
+        if e["run"] >= GRIND_COMMONS_FROM_RUN and common_cash_share(e) > 0.03:
+            fails.append(f"run {e['run']}: grinding Commons gives up {common_cash_share(e):.1%} of cash, target under 3%")
+    t_first = run1_minutes_to_dust(ENCHANT_ROLL[0])
+    iron_min = dict(((k, i), m) for k, i, m in journey3.RUN1_TARGETS)[("pick", 3)]
+    if t_first - iron_min > 45:
+        fails.append(f"first enchant {t_first - iron_min:.0f} min after Iron, target under 45 minutes")
+    targets = [  # slot, plan done by (hours played)
+        (0, 20.0),     # slot 1 levelled to V with 2 rerolls by about Rebirth 8 (not before 8 h)
+        (1, 60.0),     # slot 2 done by about Cave 11
+        (2, 135.0),    # slot 3 done within about 30 h of Ascension 1
+    ]
+    spent = 0.0
+    plan_rows = []
+    for slot, by in targets:
+        spent += enchant_plan_cost(slot)
+        t, d = hours_to_dust(tl, spent)
+        plan_rows.append((slot + 1, enchant_plan_cost(slot), t, d, by))
+        if t > by:
+            fails.append(f"enchant slot {slot + 1} plan done at {t:.0f} h, target {by:.0f} h")
+        if t < 0.4 * by and by > 20 or t < 8:
+            fails.append(f"enchant slot {slot + 1} plan done at {t:.0f} h, too easy (target {by:.0f} h)")
+    spent += AWAKEN_DUST
+    t_aw, _ = hours_to_dust(tl, spent)
+    asc1 = next(e["total"] for e in log if e["A"] == 1)
+    if not asc1 <= t_aw <= asc1 + 60:
+        fails.append(f"Awakening dust ready at {t_aw:.0f} h, Ascension 1 at {asc1:.0f} h")
+    spent += enchant_plan_cost(3)
+    t4, _ = hours_to_dust(tl, spent)
+    asc5 = next(e["total"] for e in log if e["A"] == 5)
+    if t4 > asc5:
+        fails.append(f"slot 4 plan done at {t4:.0f} h, after Ascension 5 ({asc5:.0f} h)")
+
+    late_day = dust_per_hour(log[40]) * PLAY_H_PER_DAY + dust_per_day_extra(60)
+    leg_days = polish_cost("Legendary", 2, 6) / late_day
+    if not 1 <= leg_days <= 4:
+        fails.append(f"polishing a Legendary to Prismatic takes {leg_days:.1f} days of dust, target 1 to 4")
+
+    # Rebirth tokens
+    rows, bought, by_asc = token_timeline(log)
+    hs = [(A, n) for A, n, name, lv in bought if name == "Head Start"]
+    if not hs or hs[0] != (0, 1):
+        fails.append("Head Start level 1 is not affordable right after Rebirth 1")
+    if len(hs) < 2 or hs[1][1] > 5:
+        fails.append("Head Start level 2 is not affordable by Rebirth 5 (the journey sim assumes it)")
+    a0 = sum(by_asc[0].values())
+    total_levels = sum(len(c) for _, c, _ in TOKEN_SHOP)
+    if a0 < 0.8 * total_levels:
+        fails.append(f"only {a0}/{total_levels} token upgrades by Ascension 1, target 80%")
+    if 1 in by_asc:
+        a1 = sum(by_asc[1].values())
+        if not 0.4 * total_levels <= a1 <= 0.85 * total_levels:
+            fails.append(f"{a1}/{total_levels} upgrades in a 10-rebirth Ascension, target 40% to 85% (a real choice)")
+
+    # Essence and shards
+    if not 7 <= SHARDS_RELIC / (0.8 * shards_per_day()) <= 14:
+        fails.append("a relic should take 1 to 2 weeks of Guardian fights")
+
+    if verbose:
+        report(log, cum3, cum1, tl, plan_rows, t_aw, asc1, t4, rows, bought, by_asc)
+    return fails
+
+
+def report(log, cum3, cum1, tl, plan_rows, t_aw, asc1, t4, rows, bought, by_asc):
+    print("PRISMS per day (3 h player): day 1 %.0f, day 7 %.0f, day 14 %.0f, day 30 %.0f, day 60 %.0f"
+          % tuple(prisms_on_day(d) for d in (1, 7, 14, 30, 60)))
+    print("  1 h player day 30: %.0f a day" % prisms_on_day(30, hours=1.0))
+    print("  cumulative 3 h: day 7 %.0f, day 30 %.0f, day 90 %.0f, day 180 %.0f" % (cum3[6], cum3[29], cum3[89], cum3[179]))
+    print("  cumulative 1 h: day 7 %.0f, day 30 %.0f, day 90 %.0f" % (cum1[6], cum1[29], cum1[89]))
+    print("  wheels share at day 60: %.0f%%; achievements total %d" % (100 * wheel_share(60), achievements_total()))
+    print("\nDUST per active hour by stage (steady, no Exotic+ shatters):")
+    for e in log[:24:3] + log[25::10]:
+        print("  run %3d A%d cave %2d %-10s %7.0f dust/h   commons=%.1f%% of cash" %
+              (e["run"], e["A"], e["cave"], PICK_NAMES[e["pick"]], dust_per_hour(e), 100 * common_cash_share(e)))
+    for slot, cost, t, d, by in plan_rows:
+        print(f"  enchant slot {slot}: plan {cost:,} dust, done at {t:.0f} h (day {d:.0f}), target {by:.0f} h")
+    print(f"  Awakening ({AWAKEN_DUST:,}) ready at {t_aw:.0f} h; Ascension 1 at {asc1:.0f} h; slot 4 done at {t4:.0f} h")
+    print(f"  first enchant (slot 1 roll) at minute {run1_minutes_to_dust(ENCHANT_ROLL[0]):.0f} of run 1 (Iron at 65)")
+    late_day = dust_per_hour(log[40]) * PLAY_H_PER_DAY + dust_per_day_extra(60)
+    print(f"  late-game dust per 3 h day: {late_day:,.0f}")
+    print("  Polish Standard to Prismatic, expected dust: " +
+          ", ".join(f"{t} {polish_cost(t, 2, 6):,.0f}" for t in TIERS))
+    print("\nREBIRTH TOKENS (Ascension 0):")
+    for A, n, best, earned, bank in rows[:25:4]:
+        print(f"  rebirth {n:2d}: best {best:9s} +{earned} tokens")
+    print("  purchases: " + ", ".join(f"R{n} {name} {lv}" for A, n, name, lv in bought if A == 0))
+    print("  shop levels bought by Ascension: " + ", ".join(f"A{a}: {sum(v.values())}" for a, v in by_asc.items()))
+    print(f"  shop total {shop_total()} tokens")
+    print("\nESSENCE per day: day 1 %.2f, day 14 %.2f, day 30 %.2f" % tuple(essence_per_day(d) for d in (1, 14, 30)))
+    print("SHARDS per day %.1f; a relic (30 from one Guardian) in about %.0f days" % (shards_per_day(), SHARDS_RELIC / (0.8 * shards_per_day())))
+
+
+if __name__ == "__main__":
+    f = check(verbose=True)
+    print("\n" + ("ALL CURRENCY CHECKS PASSED" if not f else "FAILURES:\n - " + "\n - ".join(f)))

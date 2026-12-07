@@ -218,7 +218,7 @@ These are the long chases that keep the most dedicated players logging in.
                                          needs the Gemcutter capstone and a lifetime of
                                          luck
 
- Awaken the Starforged pickaxe           One of every Divine gem and 100,000 Gem Dust,
+ Awaken the Starforged pickaxe           One of every Divine gem and 50,000 Gem Dust,
                                          needed to keep a Celestial
 
  Complete the Explorer's Journal         240 discoveries across 12 caves: every zone,

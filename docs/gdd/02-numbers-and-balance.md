@@ -265,3 +265,99 @@ The balance scripts include a test suite that runs before any number changes. It
 | Economy inflates | Wheel prizes, worker shares, quality and size odds |
 
 The scripts belong in the repo under `tools/balance/` so every change is re-simulated and re-tested before it ships: the odds model, the economy journey, the rock-by-rock and whole-game player simulations, the first-run calibration, the completion simulation, the celebration-level table and the test suite.
+
+## Other currencies
+
+Coins drive progress; five more currencies each have one job, and every amount below comes from `tools/balance/currencies.py`, which runs on the same simulated journey as the coin model and is checked by `tests.py`. The day-7 Streak Chest pays Prisms, so the streak needs no currency of its own.
+
+| Currency | What it is for | Earned per day (3 h player) | Never |
+| --- | --- | --- | --- |
+| Prisms | Cosmetics, the Magnet charm, convenience | About 650 to 730, nearly the same for a 1 h player | Sold for Robux or spent on luck |
+| Gem Dust | Enchanting and polishing | About 700 to 1,900 an hour of play, about 4,500 a day late | Bought; it only comes from gems and wheels |
+| Rebirth Tokens | The token shop (faster runs) | 10 to 20 per rebirth | Kept through Ascension |
+| Mutation Essence | Infusing a chosen mutation | 0.2 a day early, about 1 a day from day 30 | Turned into coins |
+| Guardian Shards | Relic pickaxes, trophies, summon totems | About 5 a day from 2 Guardian fights | Shared across Guardians |
+
+### Prisms
+
+Prisms are earned only, so the Prism shop holds nothing that changes the odds. Most come from things a player does every day, which is why a 1-hour player earns about as many as a 3-hour player.
+
+| Source | Amount |
+| --- | --- |
+| Daily quests | 25 each, 3 a day |
+| Weekly quests | 150 each, 3 a week |
+| Requests board | 100 when a request pays Prisms (about 1 in 3) |
+| Daily Streak | 100 on day 6; the day-7 Streak Chest pays 300 |
+| Lucky Wheels | Silver 50, Gold 150, Diamond 400, Celestial 1,000 (each a 10 to 12% slice) |
+| Battle pass, free track | 3,000 a season |
+| Achievements | 200 achievements paying 10, 25, 60 or 150 (6,750 in all, most in the first two weeks) |
+| One-time finds | 50 per first mutation, 25 per zone, 10 per Lost Miner's Note |
+| Vault likes | 2 per like, up to 40 a day |
+
+| Prism shop item | Price |
+| --- | --- |
+| Magnet charm | 1,500 (affordable on day 3) |
+| Speed Potion / XP Potion | 150 / 200, 2 of each a day |
+| Extra Daily Request | 250 |
+| Streak Shield (beyond the free weekly one; hold 2) | 1,000 |
+| Vault decorations | 300 to 3,000 |
+| Cosmetics | 800 common, 2,500 rare, 6,000 epic, 15,000 legendary (weekly rotation) |
+| Companion of the week (a fixed companion, not a roll) | 5,000 |
+
+Wheels give about 38% of Prisms late in the game; the rest comes from quests, requests and the streak.
+
+### Gem Dust
+
+Dust comes from Fool's gems (3 each), shattered gems (per-gem amounts on Variants and Mutations), the Copper Wheel (150), the Silver Wheel (1,500), streak day 2 (500), and Commons, which the Grinder takes by default from Rebirth 2 on. Grinding Commons gives up under 3% of coin income from then on, so the coin model is unchanged. Exotic and rarer shatters are windfalls on top and are not counted.
+
+| Enchant slot (pickaxe) | Roll or reroll | Level II / III / IV / V | Full plan (V with 2 rerolls) | Done at |
+| --- | --- | --- | --- | --- |
+| 1 (Iron) | 600 | 600 / 1,200 / 2,400 / 4,800 | 10,800 | About 11 h (day 4); first roll at minute 109 |
+| 2 (Cobalt) | 4,000 | 4,000 / 8,000 / 16,000 / 32,000 | 72,000 | About 59 h (day 20) |
+| 3 (Voidsteel) | 6,000 | 6,000 / 12,000 / 24,000 / 48,000 | 108,000 | About 126 h (day 42) |
+| 4 (Awakened Starforged) | 10,000 | 10,000 / 20,000 / 40,000 / 80,000 | 180,000 | About 277 h, before Ascension 5 |
+
+Locking one slot doubles a reroll. Enchants stay on their slots through rebirth and move to every new pickaxe for free. Awakening costs 50,000 Dust plus one of every Divine gem, which a typical player has about 55 hours after Ascension 1.
+
+Polishing tries to raise a gem one quality step. Each attempt costs the tier's base times the step's multiplier, and a failure keeps the gem.
+
+| Step | Success | Cost multiplier |
+| --- | --- | --- |
+| Cracked to Flawed | 90% | 1 |
+| Flawed to Standard | 80% | 1 |
+| Standard to Polished | 60% | 2 |
+| Polished to Radiant | 40% | 3 |
+| Radiant to Flawless | 20% | 5 |
+| Flawless to Prismatic | 8% | 8 |
+| Prismatic to Glitched | 2% | 15 |
+
+Base per attempt: Common 1, Uncommon 2, Rare 5, Epic 15, Legendary 60, Mythic 200, Exotic 600, Divine 2,000, Celestial 8,000. Expected cost from Standard to Prismatic: Legendary about 8,150 (2 days of late Dust), Mythic about 27,000, Exotic about 81,500, Divine about 270,000. A polished or infused gem keeps the sale value of the quality it was found at, so the Bench feeds the Variant Book, the Vault and the Signature Gem, never coins.
+
+### Rebirth Tokens
+
+Each rebirth pays the tier number of the best gem found that run (Common 1 to Celestial 9) plus 1 per cave opened: about 10 at Rebirth 1, 13 at Rebirth 5, 16 at Rebirth 13 and 20 at Rebirth 25. Ascension resets tokens and the shop.
+
+| Upgrade | Levels and costs | Effect |
+| --- | --- | --- |
+| Head Start | 10, 40 | Start 3 pickaxe tiers below your best, then 2 (from Ascension 1, 1 below without buying) |
+| Early Automation | 15 | Auto-Swing and Auto-Collect from minute one |
+| Bedroll | 10, 15, 20, 25 | +1 offline hour per level |
+| Starting Cash | 5, 10, 15, 20, 25 | Start with 1% of the last rebirth cost per level |
+| Swift Climb | 8, 12, 16, 20, 24 | Pickaxes below your best cost 5% less per level |
+| Bigger Drone Vault | 10, 15, 20 | +50% drone vault per level |
+| Pity Memory | 15, 25 | Keep 25% / 50% of pity counters |
+| Gem Memory | 30 | Keep one gem of your best tier |
+
+The shop costs 405 tokens. A typical player buys Head Start 1 right after Rebirth 1 and Head Start 2 at Rebirth 5 (the coin model assumes both), and owns 22 of 23 levels by Ascension 1. A later Ascension has only 10 rebirths, about 12 levels, so players choose.
+
+### Mutation Essence and Guardian Shards
+
+Essence drops for 10% of helpers in each Guardian fight and from the Gold jackpot, Diamond and Celestial wheels: about 0.2 a day at first, 0.6 by day 14 and 1 a day from day 30.
+
+| Infuse a mutation of | Essence |
+| --- | --- |
+| x2 to x3 | 1 |
+| x5 to x10 | 3 |
+| x25 to x50 | 10 |
+
+Shards: 1 to 5 per fight by damage share, about 5 a day for a player who joins 2 fights. A relic (30 shards from one Guardian) takes about 8 days, a trophy 10 shards and a summon totem 5.
