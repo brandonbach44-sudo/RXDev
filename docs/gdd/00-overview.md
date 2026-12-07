@@ -25,7 +25,7 @@ Start with Mining Gameplay for how mining plays minute to minute: node tells, pl
 2. **Where and when decide what is possible.** Each cave, depth layer and world event (such as a Blood Moon) turns certain mutations and secret gems on.
 3. **Gear decides what you can keep.** A gem harder than your pickaxe shatters. Enchantments and relic pickaxes unlock mutations in more places.
 4. **Perks shape your build.** Stat perks raise the odds; key perks unlock things that are otherwise impossible, like Glitched gems outside Void Rift.
-5. **Guardians are giant shared nodes.** They pay out shards for relic pickaxes and Essence for mutations.
+5. **Guardians are giant shared nodes.** They pay out Guardian Shards for relic pickaxes, trophies and infusing mutations.
 6. **Rebirth and Ascension multiply luck** and send you back through the caves faster each time.
 7. **Nothing is junk.** Spare gems become Gem Dust, drone fuel, forge materials, companion food and mastery stars.
 
@@ -124,7 +124,7 @@ A thirteenth fake, the Perfect Forgery (1 in 1,000,000), looks real even after i
 - Every gem has a page. First find gives a one-time reward; the page also tracks how many were found and the best variant.
 - Finishing a cave's set gives a permanent sale-value bonus (about 2% per cave).
 - Finishing a full tier gives a small permanent luck bonus (0.5% to 2%) and a title.
-- The endgame set is the Variant Book: every gem in every variant, ending in Glitched.
+- The endgame set is the Variant Book: every gem in every variant, ending in Glitched. Each gem finished in all 8 qualities pays Prisms, and row milestones add Quality Luck (Numbers and Balance).
 
 ## Tools, gear and upgrades
 
@@ -315,9 +315,8 @@ Cash is the main loop currency. Gems have a second life as inventory, which keep
 | Gems (inventory) | Mining, drones | Collection book, forging, sockets, drone fuel, recutting fakes |
 | Prisms | Quests, requests, the streak, wheels, achievements, battle pass | Cosmetics, the Magnet charm, speed and XP potions, a companion of the week, streak shields |
 | Gem Dust | The Grinder, shattered gems, wheels | Enchanting, polishing, Awakening |
-| Mutation Essence | Guardians, higher wheels | Infusing mutations |
-| Guardian Shards | Guardian fights | Relic pickaxes, trophies, summon totems |
-| Rebirth Tokens | Rebirth | Rebirth shop |
+| Guardian Shards | Guardian fights, higher wheels | Relic pickaxes, trophies, summon totems, infusing mutations |
+| Rebirth Tokens | Rebirth | Rebirth shop (shown only on the rebirth screen) |
 | Robux | Real money | Shop items and passes only |
 
 Sale price is deterministic so the economy is easy to tune:

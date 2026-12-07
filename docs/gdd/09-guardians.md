@@ -10,7 +10,7 @@ cave. Each one is as tough as the cave it lives in, so a Cave 1 Guardian suits a
 and a Cave 12 Guardian needs several geared endgame players.
 
 Guardians are optional. They never block a cave, a pickaxe or a rebirth. They are the
-source of relic pickaxes, Mutation Essence, trophies and some companions, so players
+source of relic pickaxes, Guardian Shards, trophies and some companions, so players
 who enjoy them get unique rewards.
 
 When Guardians appear
@@ -25,7 +25,7 @@ When Guardians appear
     Who can meet one. Only players who have unlocked a cave can be in it, so players
     naturally meet Guardians that match their progress. Low-level players never see
     endgame Guardians.
-    Summon totems. 5 shards from a Guardian craft a totem that calls it on demand. Each
+    Summon totems. 5 shards craft a totem that calls any Guardian you have defeated. Each
     player can use one totem a day, and a summoned Guardian only rewards the
     summoner's party, so totems cannot be farmed.
     The Deep Colossus. The weekly server-wide Guardian in Gem Plaza (below).
@@ -97,7 +97,6 @@ Rewards
 
  Guardian Shards: 1 to 5, by damage share            Every helper
 
- Mutation Essence (used to Infuse mutations)         10% chance per helper
 
  The Guardian's relic pickaxe                        0.5% direct drop for the top damage
                                                      dealer
@@ -106,9 +105,10 @@ Rewards
 
  A guaranteed gem of the cave's top tier             The top damage dealer
 
-Guardian Shards fix bad luck. 30 shards from one Guardian craft its relic pickaxe at the
-Forge; 10 craft its trophy for the plaza; 5 craft a Guardian Summon totem that calls that
-Guardian on demand, which is useful for solo players and private servers.
+Guardian Shards fix bad luck. Every Guardian pays the same shards. 40 craft a Guardian's
+relic pickaxe at its altar in that cave, once you have defeated it; 10 craft its trophy for
+the plaza; 5 craft a summon totem, useful for solo players and private servers. Shards
+also pay for Infuse at the Gemcutter's Bench (Numbers and Balance).
 
 The twelve Guardians
 Each Guardian has one twist that makes it play differently, so a fight in Cave 3 does not

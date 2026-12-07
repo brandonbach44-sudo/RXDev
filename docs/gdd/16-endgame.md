@@ -189,7 +189,8 @@ These are the long chases that keep the most dedicated players logging in.
  Complete the Variant Book                      98 gems x 8 qualities = 784 entries, ending with
                                                 Glitched Celestials
 
- Collect all 11 relic pickaxes                  30 Guardian Shards each, or a lucky 0.5% drop
+ Collect all 11 relic pickaxes                  40 Guardian Shards each at the Guardian's altar
+                                                (the Prism Pick from its secret), or a lucky 0.5% drop
 
  Complete 4 of 5 perk branches                  498 points of perks exist; 360 are earnable at
                                                 level 200 with full mastery and Ascension 25

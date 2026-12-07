@@ -242,27 +242,94 @@ def token_timeline(log):
     return rows, bought, by_asc
 
 
-# ============================================================ ESSENCE AND SHARDS
-GUARDIANS_JOINED_PER_DAY = 2.0      # a 3-hour player near a busy cave, 1 per hour per busy cave
-ESSENCE_GUARDIAN_CHANCE = 0.10
-SHARDS_PER_FIGHT = 2.5              # 1 to 5 by damage share
-SHARDS_RELIC, SHARDS_TROPHY, SHARDS_TOTEM = 30, 10, 5
-INFUSE_COST = {"x2 to x3 mutations": 1, "x5 to x10 mutations": 3, "x25 to x50 mutations": 10}
+# ============================================================ GUARDIAN SHARDS (one shared kind)
+# Shards from every Guardian are the same currency; they also pay for Infuse, so there is
+# no separate Mutation Essence. A relic is crafted at its Guardian's altar (in that cave)
+# after defeating it at least once.
+GUARDIANS_JOINED_PER_DAY = 2.0      # a 3-hour player, 1 wake per hour per busy cave
+SHARDS_PER_FIGHT = 2.5              # 1 to 5 by damage share; a failed fight still gives 1
+WHEEL_SHARDS = {"gold_jackpot": 10, "diamond": 10, "celestial": 30}
+SHARDS_RELIC, SHARDS_TROPHY, SHARDS_TOTEM = 40, 10, 5
+RELIC_CAVES = [1, 4, 5, 6, 7, 8, 9, 10, 11, 12]   # caves whose Guardian drops a relic (the Prism Pick is a secret)
+TROPHY_CAVES = list(range(1, 13))
+INFUSE_SHARDS = {"x2 to x3 mutations": 10, "x5 to x10 mutations": 30, "x25 to x50 mutations": 100}
 
 
-def essence_per_day(day):
-    e = GUARDIANS_JOINED_PER_DAY * ESSENCE_GUARDIAN_CHANCE
+def shards_on_day(day):
+    s = GUARDIANS_JOINED_PER_DAY * SHARDS_PER_FIGHT
     if day >= 7:
-        e += 4 * 0.05            # Gold jackpot
+        s += 4 * 0.05 * WHEEL_SHARDS["gold_jackpot"]
     if day >= 14:
-        e += 2 * 0.12            # Diamond slice
+        s += 2 * 0.12 * WHEEL_SHARDS["diamond"]
     if day >= 30:
-        e += 0.12 * 3            # Celestial slice (3 Essences)
-    return e
+        s += 0.12 * WHEEL_SHARDS["celestial"]
+    return s
 
 
-def shards_per_day():
-    return GUARDIANS_JOINED_PER_DAY * SHARDS_PER_FIGHT
+def cave_open_day(log):
+    opened = {k: 0.0 for k in range(1, 6)}
+    for e in log:
+        for part in e["opened"].split(", "):
+            if part.startswith("cave "):
+                k = int(part.split()[1])
+                opened.setdefault(k, e["days"] - e["run_h"] / PLAY_H_PER_DAY)
+    return opened
+
+
+def shard_timeline(log, days=170):
+    """Relics first (as each Guardian becomes reachable), then trophies; the rest goes to Infuse."""
+    opened = cave_open_day(log)
+    queue = [("relic", c, SHARDS_RELIC) for c in RELIC_CAVES] + [("trophy", c, SHARDS_TROPHY) for c in TROPHY_CAVES]
+    queue.sort(key=lambda q: (q[0] != "relic", opened[q[1]]))
+    bank, done, infuse_spend = 0.0, [], 0.0
+    for d in range(1, days + 1):
+        bank += shards_on_day(d)
+        while queue and opened[queue[0][1]] + 1 <= d and bank >= queue[0][2]:
+            kind, cave, cost = queue.pop(0)
+            bank -= cost
+            done.append((kind, cave, d))
+        if not queue:
+            infuse_spend += bank
+            bank = 0
+    return done, infuse_spend
+
+
+# ============================================================ VARIANT BOOK ROWS
+# A row is one gem found in all 8 qualities. Each row pays Prisms once and gets a gold frame
+# in the book and the Vault; row milestones give titles and a little Quality Luck.
+ROW_PRISMS = {"Common": 50, "Uncommon": 75, "Rare": 100, "Epic": 200, "Legendary": 400, "Mythic": 800,
+              "Exotic": 1500, "Divine": 3000, "Celestial": 5000}
+ROW_MILESTONES = [(25, "+1% Quality Luck"), (100, "+1% Quality Luck, title Gem Polisher"),
+                  (250, "+1% Quality Luck"), (500, "+1% Quality Luck, title Master Cutter"),
+                  (784, "+1% Quality Luck, Glitched pickaxe skin, title Flawless")]
+
+
+def variant_row_cost(tier):
+    """Dust to take one gem from Standard to Glitched, recording every quality on the way
+    (Cracked and Flawed copies turn up naturally)."""
+    return polish_cost(tier, 2, 7)
+
+
+def variant_rows(log):
+    """Rows finished over time: Dust left after the enchant plan buys the cheapest rows among
+    gems from caves the player has opened. Returns [(day, rows, prisms_from_rows)]."""
+    from gems import GEMS
+    tl = dust_timeline(log)
+    plan_done = [(11, enchant_plan_cost(0)), (59, enchant_plan_cost(1)), (126, enchant_plan_cost(2)),
+                 (155, AWAKEN_DUST), (277, enchant_plan_cost(3))]
+    out = []
+    for total_h, day, cum, e in tl:
+        left = max(0.0, cum - sum(c for t_done, c in plan_done if t_done <= total_h))
+        costs = sorted((variant_row_cost(t), t) for n, t, c in GEMS if c <= max(1, e["cave"]))
+        rows, prisms = 0, 0
+        for cost, t in costs:
+            if left < cost:
+                break
+            left -= cost
+            rows += 1
+            prisms += ROW_PRISMS[t]
+        out.append((day, rows, prisms))
+    return out
 
 
 # ============================================================ RUN
@@ -428,9 +495,28 @@ def check(verbose=False):
         if (a - b) / a > 0.02:
             fails.append(f"Swift Climb makes {name} {100 * (a - b) / a:.1f}% faster, target under 2% (it is not in the coin model)")
 
-    # Essence and shards
-    if not 7 <= SHARDS_RELIC / (0.8 * shards_per_day()) <= 14:
-        fails.append("a relic should take 1 to 2 weeks of Guardian fights")
+    # Guardian Shards
+    done, infuse = shard_timeline(log)
+    relics = [d for k, c, d in done if k == "relic"]
+    trophies = [d for k, c, d in done if k == "trophy"]
+    asc5_day = next(e["days"] for e in log if e["A"] == 5)
+    if not relics or relics[0] > 10:
+        fails.append(f"first relic on day {relics[0] if relics else 'never'}, target day 10 or sooner")
+    if len(relics) < len(RELIC_CAVES) or relics[-1] > asc5_day:
+        fails.append(f"all relics by day {relics[-1] if len(relics) == len(RELIC_CAVES) else 'never'}, target Ascension 5 (day {asc5_day:.0f})")
+    if len(trophies) < len(TROPHY_CAVES):
+        fails.append("not every trophy is affordable by day 170")
+    if shards_on_day(120) < INFUSE_SHARDS["x2 to x3 mutations"]:
+        fails.append("late shards should pay for at least one small Infuse a day")
+
+    # Variant Book rows: the first row within the first week, about 25 rows by day 60
+    vr = variant_rows(log)
+    first_row_day = next((d for d, r, p in vr if r >= 1), None)
+    if first_row_day is None or first_row_day > 7:
+        fails.append(f"first Variant Book row on day {first_row_day}, target within the first week")
+    r60 = max(r for d, r, p in vr if d <= 60)
+    if not 15 <= r60 <= 60:
+        fails.append(f"{r60} Variant Book rows by day 60, target 15 to 60 (first milestone is 25)")
 
     if verbose:
         report(log, cum3, cum1, tl, plan_rows, t_aw, asc1, t4, rows, bought, by_asc)
@@ -464,8 +550,13 @@ def report(log, cum3, cum1, tl, plan_rows, t_aw, asc1, t4, rows, bought, by_asc)
     print(f"  shop total {shop_total()} tokens")
     base, swift = swift_climb_effect()
     print("  Swift Climb effect: " + ", ".join(f"{n} {a:.1f} h -> {b:.1f} h" for n, a, b in zip(("Cave 12", "Asc 1", "Asc 10"), base, swift)))
-    print("\nESSENCE per day: day 1 %.2f, day 14 %.2f, day 30 %.2f" % tuple(essence_per_day(d) for d in (1, 14, 30)))
-    print("SHARDS per day %.1f; a relic (30 from one Guardian) in about %.0f days" % (shards_per_day(), SHARDS_RELIC / (0.8 * shards_per_day())))
+    print("\nSHARDS per day: day 1 %.1f, day 7 %.1f, day 14 %.1f, day 30+ %.1f" % tuple(shards_on_day(d) for d in (1, 7, 14, 30)))
+    done, infuse = shard_timeline(log)
+    print("  relics on days: " + ", ".join(f"cave {c} d{d}" for k, c, d in done if k == "relic"))
+    print("  trophies done by day %d; shards left for Infuse by day 170: %.0f" % (max(d for k, c, d in done if k == "trophy"), infuse))
+    vr = variant_rows(log)
+    print("\nVARIANT BOOK rows finished: " + ", ".join(f"day {d:.0f} {r} rows ({p:,} Prisms)" for d, r, p in vr[:30:4] + vr[30::20]))
+    print("  Variant Book row Dust (Standard to Glitched): " + ", ".join(f"{t} {variant_row_cost(t):,.0f}" for t in TIERS))
 
 
 if __name__ == "__main__":

@@ -214,6 +214,6 @@ The 13 fakes are listed in the main tab's Gem catalog section. Each fake drops f
 | Fool's Collection | All 13 fakes | Fool's Eye charm and the title "Not Fooled" |
 | Birthstones | 12 real-world birthstones (Garnet, Amethyst, Aquamarine, Diamond, Emerald and more) | A birthstone pickaxe skin |
 | Rainbow | One gem of each colour family | A rainbow mining trail |
-| Variant Book | Every gem in every variant | Glitched pickaxe skin, the title "Flawless" |
+| Variant Book | Every gem in every variant | Prisms for each finished gem, +1% Quality Luck at 25, 100, 250, 500 and all 784 rows, the Glitched pickaxe skin and the title "Flawless" |
 
 The book shows silhouettes for gems not found yet, with the cave name and the odds, so players always know what to chase next.

@@ -194,7 +194,7 @@ Unwanted gems are never useless. The Grinder in Gem Plaza shatters them into Gem
 | Bench action | Cost | What it does |
 | --- | --- | --- |
 | Polish | Dust: the tier's base (Common 1 to Celestial 8,000) times the step's multiplier (1 to 15) | Try to raise a gem's quality one step. Success runs from 90% (Cracked to Flawed) down to 2% (Prismatic to Glitched); a failure keeps the gem but spends the Dust |
-| Infuse | 1, 3 or 10 Mutation Essence for an x2 to x3, x5 to x10 or x25 to x50 mutation | Adds a chosen mutation the player has already found once; Essence drops from Guardians |
+| Infuse | 10, 30 or 100 Guardian Shards for an x2 to x3, x5 to x10 or x25 to x50 mutation | Adds a chosen mutation the player has already found once |
 | Enchant | Dust: 600 to 10,000 a roll by slot | Adds or rerolls pickaxe enchantments (Equipment tab) |
 
 A polished or infused gem keeps the sale value of the quality it was found at, so the Bench feeds the Variant Book, the Vault and the Signature Gem, never coins. All Bench prices are on Numbers and Balance.

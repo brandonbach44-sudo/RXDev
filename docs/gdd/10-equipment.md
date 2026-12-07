@@ -21,7 +21,7 @@ The ten main pickaxes match the main tab's table. From Steel on, each one needs 
 
 ### Relic pickaxes
 
-Relics are rare side-grades. A relic copies the stats of the best pickaxe you own and adds one unique perk, so it never goes out of date. Each comes from a Guardian: craft it from 30 of that Guardian's shards, or get it as a 0.5% direct drop for the top damage dealer. The Prism Pick comes from a secret instead.
+Relics are rare side-grades. A relic copies the stats of the best pickaxe you own and adds one unique perk, so it never goes out of date. Each comes from a Guardian: craft it from 40 Guardian Shards at that Guardian's altar after defeating it once, or get it as a 0.5% direct drop for the top damage dealer. The Prism Pick comes from a secret instead.
 
 | Relic | Source | Perk |
 | --- | --- | --- |

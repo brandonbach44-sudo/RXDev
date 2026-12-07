@@ -171,7 +171,7 @@ Gold Wheel
 
  Expedition finisher (ends one expedition now)   8%
 
- Jackpot: Mythic Roll and a Mutation Essence     5%
+ Jackpot: Mythic Roll and 10 Guardian Shards     5%
 
 Diamond Wheel
 
@@ -183,7 +183,7 @@ Diamond Wheel
 
  2 Mega Luck Potions       15%
 
- Mutation Essence          12%
+ 10 Guardian Shards        12%
 
  Enchant reroll token      12%
 
@@ -205,7 +205,7 @@ Celestial Wheel
 
  Celestial Roll                                       12%
 
- 3 Mutation Essences                                  12%
+ 30 Guardian Shards                                   12%
 
  1,000 Prisms                                         10%
 

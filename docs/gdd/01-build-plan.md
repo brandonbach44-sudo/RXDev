@@ -134,7 +134,7 @@ One ProfileStore profile per player. Gems are stored as counts under a key, neve
 ```lua
 export type Profile = {
   version: number,                 -- schema version for migrations
-  currency: { cash: number, prisms: number, dust: number, rebirthTokens: number },
+  currency: { cash: number, prisms: number, dust: number, shards: number, rebirthTokens: number },
   level: number, xp: number, perkPoints: number,
   perks: { [string]: number },     -- perkId -> rank
   perkLoadouts: { { [string]: number } },

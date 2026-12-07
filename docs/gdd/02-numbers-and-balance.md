@@ -268,15 +268,14 @@ The scripts belong in the repo under `tools/balance/` so every change is re-simu
 
 ## Other currencies
 
-Coins drive progress; five more currencies each have one job, and every amount below comes from `tools/balance/currencies.py`, which runs on the same simulated journey as the coin model and is checked by `tests.py`. The day-7 Streak Chest pays Prisms, so the streak needs no currency of its own.
+Coins drive progress; four more currencies each have one job, and every amount below comes from `tools/balance/currencies.py`, which runs on the same simulated journey as the coin model and is checked by `tests.py`. The HUD shows only coins and Prisms. Gem Dust shows at the Grinder and the Bench, Guardian Shards at the Forge and the altars, and Rebirth Tokens only on the rebirth screen.
 
 | Currency | What it is for | Earned per day (3 h player) | Never |
 | --- | --- | --- | --- |
 | Prisms | Cosmetics, the Magnet charm, convenience | About 650 to 730, nearly the same for a 1 h player | Sold for Robux or spent on luck |
 | Gem Dust | Enchanting and polishing | About 700 to 1,900 an hour of play, about 4,500 a day late | Bought; it only comes from gems and wheels |
-| Rebirth Tokens | The token shop (faster runs) | 10 to 20 per rebirth | Kept through Ascension |
-| Mutation Essence | Infusing a chosen mutation | 0.2 a day early, about 1 a day from day 30 | Turned into coins |
-| Guardian Shards | Relic pickaxes, trophies, summon totems | About 5 a day from 2 Guardian fights | Shared across Guardians |
+| Guardian Shards | Relic pickaxes, trophies, summon totems, infusing mutations | About 5 a day at first, 13 a day from day 30 | Split by Guardian: every Guardian pays the same shards |
+| Rebirth Tokens | The token shop (faster runs), shown only on the rebirth screen | 10 to 20 per rebirth | Kept through Ascension |
 
 ### Prisms
 
@@ -349,14 +348,38 @@ Each rebirth pays the tier number of the best gem found that run (Common 1 to Ce
 
 The shop costs 330 tokens. A typical player buys Head Start 1 right after Rebirth 1 and Head Start 2 at Rebirth 5 (the coin model assumes both) and owns all 18 levels by Rebirth 23. A later Ascension has only 10 rebirths, enough for about 11 levels, so players choose. Swift Climb is not in the coin model; the check shows it brings Ascension 1 about 1.5% sooner.
 
-### Mutation Essence and Guardian Shards
+### Guardian Shards
 
-Essence drops for 10% of helpers in each Guardian fight and from the Gold jackpot, Diamond and Celestial wheels: about 0.2 a day at first, 0.6 by day 14 and 1 a day from day 30.
+Every Guardian pays the same shards, so one currency covers relics, trophies, totems and infusing mutations.
 
-| Infuse a mutation of | Essence |
+| Source | Amount |
 | --- | --- |
-| x2 to x3 | 1 |
-| x5 to x10 | 3 |
-| x25 to x50 | 10 |
+| Guardian fight | 1 to 5 by damage share (a failed fight still gives 1); about 2 fights a day for a 3 h player |
+| Gold Wheel jackpot | 10, with a Mythic Roll |
+| Diamond Wheel | 10 (12% slice) |
+| Celestial Wheel | 30 (12% slice) |
 
-Shards: 1 to 5 per fight by damage share, about 5 a day for a player who joins 2 fights. A relic (30 shards from one Guardian) takes about 8 days, a trophy 10 shards and a summon totem 5.
+| Spend | Shards |
+| --- | --- |
+| Relic pickaxe, crafted at its Guardian's altar after defeating it once | 40 |
+| Guardian trophy for the plaza | 10 |
+| Summon totem (calls any Guardian you have defeated; 1 a day) | 5 |
+| Infuse a x2 to x3 mutation | 10 |
+| Infuse a x5 to x10 mutation | 30 |
+| Infuse a x25 to x50 mutation | 100 |
+
+A typical player earns about 5 shards a day at first, 9 by day 14 and 13 from day 30. Buying each relic as soon as its Guardian is reachable, the first (Crab Claw) comes on day 8 and all ten Guardian relics by day 43; every trophy is done by day 52. After that, about 13 shards a day go to Infuse, roughly one small infusion a day or a x25 to x50 every 8 days.
+
+### Variant Book rows
+
+A row is one gem found in all 8 qualities, and polishing is how rare rows get finished. Each finished row pays Prisms once (Common 50, Uncommon 75, Rare 100, Epic 200, Legendary 400, Mythic 800, Exotic 1,500, Divine 3,000, Celestial 5,000) and gives the gem a gold frame in the book and the Vault.
+
+| Rows finished | Reward |
+| --- | --- |
+| 25 | +1% Quality Luck |
+| 100 | +1% Quality Luck, title Gem Polisher |
+| 250 | +1% Quality Luck |
+| 500 | +1% Quality Luck, title Master Cutter |
+| 784 (all) | +1% Quality Luck, Glitched pickaxe skin, title Flawless |
+
+Dust to take one gem from Standard to Glitched: Common about 900, Rare 4,400, Epic 13,000, Legendary 53,000, Mythic 177,000, Exotic 530,000. With Dust left after enchanting, a typical player finishes the first rows in week 1, about 25 rows (the first milestone) by day 12 and about 50 by day 60; the rare rows come from Exotic and Divine shatters and months of play. Rows pay Prisms and Quality Luck rather than coins because a 25% coin bonus per row added up to 14% more income in the simulation, enough to throw off the pacing.
