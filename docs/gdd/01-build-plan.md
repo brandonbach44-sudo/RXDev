@@ -265,6 +265,15 @@ These use the real UTC clock, so every server shows the same event at the same t
 
 Gem Rush and Guardian wake-ups are per server, decided by that server.
 
+### Servers and personal rocks
+
+- **Server size:** 12 players (Max Players 12), private servers too. Guardian wake meters, friend luck and party sizes assume this.
+- **Rocks are per player.** NodeService keeps each player's rocks as data on the server (id, spawn point, HP, tier rolled at break, respawn time) and sends each player only their own list. The client builds and removes those rock models; other players' rocks are never drawn on your screen.
+- **Seeing others:** you see other players, their swing animation and sound, the chips and sparks where they hit, and their gem reveals, just not their rocks.
+- **Spawn points:** each layer has a fixed set of spawn points shared by everyone; each player's rocks are drawn from it independently, so players spread across the layer.
+- **Checks:** the server accepts a hit only on the player's own rock, within 12 studs of it, and within the swing rate limit.
+- **Performance:** StreamingEnabled on, so a phone only loads the area around the player. Budget: at most 60 of your own rocks loaded, and 60 FPS on a mid-range phone with 12 players in one cave.
+
 ### Pity
 
 For each tier from Rare to Mythic, keep a counter of breaks since the player last found that tier or better. If a counter reaches its limit (Rare 20, Epic 400, Legendary 3,000, Mythic 25,000; the Numbers and Balance tab wins if these ever differ), raise the roll to that tier and reset the counter. Pity Pact shortens limits by 5% per rank.
@@ -312,13 +321,14 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 ### 2. Core mining loop
 
-- Placeholder Sunlit Quarry: open pit, about 40 personal rocks per player, 5 to 10 second respawns.
+- Placeholder Sunlit Quarry: open pit, about 40 personal rocks per player, 5 to 10 second respawns. Rocks exist only on their owner's client (Servers and personal rocks).
 - InputController: hold to mine on all devices, tap to move on mobile.
 - NodeService and RollService: break, tier roll with pity, gem roll; size, quality and mutation return defaults for now.
 - Backpack, sell cart and Appraiser selling; HUD with cash and backpack bar; gem pop-out with tier colour; Epic-and-up glow.
+- Every tier is shown by its name and a tier icon as well as its colour, on pop-outs, the bag and the book, so colour-blind players can read it.
 - Sparkle rocks (x2 Gem Luck).
 
-**Done when:** a new player mines, fills the bag and sells within 2 minutes, finds a Rare within 3 minutes thanks to pity, and the odds test (1,000,000 simulated breaks) matches config within 1%.
+**Done when:** two test players in one cave each see only their own rocks, a new player mines, fills the bag and sells within 2 minutes, finds a Rare within 3 minutes thanks to pity, and the odds test (1,000,000 simulated breaks) matches config within 1%.
 
 ### 3. Progression
 
@@ -390,6 +400,7 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 - Gamepasses and developer products with `ProcessReceipt` and saved receipt ids; gift buttons; the starter pack and timer offer.
 - Battle pass season 1, daily and weekly quests, Requests board, achievements, codes, login streak with shields.
+- A Roblox experience notification when a player's streak will break tonight (at most one a day, opt-in), and a one-time prompt to favorite the game right after a player's first Epic.
 - Auras, outfits (Gemwear), titles.
 
 **Done when:** test purchases grant exactly once (even after a crash), and quests and requests reset on schedule.

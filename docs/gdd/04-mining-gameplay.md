@@ -32,7 +32,8 @@ because a weak one breaks rocks slowly and shatters the cave's harder gems.
 
 Personal nodes
 Every player has their own nodes in a shared cave. You see other players, their mining and
-their beams, but nobody can take your Legendary. A layer holds about 40 of your nodes,
+their beams, but nobody can take your Legendary. Your rocks are drawn only on your
+screen, so you never see anyone else's rocks, only their swings and finds. A layer holds about 40 of your nodes,
 and each broken node respawns somewhere in the layer after 5 to 10 seconds, rolling a
 new tier with your current luck.
 Players at any depth share the mine, so a new player and a friend deep in Cave 8 can
