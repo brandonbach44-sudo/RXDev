@@ -270,7 +270,7 @@ Ascension 1 needs Rebirth 25; every later Ascension needs Rebirth 10, so later A
 
 Tokens earned equal the tier number of the best gem found this run (Common 1 through Celestial 9) plus 1 per cave opened (about 10 at Rebirth 1, 20 at Rebirth 25). Tokens buy leveled upgrades that make the next run faster:
 
-- Starting Cash and Head Start (begin with a better pickaxe)
+- Head Start (begin with a better pickaxe)
 - Swift Climb (pickaxes cost less to re-buy after a rebirth)
 - Early Automation (Auto-Collect and Auto-Swing from minute one)
 - Bedroll (+1 offline hour per level) and Bigger Drone Vault

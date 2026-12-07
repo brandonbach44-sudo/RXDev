@@ -342,13 +342,12 @@ Each rebirth pays the tier number of the best gem found that run (Common 1 to Ce
 | Head Start | 10, 40 | Start 3 pickaxe tiers below your best, then 2 (from Ascension 1, 1 below without buying) |
 | Early Automation | 15 | Auto-Swing and Auto-Collect from minute one |
 | Bedroll | 10, 15, 20, 25 | +1 offline hour per level |
-| Starting Cash | 5, 10, 15, 20, 25 | Start with 1% of the last rebirth cost per level |
-| Swift Climb | 8, 12, 16, 20, 24 | Pickaxes below your best cost 5% less per level |
+| Swift Climb | 8, 12, 16, 20, 24 | Pickaxes below your best cost 2% less per level |
 | Bigger Drone Vault | 10, 15, 20 | +50% drone vault per level |
 | Pity Memory | 15, 25 | Keep 25% / 50% of pity counters |
 | Gem Memory | 30 | Keep one gem of your best tier |
 
-The shop costs 405 tokens. A typical player buys Head Start 1 right after Rebirth 1 and Head Start 2 at Rebirth 5 (the coin model assumes both), and owns 22 of 23 levels by Ascension 1. A later Ascension has only 10 rebirths, about 12 levels, so players choose.
+The shop costs 330 tokens. A typical player buys Head Start 1 right after Rebirth 1 and Head Start 2 at Rebirth 5 (the coin model assumes both) and owns all 18 levels by Rebirth 23. A later Ascension has only 10 rebirths, enough for about 11 levels, so players choose. Swift Climb is not in the coin model; the check shows it brings Ascension 1 about 1.5% sooner.
 
 ### Mutation Essence and Guardian Shards
 

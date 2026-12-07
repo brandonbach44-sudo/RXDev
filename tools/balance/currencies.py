@@ -182,16 +182,16 @@ TOKEN_SHOP = [  # (upgrade, level costs, what the journey sim assumes, buy prior
     ("Head Start", [10, 40], "start 3 pickaxe tiers below your best (L1), 2 below (L2)"),
     ("Early Automation", [15], "Auto-Swing and Auto-Collect from minute one"),
     ("Bedroll", [10, 15, 20, 25], "+1 offline hour per level"),
-    ("Starting Cash", [5, 10, 15, 20, 25], "start each run with 1% of the last rebirth cost per level"),
-    ("Swift Climb", [8, 12, 16, 20, 24], "pickaxes below your best cost 5% less per level"),
+    ("Swift Climb", [8, 12, 16, 20, 24], "pickaxes below your best cost 2% less per level"),
     ("Bigger Drone Vault", [10, 15, 20], "+50% drone vault per level"),
     ("Pity Memory", [15, 25], "keep 25% / 50% of pity counters"),
     ("Gem Memory", [30], "keep one gem of your best tier"),
 ]
-BUY_ORDER = ["Head Start", "Head Start", "Early Automation", "Bedroll", "Starting Cash", "Swift Climb",
-             "Bedroll", "Pity Memory", "Starting Cash", "Swift Climb", "Bigger Drone Vault", "Bedroll",
-             "Starting Cash", "Swift Climb", "Gem Memory", "Pity Memory", "Bedroll", "Bigger Drone Vault",
-             "Starting Cash", "Swift Climb", "Starting Cash", "Swift Climb", "Bigger Drone Vault"]
+BUY_ORDER = ["Head Start", "Head Start", "Early Automation", "Bedroll", "Swift Climb",
+             "Bedroll", "Pity Memory", "Swift Climb", "Bigger Drone Vault", "Bedroll",
+             "Swift Climb", "Gem Memory", "Pity Memory", "Bedroll", "Bigger Drone Vault",
+             "Swift Climb", "Swift Climb", "Bigger Drone Vault"]
+SWIFT_CLIMB_PER_LEVEL = 0.02
 
 
 def shop_total():
@@ -266,6 +266,31 @@ def shards_per_day():
 
 
 # ============================================================ RUN
+def swift_climb_effect():
+    """Hours to Cave 12 and Ascension 1 with and without Swift Climb (not in the coin model).
+    Swift Climb levels follow the token purchases above: Ascension 0 from about Rebirth 8,
+    later Ascensions 1 level from rebirth 3 and 2 from rebirth 7."""
+    src = open(journey3.__file__).read()
+    src = src.replace("            while pick < best_pick:",
+                      "            sw = TOK(n, A)\n            while pick < best_pick:")
+    src = src.replace('climb_h += prices[("pick", pick + 1)] / (inc * MEDIAN * SPEND_SHARE)',
+                      'climb_h += prices[("pick", pick + 1)] * (1 - SW * sw) / (inc * MEDIAN * SPEND_SHARE)')
+
+    def tok(n, A):
+        if A == 0:
+            return max(0, min(5, (n - 6) // 3 + 1)) if n >= 6 else 0
+        return (1 if n >= 3 else 0) + (1 if n >= 7 else 0)
+    g = {"__name__": "journey_swift", "TOK": tok, "SW": SWIFT_CLIMB_PER_LEVEL}
+    exec(compile(src, journey3.__file__, "exec"), g)
+    out = []
+    for sim in (journey3.simulate, g["simulate"]):
+        with contextlib.redirect_stdout(io.StringIO()):
+            _, lg = sim(verbose=False)
+        out.append((next(e["total"] for e in lg if "cave 12" in e["opened"]),
+                    next(e["total"] for e in lg if e["A"] == 1), lg[-1]["total"]))
+    return out
+
+
 def journey():
     with contextlib.redirect_stdout(io.StringIO()):
         _, log = journey3.simulate(verbose=False)
@@ -398,6 +423,11 @@ def check(verbose=False):
         if not 0.4 * total_levels <= a1 <= 0.85 * total_levels:
             fails.append(f"{a1}/{total_levels} upgrades in a 10-rebirth Ascension, target 40% to 85% (a real choice)")
 
+    base, swift = swift_climb_effect()
+    for name, a, b in zip(("Cave 12", "Ascension 1", "Ascension 10"), base, swift):
+        if (a - b) / a > 0.02:
+            fails.append(f"Swift Climb makes {name} {100 * (a - b) / a:.1f}% faster, target under 2% (it is not in the coin model)")
+
     # Essence and shards
     if not 7 <= SHARDS_RELIC / (0.8 * shards_per_day()) <= 14:
         fails.append("a relic should take 1 to 2 weeks of Guardian fights")
@@ -432,6 +462,8 @@ def report(log, cum3, cum1, tl, plan_rows, t_aw, asc1, t4, rows, bought, by_asc)
     print("  purchases: " + ", ".join(f"R{n} {name} {lv}" for A, n, name, lv in bought if A == 0))
     print("  shop levels bought by Ascension: " + ", ".join(f"A{a}: {sum(v.values())}" for a, v in by_asc.items()))
     print(f"  shop total {shop_total()} tokens")
+    base, swift = swift_climb_effect()
+    print("  Swift Climb effect: " + ", ".join(f"{n} {a:.1f} h -> {b:.1f} h" for n, a, b in zip(("Cave 12", "Asc 1", "Asc 10"), base, swift)))
     print("\nESSENCE per day: day 1 %.2f, day 14 %.2f, day 30 %.2f" % tuple(essence_per_day(d) for d in (1, 14, 30)))
     print("SHARDS per day %.1f; a relic (30 from one Guardian) in about %.0f days" % (shards_per_day(), SHARDS_RELIC / (0.8 * shards_per_day())))
 
