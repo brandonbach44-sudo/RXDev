@@ -7,13 +7,13 @@ Developed on two machines (Windows PC and Mac), one at a time. Claude writes mos
   - `src/server` → ServerScriptService.Server
   - `src/client` → StarterPlayer.StarterPlayerScripts.Client
   - `src/shared` → ReplicatedStorage.Shared
-- **World** (map, models, UI layout built in Studio): lives in the published Roblox place, not git.
+- **World** (map, models, UI layout built in Studio): lives in the cloud-saved Roblox place, not git.
 - **Tool versions**: pinned in `rokit.toml`.
 
 ## Rules
 - Never edit scripts directly in Studio — Rojo overwrites them from `src/`. Change the files.
 - Build world content (parts, terrain, lighting, UI instances) through the Roblox Studio MCP tools.
-- Only one machine works at a time. Pull before starting; push + publish place before switching.
+- Only one machine works at a time. Pull before starting; before switching, push code and do File → Save to Roblox (not Publish — Publish pushes to players).
 - File naming: `*.server.luau` = Script, `*.client.luau` = LocalScript, `*.luau` = ModuleScript.
 
 ## Check loop (run after writing code, before playtesting)

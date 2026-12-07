@@ -23,11 +23,12 @@ Roblox game. Code is managed with Rojo + git; the world lives in the published R
 
 **Start:**
 1. `git pull`
-2. Open the published place in Studio.
+2. Open the RXDev place from Studio's home screen (the cloud-saved version).
 3. `rojo serve`, then click **Connect** in the Rojo plugin.
 
 **Finish:**
 1. Commit and push code: `git add -A`, `git commit -m "..."`, `git push`
-2. In Studio: **File → Publish to Roblox**.
+2. In Studio: **File → Save to Roblox** (saves the world to the cloud so the other machine gets it).
+   Use **Publish to Roblox** only when you want players to get the new version.
 
 Work on one machine at a time. Never edit scripts directly in Studio; edit the files in `src/`.
