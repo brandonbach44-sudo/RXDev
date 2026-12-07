@@ -34,7 +34,7 @@ SPEND_SHARE = 0.6
 
 # Social luck (added to B, the boost part of luck). The price model is a solo player,
 # so these never change prices; tests.py checks they stay a small edge.
-FRIEND_LUCK = 0.03       # per Roblox friend mining in the same cave (broke a rock in the last 2 min)
+FRIEND_LUCK = 0.03       # per Roblox friend in the server, any cave (broke a rock in the last 2 min)
 FRIEND_MAX = 3           # friends that count
 GOOD_COMPANY_RANK = 0.01 # Good Company perk (Explorer tier 1, 3 x 1): extra per friend per rank
 GOOD_COMPANY_RANKS = 3

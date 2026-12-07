@@ -144,7 +144,7 @@ assert all(v >= 1 for v in _m.values()), "prized must never lower value"
 assert _m.get((0, "Common"), 1.0) == 1.0, "non-prized tiers unchanged"
 print("prized pricing OK")
 
-# ---- social luck: friends nearby, Good Company perk, party. Solo prices untouched;
+# ---- social luck: friends in server, Good Company perk, party. Solo prices untouched;
 # a full social group stays a small edge (under 15% income early, under 5% from run 10)
 import sim3 as _s3
 assert abs(_s3.social_luck(1) - 0.03) < 1e-9 and abs(_s3.social_luck(5) - 0.09) < 1e-9, "friend luck wrong"

@@ -36,8 +36,8 @@ their beams, but nobody can take your Legendary. A layer holds about 40 of your 
 and each broken node respawns somewhere in the layer after 5 to 10 seconds, rolling a
 new tier with your current luck.
 Players at any depth share the mine, so a new player and a friend deep in Cave 8 can
-mine near each other; each gate is open or sealed per player. Each Roblox friend mining
-in the same cave adds +3% luck (up to 3 friends).
+mine near each other; each gate is open or sealed per player. Each Roblox friend playing
+in your server, in any cave, adds +3% luck (up to 3 friends).
 
 Places worth choosing
 

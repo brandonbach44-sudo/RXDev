@@ -114,7 +114,7 @@ For players who play in short sessions or love secrets and drones.
 | Tier | Perk | Ranks x cost | Effect per rank | At max |
 | --- | --- | --- | --- | --- |
 | 1 | Light Step | 5 x 1 | +4% walk speed | +20% |
-| 1 | Good Company | 3 x 1 | +1% luck per friend mining in your cave (base +3%, up to 3 friends) | +6% per friend, +18% total |
+| 1 | Good Company | 3 x 1 | +1% luck per friend in your server (base +3%, up to 3 friends) | +6% per friend, +18% total |
 | 1 | Bright Eyes | 3 x 1 | +10 light | +30 |
 | 1 | Waystone KEY | 1 x 3 | Teleport to Gem Plaza or the camp of any cave you have opened |  |
 | 2 | Drone Engineer KEY | 1 x 4 | +1 drone plot in every cave |  |

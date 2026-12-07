@@ -300,7 +300,7 @@ Every player spawns in Gem Plaza, a lit-up surface town built around the mine en
 - **Rare find announcements:** Exotic and better finds are shown to the whole server; Divine and Celestial finds are announced globally, with the odds ("1 in 10,000").
 - **One shared world:** every server has the same linear mine, and players see each other everywhere, whatever caves they have opened. Gates are per player: a friend at Cave 8 walks through gates that stay sealed for you, with the price shown. The server checks positions, so nobody can slip past a gate they have not bought.
 - **Invite and join:** an Invite Friends button uses Roblox's built-in invite. Joining a friend puts you in their server at Gem Plaza.
-- **Friends nearby:** +3% luck for each Roblox friend mining in the same cave, up to 3 friends (+9%). A friend counts only if they broke a rock in the last 2 minutes, so idle alt accounts give nothing. The Good Company perk (Explorer tier 1) raises it to +6% per friend (+18%).
+- **Friends in your server:** +3% luck for each Roblox friend playing in your server, in any cave, up to 3 friends (+9%). A friend counts only if they broke a rock in the last 2 minutes, so idle alt accounts give nothing. The Good Company perk (Explorer tier 1) raises it to +6% per friend (+18%).
 - **Mining parties:** up to 4 friends in a party get +5% luck per member, added to the boost portion of luck.
 - **Private servers:** supported for friend groups and creators.
 - **Trading:** not at launch. It brings scam and moderation risk, so revisit after launch once the economy is understood.
