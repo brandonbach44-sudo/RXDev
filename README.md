@@ -2,6 +2,8 @@
 
 Roblox game. Code is managed with Rojo + git; the world lives in the cloud-saved Roblox place.
 
+Full tool list, install steps for Windows/Mac, and how to start a new project with the same setup: **[SETUP.md](SETUP.md)**.
+
 ## Setting up a new machine (Mac or PC)
 
 1. Install **git**, **Roblox Studio**, and **Claude Code**. Connect the Roblox Studio MCP server to Claude Code.
