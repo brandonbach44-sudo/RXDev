@@ -101,6 +101,9 @@ Economy and goals
  Friend invites       Inviting a friend who plays for an hour gives   Retention; when:
                       both players Roll bonuses                       Launch
 
+ Teleport to a     A Waystone option that jumps to a friend's      Social; when:
+ friend           spot, only inside caves you have opened         after playtests
+
  2x XP pass           A gamepass that doubles XP, popular in          Shop; when: Launch
                       other simulators
 

@@ -23,7 +23,7 @@ python3 celebration.py --luau  # reveal-level cash cutoffs, as a Luau config mod
 | `model.py` | Base tables: tier values, cave multipliers, size and quality weights, weighted-luck roll |
 | `model2.py` | Rarity ladder: base "1 in X" per cave and tier, luck exponents |
 | `gems.py` | The 98 gems with tier and home cave |
-| `sim3.py` | Full economy model: perks, gear, companions, drones, events, Gem Rush, wheels, streak, offline, hardness, prized gems |
+| `sim3.py` | Full economy model: perks, gear, companions, drones, events, Gem Rush, wheels, streak, offline, hardness, prized gems, social luck |
 | `journey3.py` | Simulates the whole journey and derives every price from target times |
 | `player_sim.py` | Agent player for run 1 with real random rolls |
 | `full_player_sim.py` | Agent players for the whole game, income drawn from the real roll distribution |

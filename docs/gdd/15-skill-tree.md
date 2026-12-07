@@ -1,6 +1,6 @@
 # Skill tree
 
-The perk tree is where a player decides what kind of miner to be. It has 5 branches and 67 perks costing 495 points, but only 360 points can ever be earned. So nobody can buy everything: a maxed player completes about four branches and has to choose what to give up.
+The perk tree is where a player decides what kind of miner to be. It has 5 branches and 68 perks costing 498 points, but only 360 points can ever be earned. So nobody can buy everything: a maxed player completes about four branches and has to choose what to give up.
 
 ## How the tree works
 
@@ -22,7 +22,7 @@ Every break gives XP: Common 1, Uncommon 3, Rare 10, Epic 40, Legendary 200, Myt
 
 | Tier (points to open) | Prospector: gem luck | Gemcutter: quality, size, mutations | Miner: speed and power | Merchant: money | Explorer: utility |
 | --- | --- | --- | --- | --- | --- |
-| 1 (0) | Keen Eye, Rock Reader | Polisher, Big Game | Strong Arm, Quick Swing | Haggler, Pocket Change | Light Step, Bright Eyes, Waystone KEY |
+| 1 (0) | Keen Eye, Rock Reader | Polisher, Big Game | Strong Arm, Quick Swing | Haggler, Pocket Change | Light Step, Bright Eyes, Waystone KEY, Good Company |
 | 2 (5) | Lucky Hands, Gem Whisperer KEY, Fool's Sense | Steady Hands, Mutation Sense, Bench Apprentice KEY | Deep Pockets, Crit Strike | Bulk Seller, Cheapskate, Dust Miser, Night Shift | Drone Engineer KEY, Hazard Ward, Charm Slot KEY, Ping Master |
 | 3 (15) | Fortune's Favour, Pity Pact, Odds Lens KEY | Lapidary, Event Attunement KEY, Archaeologist KEY, Giant Slayer | Hold Steady, Shockwave, Geologist | Appraiser's Friend, Remote Sell KEY, Interest | Long Nap, Treasure Nose, Event Chaser, Smart Targeting KEY, Auto-Crack KEY |
 | 4 (30) | Golden Touch, Second Look KEY, Depth Sense | Glitch Theory KEY, Dark Arts KEY, Prism Mastery, Secret Seeker | Heavy Hitter, Guardian Breaker, Hard Rock KEY | Market Sense, Fuel Saver | Fast Travel KEY, Drone Overclock, Companion Bond, Glimmer Chaser KEY, Dream Miner KEY |
@@ -107,13 +107,14 @@ For players who want fast cash and a strong economy.
 | 4 | Fuel Saver | 3 x 2 | Drones burn 15% less fuel | -45% |
 | 5 | **Midas Touch** | 1 x 10 | Polished and better gems sell for +25%, and every sale has a 1% chance to pay double |  |
 
-## Explorer: utility and automation (111 points)
+## Explorer: utility and automation (114 points)
 
 For players who play in short sessions or love secrets and drones.
 
 | Tier | Perk | Ranks x cost | Effect per rank | At max |
 | --- | --- | --- | --- | --- |
 | 1 | Light Step | 5 x 1 | +4% walk speed | +20% |
+| 1 | Good Company | 3 x 1 | +1% luck per friend mining in your cave (base +3%, up to 3 friends) | +6% per friend, +18% total |
 | 1 | Bright Eyes | 3 x 1 | +10 light | +30 |
 | 1 | Waystone KEY | 1 x 3 | Teleport to Gem Plaza or the camp of any cave you have opened |  |
 | 2 | Drone Engineer KEY | 1 x 4 | +1 drone plot in every cave |  |

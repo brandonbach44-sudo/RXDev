@@ -143,3 +143,17 @@ assert abs(_m[(2, "Epic")] - (1 + 0.2 * 5) / 1.2) < 1e-9, "prized mult wrong"
 assert all(v >= 1 for v in _m.values()), "prized must never lower value"
 assert _m.get((0, "Common"), 1.0) == 1.0, "non-prized tiers unchanged"
 print("prized pricing OK")
+
+# ---- social luck: friends nearby, Good Company perk, party. Solo prices untouched;
+# a full social group stays a small edge (under 15% income early, under 5% from run 10)
+import sim3 as _s3
+assert abs(_s3.social_luck(1) - 0.03) < 1e-9 and abs(_s3.social_luck(5) - 0.09) < 1e-9, "friend luck wrong"
+assert abs(_s3.social_luck(3, 3) - 0.18) < 1e-9, "Good Company max wrong"
+_max = _s3.social_luck(3, 3, 4)
+for _run, _cave, _pick, _n, _A, _cap in [(1, 0, 1, 0, 0, 1.15), (1, 2, 3, 0, 0, 1.15), (5, 5, 6, 4, 0, 1.10), (10, 8, 8, 9, 0, 1.05), (30, 11, 9, 5, 1, 1.05)]:
+    _st = _s3.progress_state(_run)
+    _solo = _s3.active_income(_cave, _pick, 5, _n, _A, _st, 0.2)
+    _st["social_luck"] = _max
+    _group = _s3.active_income(_cave, _pick, 5, _n, _A, _st, 0.2)
+    assert _group / _solo < _cap, f"social edge too big in run {_run}: {_group/_solo:.3f}"
+print("social luck OK")

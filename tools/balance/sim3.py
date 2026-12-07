@@ -32,6 +32,19 @@ BAG_TRIP = 6           # seconds: sell cart at every cave entrance and layer, or
 PLAY_H_PER_DAY = 3.0   # assumed daily play for wheels and offline time
 SPEND_SHARE = 0.6
 
+# Social luck (added to B, the boost part of luck). The price model is a solo player,
+# so these never change prices; tests.py checks they stay a small edge.
+FRIEND_LUCK = 0.03       # per Roblox friend mining in the same cave (broke a rock in the last 2 min)
+FRIEND_MAX = 3           # friends that count
+GOOD_COMPANY_RANK = 0.01 # Good Company perk (Explorer tier 1, 3 x 1): extra per friend per rank
+GOOD_COMPANY_RANKS = 3
+PARTY_LUCK = 0.05        # per party member, up to 4
+
+
+def social_luck(friends=0, perk_ranks=0, party=0):
+    per = FRIEND_LUCK + GOOD_COMPANY_RANK * min(perk_ranks, GOOD_COMPANY_RANKS)
+    return per * min(friends, FRIEND_MAX) + PARTY_LUCK * min(party, 4)
+
 # ---------------------------------------------------------------- progression state
 def progress_state(run):
     """Bonuses a typical player has during run `run` (1-based)."""
@@ -154,7 +167,7 @@ GEM_RUSH_SHARE = 3 / 45
 
 def gem_luck(pick, n, A, s, potion_avg):
     G = PICKS[pick][2] + HELMET_LUCK[pick] + s["enchant_luck"] + s["charm_luck"]
-    B = s["comp_luck"] + potion_avg
+    B = s["comp_luck"] + potion_avg + s.get("social_luck", 0.0)
     base = (1 + G + min(1.5, s["S"]) + B) * rebirth_mult(n, A)
     return min(base, 250) * (1 + s.get("streak_luck", 0.0))
 

@@ -63,7 +63,7 @@ n is rebirths since the last Ascension and A is Ascensions. Ascension 1 needs Re
 | --- | --- | --- | --- |
 | G | Gear | Pickaxe (+0 to +5.0), helmet (+0 to +0.35), Fortune enchant (up to +0.20), Lucky Coin charm (+0.10) | 0 to about 5.7 |
 | S | Perks | Prospector branch | 0 to 1.5 (cap) |
-| B | Boosts | Booster companions (up to about +0.9), luck potions from wheels (about +0.1 to +0.5 on average), Lucky Pass (+0.25), party and celebration luck | 0 to about 2 |
+| B | Boosts | Booster companions (up to about +0.9), luck potions from wheels (about +0.1 to +0.5 on average), Lucky Pass (+0.25), party luck (+5% per member), friends nearby (+3% per friend, up to +9%; +18% with Good Company) and celebration luck | 0 to about 2 |
 | R | Rebirth | Formula above | x1 to about x23 at Ascension 10 |
 | E | Events | Meteor Shower x2, Gem Rush x2 (stacks) | x1 to x4 |
 | C | Spot | Depth layer (+10% each), vein x1.25, pocket x1.5, sparkle rock x2, glimmer x3 | x1 to about x6 |

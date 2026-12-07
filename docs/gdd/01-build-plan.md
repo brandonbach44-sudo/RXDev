@@ -323,7 +323,7 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 ### 3. Progression
 
 - Forge screen: pickaxes Wooden to Steel with upgrade levels, gear slots, forge recipes using gems.
-- Cave gates: one linear descent from the plaza; buy Caves 2 and 3 and their depth layers at each cave's gate; opened caves stay open after rebirth; a miner's camp with a sell cart and lift rope at each cave; placeholder maps.
+- Cave gates: one linear descent from the plaza; buy Caves 2 and 3 and their depth layers at each cave's gate; opened caves stay open after rebirth; a miner's camp with a sell cart and lift rope at each cave; gates are per player (open for owners, sealed with the price for others) and the server returns anyone past an unbought gate to the camp; an Invite Friends button (Roblox invite prompt); friends-nearby luck (+3% per active friend in the same cave, up to 3) and the Good Company perk; placeholder maps.
 - Hardness and shattering, with dust and the "Seen" mark in the book.
 - LevelService: XP, levels and perk points (spending comes in milestone 7).
 - Auto-Swing unlock.

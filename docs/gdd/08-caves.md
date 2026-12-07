@@ -34,6 +34,7 @@ Gem Plaza -> mine entrance -> Cave 1 -> gate -> Cave 2 -> gate -> ... -> Cave 12
 - **Walking back:** early caves are short to walk through, so returning to the plaza is quick for the first few caves. From about Cave 4, the walk gets long, which is when the Waystone perk becomes worth buying.
 - **Waystone (perk):** an Explorer tier 1 perk costing 3 points. It adds a teleport button that sends the player to Gem Plaza or to the camp of any cave they have opened. Most players can afford it around Cave 3 or 4. The later Fast Travel perk adds depth layers and Journal teleport shrines to the list.
 - **Before Waystone:** each camp also has a one-way "lift to the surface" rope that takes the player back to Gem Plaza, so going up is never a chore; going back down means walking until Waystone.
+- **Gates are per player:** everyone shares one mine, so players at different depths meet and mine side by side. Each gate is open or sealed for each player on its own: a friend who owns Cave 8 walks through, while the same gate shows you its price and blocks you. The server also checks positions and returns anyone past an unbought gate to that cave's camp.
 
 ## Odds by cave
 
