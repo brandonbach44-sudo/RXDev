@@ -191,7 +191,7 @@ These are the long chases that keep the most dedicated players logging in.
 
  Collect all 11 relic pickaxes                  30 Guardian Shards each, or a lucky 0.5% drop
 
- Complete 4 of 5 perk branches                  495 points of perks exist; 360 are earnable at
+ Complete 4 of 5 perk branches                  498 points of perks exist; 360 are earnable at
                                                 level 200 with full mastery and Ascension 25
 
  Reach Ascension 10                             About 490 hours; Ascension 1 takes 25 rebirths,

@@ -267,7 +267,7 @@ Gem Rush and Guardian wake-ups are per server, decided by that server.
 
 ### Pity
 
-For each tier from Rare to Mythic, keep a counter of breaks since the player last found that tier or better. If a counter reaches its limit (Rare 20, Epic 150, Legendary 1,000, Mythic 10,000), raise the roll to that tier and reset the counter. Pity Pact shortens limits by 5% per rank.
+For each tier from Rare to Mythic, keep a counter of breaks since the player last found that tier or better. If a counter reaches its limit (Rare 20, Epic 400, Legendary 3,000, Mythic 25,000; the Numbers and Balance tab wins if these ever differ), raise the roll to that tier and reset the counter. Pity Pact shortens limits by 5% per rank.
 
 ### Offline earnings
 

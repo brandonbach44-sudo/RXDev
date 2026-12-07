@@ -235,7 +235,7 @@ Every player earns offline: 5% of their recent active income per hour away, for 
 
 ## Skill tree
 
-Players earn 1 perk point per level (cap 200), plus up to 60 from gem mastery and up to 100 from Ascension, for 360 in total. The tree has 5 branches: Prospector (Gem Luck), Gemcutter (quality, size and mutations), Miner (speed and power), Merchant (money) and Explorer (utility and drones). Its 67 perks cost 495 points, so a full tree is impossible and every build is a choice.
+Players earn 1 perk point per level (cap 200), plus up to 60 from gem mastery and up to 100 from Ascension, for 360 in total. The tree has 5 branches: Prospector (Gem Luck), Gemcutter (quality, size and mutations), Miner (speed and power), Merchant (money) and Explorer (utility and drones). Its 68 perks cost 498 points, so a full tree is impossible and every build is a choice.
 
 Key perks unlock things that cannot happen without them, such as Glitched gems outside Void Rift, the Cursed mutation, keeping gems one hardness above your pickaxe, or seeing your live odds. Gem Luck from the tree is capped at +1.5. Every perk, cost and sample build is on Skill Tree.
 
@@ -245,7 +245,7 @@ Rebirth is the long-term engine: a player trades their current run for a permane
 
 | Layer | Requirement | Resets | Keeps | Permanent reward |
 | --- | --- | --- | --- | --- |
-| Rebirth | Cave 5 owned and a cash cost that rises with each rebirth (20M for the first; full table on the Numbers and Balance tab) | Cash, pickaxe (back to the Head Start tier), gear and upgrades | Opened caves and depth layers, drones, collection book, skill tree, cosmetics, battle pass, tokens, titles | Rebirth Tokens and a luck multiplier |
+| Rebirth | Cave 5 owned and a cash cost that rises with each rebirth (28M for the first; full table on the Numbers and Balance tab) | Cash, pickaxe (back to the Head Start tier), gear and upgrades | Opened caves and depth layers, drones, collection book, skill tree, cosmetics, battle pass, tokens, titles | Rebirth Tokens and a luck multiplier |
 | Ascension | Rebirth 25 for Ascension 1; Rebirth 10 for each later one | Rebirth count, tokens and everything Rebirth resets | Everything Rebirth keeps | +75% rebirth luck per Ascension, +4 skill points, an aura cosmetic |
 | Transcendence (post-launch) | Ascension 10 | Ascension count | Titles and cosmetics | Unlocks the Mirror Realm, a hard-mode set of caves with x50 gem values |
 
@@ -340,7 +340,7 @@ These are targets for a new player who plays actively, to be tuned with playtest
 
 ### Keeping the economy healthy
 
-- Sinks grow as fast as income: pickaxe costs multiply by 10 to 20 per tier, and rebirth cost rises 2.5x each time.
+- Sinks grow as fast as income: each pickaxe costs 5 to 100 times the last, and rebirth costs climb by about 1.2x to 1.4x per rebirth with a big jump whenever a new cave opens (full tables on Numbers and Balance).
 - Gems have non-cash uses (forge, sockets, fuel, book) so players keep some.
 - Timed cosmetics and the battle pass absorb Prisms.
 - Every cash-giving product scales with the player's income (for example 30 minutes of current income) so it never trivializes progress.
