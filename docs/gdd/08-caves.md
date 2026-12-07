@@ -1,0 +1,142 @@
+# Caves
+
+The game has 12 caves. Each one adds a look, a mechanic, a secret, a Guardian and a fresh gem pool, and each one is about ten times as valuable as the last. The caves form one continuous descent below Gem Plaza, and each one ends at a gate that opens the next.
+
+## Unlocks
+
+| # | Cave | Recommended pickaxe | Price (cash) | Value multiplier | Top tier |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Sunlit Quarry | Wooden | Free | x1 | Rare |
+| 2 | Mossy Tunnels | Stone | 7,400 | x3 | Rare |
+| 3 | Crystal Caverns | Copper | 73K | x10 | Epic |
+| 4 | Magma Veins | Iron | 680K | x30 | Legendary |
+| 5 | Frostbite Depths | Steel | 4.1M | x100 | Legendary |
+| 6 | Sunken Grotto | Steel | 39M | x300 | Legendary |
+| 7 | Abandoned Mineshaft | Cobalt | 220M | x1K | Mythic |
+| 8 | Fungal Hollow | Cobalt | 2.4B | x3K | Mythic |
+| 9 | Dragon's Hoard | Mythril | 10B | x10K | Exotic |
+| 10 | Void Rift | Dragonbone | 170B | x30K | Exotic |
+| 11 | Skyfall Crater | Voidsteel | 1.6T | x100K | Divine |
+| 12 | Heartstone Core | Starforged, Rebirth 10 | 11T | x300K | Celestial |
+
+Players move to a new cave by buying it with cash, nothing else. A weaker pickaxe can still enter, but it breaks rocks slowly and shatters the cave's harder gems, so upgrading still matters. Cave 12 also needs Rebirth 10. Bought caves and depth layers stay open forever, even after a rebirth or Ascension.
+
+## World layout and travel
+
+The mine is one linear journey downward. The mine entrance in Gem Plaza leads into Cave 1, and the far end of every cave holds a sealed **cave gate**. Paying the gate's price opens a tunnel down into the next cave, and that tunnel stays open forever. Players can always walk back up through every cave they have opened.
+
+```
+Gem Plaza -> mine entrance -> Cave 1 -> gate -> Cave 2 -> gate -> ... -> Cave 12 -> The Endless Deep
+```
+
+- **Miner's camps:** every cave's entrance has a small camp with a sell cart, a lantern and a map board, so players never walk back to the plaza just to sell. Upgrades, enchanting and the other stands stay in Gem Plaza.
+- **Depth layers** go down from each cave's entrance; each has its own sell cart at the top.
+- **Walking back:** early caves are short to walk through, so returning to the plaza is quick for the first few caves. From about Cave 4, the walk gets long, which is when the Waystone perk becomes worth buying.
+- **Waystone (perk):** an Explorer tier 1 perk costing 3 points. It adds a teleport button that sends the player to Gem Plaza or to the camp of any cave they have opened. Most players can afford it around Cave 3 or 4. The later Fast Travel perk adds depth layers and Journal teleport shrines to the list.
+- **Before Waystone:** each camp also has a one-way "lift to the surface" rope that takes the player back to Gem Plaza, so going up is never a chore; going back down means walking until Waystone.
+
+## Odds by cave
+
+Each tier has a base chance per break, shown as "1 in X" at luck x1. Luck shrinks X, more strongly for rarer tiers, and the rarest tier is checked first (the rarity ladder on the Numbers and Balance tab). Anything that misses every tier is Common, or a Fool's gem (1 in 12) from Cave 2 on.
+
+| Cave | Uncommon | Rare | Epic | Legendary | Mythic | Exotic | Divine | Celestial |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 4 | 15 |  |  |  |  |  |  |
+| 2 | 4 | 12 |  |  |  |  |  |  |
+| 3 | 4 | 10 | 150 |  |  |  |  |  |
+| 4 | 4 | 10 | 80 | 2,000 |  |  |  |  |
+| 5 | 4 | 9 | 60 | 1,500 |  |  |  |  |
+| 6 | 4 | 9 | 50 | 1,000 |  |  |  |  |
+| 7 | 4 | 9 | 40 | 600 | 10,000 |  |  |  |
+| 8 | 4 | 8 | 35 | 500 | 6,000 |  |  |  |
+| 9 | 4 | 8 | 30 | 400 | 3,000 | 100,000 |  |  |
+| 10 | 4 | 8 | 25 | 300 | 2,000 | 60,000 |  |  |
+| 11 | 4 | 8 | 25 | 250 | 1,500 | 40,000 | 1,000,000 |  |
+| 12 | 4 | 7 | 20 | 200 | 1,200 | 25,000 | 500,000 | 10,000,000 |
+
+## What makes each cave different
+
+| Cave | Look | Mechanic | Special node | Secret | Guardian |
+| --- | --- | --- | --- | --- | --- |
+| 1 Sunlit Quarry | Open-air pit, sunlight, scaffolding | Tutorial; arrows guide the first sell and upgrade | Shiny node: guaranteed Uncommon or better | Room behind the waterfall with a free daily chest | Rock Crab, a slow tutorial boss |
+| 2 Mossy Tunnels | Green moss, roots, dripping water | Fool's gems start; the Appraiser opens a stall at the entrance | Mossy node: double XP | Talking mushroom asks riddles; right answers give luck potions | Moss Golem |
+| 3 Crystal Caverns | Glowing crystals, echoing chimes | Geode nodes give 3 rolls in one break | Geode | Hit five singing crystals in the right note order to open the Prism Chamber | Crystal Spider Queen |
+| 4 Magma Veins | Lava rivers, red light, ash | Heat meter slows you; cool pools reset it | Lava node: x2 value, burns gloves without heat gear | Minecart track over the lava to a hidden obsidian altar | Magma Worm |
+| 5 Frostbite Depths | Ice caves, snow, blue light | Cold slows swings; campfires warm you | Frozen node: must be thawed with a torch first, then +1 tier chance | A miner frozen in ice; thaw him with 10 Ember Shards for a skin quest | Frost Yeti |
+| 6 Sunken Grotto | Underwater caves, bubbles, coral | Tides open and close veins every 2 minutes | Clam node: chance at a pearl | Shipwreck chest that opens with 5 map pieces found around the cave | Kraken Arm |
+| 7 Abandoned Mineshaft | Old timber, rails, lanterns | Minecart rides between vein clusters; haunted lantern events | Treasure chest: 5 rolls | Ghost miner's lost pickaxe quest gives the Ghostlight charm | Ghost Foreman |
+| 8 Fungal Hollow | Giant glowing mushrooms, spores | Luck mushrooms stack +10% luck for 60 seconds, up to 5 stacks | Spore node: bursts into 4 small nodes | Bounce pads lead to a hidden canopy vein | Spore Mother |
+| 9 Dragon's Hoard | Gold piles, bones, a sleeping dragon | Mining too loudly fills a wake meter; a full meter starts the boss | Gold pile: cash bonus | Sneak behind the dragon to a vault that opens once a day | Ancient Dragon Guardian |
+| 10 Void Rift | Floating rock, purple sky, glitching edges | Gravity-flip rooms; Glitched variants three times as likely | Rift node: rerolls once if the result is Common | Mirror door to the Glitch Room, with x10 Glitched odds for 30 seconds once a day | Void Watcher |
+| 11 Skyfall Crater | Night sky, craters, falling stars | Meteor showers drop free nodes every 10 minutes | Meteor node: +2 tier chance | Align the observatory's constellations for a Divine-only roll once a week | Meteor Titan |
+| 12 Heartstone Core | Pulsing red-gold chamber, the world's heart | Few huge nodes; hitting in time with the heartbeat doubles damage | Heart node: rolls 10 times | The innermost chamber, opened at Ascension 1, shows every Celestial found server-wide | Heart Warden |
+
+## Size and exploration
+
+Caves are big, hand-built places that take hours to know well, but players never need to clear them. Rocks are spread through every tunnel and respawn endlessly, and the odds are the same everywhere apart from veins, sparkle rocks and pockets. So the reason to explore is not better rocks: it is discoveries, secrets, story and rewards.
+
+### Size targets
+
+- **Each layer:** about 3 to 4 minutes to walk end to end, split into 3 named zones with their own look and landmarks.
+- **Each cave:** 5 layers, so about 15 zones, connected by a main path plus side tunnels, ladders, vertical shafts, ziplines, minecarts and water channels.
+- **Getting around:** a map that fills in as you explore, teleport shrines you unlock on discovery, and the Fast Travel perk.
+- **Performance:** each layer streams in separately so big caves still run well on phones.
+
+### The Explorer's Journal
+
+Every cave has 20 discoveries listed in the Explorer's Journal as blank entries until found. Filling the journal is its own long-term goal with its own leaderboard.
+
+| Discovery type | Per cave | What it is | Reward |
+| --- | --- | --- | --- |
+| Zones | 15 | Walking into each named zone for the first time | Small Prism reward; teleport shrine |
+| Hidden areas | 2 or 3 | Rooms behind cracked walls, waterfalls, false floors or puzzles | Chests, extra rolls, secret gem chances |
+| Lost Miner's Notes | 5 | Torn journal pages telling the story of the First Miner, who dug all the way to the Heartstone | Lore, Prisms; all 60 unlock a title and a lantern cosmetic |
+| Golden Duck | 1 | A tiny rubber duck hidden somewhere odd | A duck trophy; all 12 unlock the "Duck Hunter" title and a duck companion |
+| Easter egg | 1 or 2 | A funny or surprising interaction | An achievement and a badge |
+| Challenge | 1 | A parkour route, timed run or puzzle | A cosmetic and a weekly best-time board |
+
+Fully discovering a cave gives +1% Gem Luck permanently, so 12 caves give +12%. Discoveries survive rebirth.
+
+### What to find in each cave
+
+| Cave | Zones (layer 1) | Hidden area | Easter egg | Challenge |
+| --- | --- | --- | --- | --- |
+| 1 Sunlit Quarry | Quarry Floor, Crane Yard, Waterfall Ledge | The room behind the waterfall; the old crane cab | A rubber duck dangling from the crane hook | Climb the scaffolding tower to the top |
+| 2 Mossy Tunnels | Root Maze, Dripping Hall, Glowworm Grotto | A passage behind a curtain of roots | A frog choir that sings if you stand still for 10 seconds | Escape the Root Maze against the clock |
+| 3 Crystal Caverns | Echo Hall, Shard Bridge, Prism Chamber | The Prism Chamber, opened by playing the singing crystals in order | A crystal that reflects you wearing a crown | Cross the Shard Bridge without touching the glowing tiles |
+| 4 Magma Veins | Lava Falls, Forge Ruins, Obsidian Altar | The obsidian altar, reached by a minecart over the lava | A marshmallow stick by a lava pool you can toast | Lava-rock hopping course |
+| 5 Frostbite Depths | Ice Slide, Frozen Lake, Yeti Den | The frozen miner's cave under the lake | A snowman whose outfit changes every week | Timed ice slide race |
+| 6 Sunken Grotto | Coral Reef, Shipwreck, Siren's Cove | The captain's cabin, opened with 5 map pieces | A message in a bottle with a new note each update | Swim the reef rings without surfacing |
+| 7 Abandoned Mineshaft | Rail Junction, Foreman's Office, Collapsed Shaft | The ghost miner's sealed tunnel | A punch clock you can clock in on for a daily bonus | Minecart time trial |
+| 8 Fungal Hollow | Canopy, Spore Marsh, Glow Garden | The canopy vein, reached by bounce pads | Mushrooms that dance when you emote | Bounce-pad climb to the canopy |
+| 9 Dragon's Hoard | Gold Hall, Bone Bridge, Dragon's Bed | The dragon's vault | An achievement for petting the sleeping dragon (it might wake) | Sneak across the hoard without raising the wake meter |
+| 10 Void Rift | Floating Isles, Mirror Hall, Gravity Well | The Glitch Room behind the mirror door | A grey "unfinished" room with a sign from the developers | Gravity-flip parkour |
+| 11 Skyfall Crater | Impact Basin, Observatory, Star Garden | The observatory dome, opened by aligning constellations | A crashed satellite that beeps if you stand near it | Meteor-dodge run across the basin |
+| 12 Heartstone Core | Vein Arteries, Pulse Chamber, The Heart | The innermost chamber (Ascension 1) | The First Miner's statue and final note, ending the story | Reach the Heart moving only on the heartbeat |
+
+Layers 2 to 5 of each cave add their own zones and at least one more hidden area, so a cave keeps revealing new places as players buy deeper layers.
+
+### Keeping caves fresh after launch
+
+- New Lost Miner's Notes, eggs and hidden areas arrive with updates, so returning players have something new to hunt even in old caves.
+- The Gem Plaza notice board posts a weekly riddle pointing to a hidden spot, with a reward for the first players to find it.
+
+## Depth layers
+
+Every cave has five layers. Deeper layers are bought with cash, like small caves inside the cave. Each layer down adds +10% Gem Luck and makes rocks take twice as long to break.
+
+| Layer | Price | Luck bonus |
+| --- | --- | --- |
+| 1 Entrance | Cave unlock | +0% |
+| 2 Shallows | 10% of the cave's price | +10% |
+| 3 Tunnels | 25% of the cave's price | +20% |
+| 4 Deeps | 50% of the cave's price | +30% |
+| 5 Bedrock | 100% of the cave's price | +40% |
+
+## Guardians
+
+Each cave has a Guardian: a giant ore creature that players mine together. It wakes roughly once an hour when enough mining shakes the cave, and it is as tough as its cave. How a fight works, the rewards and all twelve Guardians are on the Guardians tab.
+
+## World events in caves
+
+A world event is always running in every cave, and a new one starts every 15 minutes: Meteor Shower (x2 rare nodes), Miner's Frenzy (x2 speed and XP), Crystal Bloom (x2 quality and size luck) and Blood Moon (x2 mutation chance). Three of them spawn their own glowing event nodes, the only source of their event mutations and secrets. Each event also doubles one Spotlight gem per cave. The full list is on the Variants and Mutations tab.

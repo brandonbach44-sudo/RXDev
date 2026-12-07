@@ -1,0 +1,145 @@
+"""Validation suite: catches errors before anything is built."""
+import random
+from sim3 import *
+from model2 import ONE_IN, COLS
+from gems import GEMS, TIER_ORDER
+import journey3
+
+fails = []
+
+
+def check(cond, msg):
+    if not cond:
+        fails.append(msg)
+
+
+# 1. Gem list
+names = [g[0] for g in GEMS]
+check(len(GEMS) == 98, f"expected 98 gems, got {len(GEMS)}")
+check(len(set(names)) == len(names), "duplicate gem names")
+
+# 2. Every tier a cave can roll has at least one gem from that cave, and every gem can roll at home
+for c in range(12):
+    row = dict(zip(COLS, ONE_IN[c]))
+    tiers_rollable = {t for t, x in row.items() if x} | {"Common"}
+    tiers_present = {g[1] for g in GEMS if g[2] == c + 1}
+    for t in tiers_rollable:
+        check(t in tiers_present, f"cave {c+1} can roll {t} but has no {t} gem")
+    for t in tiers_present:
+        check(t in tiers_rollable, f"cave {c+1} has a {t} gem that can never roll")
+
+# 3. Odds tables: probabilities sum to 1, never negative, luck never lowers rare chances
+for c in range(12):
+    prev = None
+    for L in [1, 1.5, 3, 10, 36, 100, 250, 700, 2000]:
+        p = tier_probs(c, L)
+        check(abs(sum(p.values()) - 1) < 1e-9, f"cave {c+1} L={L} probs sum {sum(p.values())}")
+        check(all(v >= 0 for v in p.values()), f"cave {c+1} negative prob")
+        if prev:
+            for t in ["Legendary", "Mythic", "Exotic", "Divine", "Celestial"]:
+                if t in p:
+                    # rarest tier must never get less likely with more luck
+                    if t == [x for x in ["Celestial", "Divine", "Exotic", "Mythic", "Legendary"] if x in p][0]:
+                        check(p[t] >= prev[t] - 1e-12, f"cave {c+1} {t} drops as luck rises at L={L}")
+        prev = p
+
+# 4. Monte Carlo of the actual roll procedure vs the exact formula
+def roll_once(cave, L, rng):
+    row = dict(zip(COLS, ONE_IN[cave]))
+    for t in ["Celestial", "Divine", "Exotic", "Mythic", "Legendary", "Epic", "Rare", "Uncommon"]:
+        x = row.get(t)
+        if x and rng.random() < min(TIER_CAP[t], L ** EXP[t] / x):
+            return t
+    if cave >= 1 and rng.random() < 1 / 12:
+        return "Fool"
+    return "Common"
+
+rng = random.Random(42)
+N = 1_000_000
+for cave, L in [(0, 1.0), (4, 1.5), (8, 11.0), (11, 36.0)]:
+    counts = {}
+    for _ in range(N):
+        t = roll_once(cave, L, rng)
+        counts[t] = counts.get(t, 0) + 1
+    exact = tier_probs(cave, L)
+    for t, p in exact.items():
+        if p * N >= 200:  # only test tiers with enough samples
+            obs = counts.get(t, 0) / N
+            sigma = (p * (1 - p) / N) ** 0.5
+            check(abs(obs - p) < 4 * sigma, f"MC mismatch cave {cave+1} L={L} {t}: {obs:.5f} vs {p:.5f}")
+
+# 5. Size and quality tables
+check(abs(sum(QUAL_W) - 100) < 1e-6, f"quality weights sum {sum(QUAL_W)}")
+check(abs(sum(SIZE_W) - 100) < 1e-6, f"size weights sum {sum(SIZE_W)}")
+
+# 6. Companion roll odds, wheel prize tables and mutation weights sum to 100
+ROLL_ODDS = {
+    "Stone": [70, 25, 4.5, 0.45, 0.05, 0, 0], "Iron": [45, 35, 15, 4.5, 0.45, 0.05, 0],
+    "Gold": [25, 35, 25, 12, 2.8, 0.2, 0], "Diamond": [0, 20, 35, 30, 13, 2, 0],
+    "Mythic": [0, 0, 15, 40, 35, 9.9, 0.1], "Celestial": [0, 0, 0, 20, 50, 28, 2],
+}
+for k, v in ROLL_ODDS.items():
+    check(abs(sum(v) - 100) < 1e-6, f"{k} roll odds sum {sum(v)}")
+WHEELS = {
+    "Copper": [30, 20, 15, 12, 10, 7, 5, 1], "Silver": [25, 18, 15, 12, 12, 10, 6, 2],
+    "Gold": [22, 18, 15, 12, 10, 10, 8, 5], "Diamond": [20, 15, 15, 12, 12, 11, 10, 5],
+    "Celestial": [18, 17, 15, 12, 12, 10, 10, 6],
+}
+for k, v in WHEELS.items():
+    check(abs(sum(v) - 100) < 1e-6, f"{k} wheel sums {sum(v)}")
+
+# 7. Journey: prices rise, runs are sensible length, every cave opens, no NaN
+prices, log = journey3.simulate(verbose=False)
+seq = []
+for c in range(1, 12):
+    rp = REC_PICK[c]
+    if rp != REC_PICK[c - 1]:
+        seq.append(("pick", rp))
+    seq.append(("cave", c))
+for g in seq:
+    check(g in prices, f"no price for {g}")
+vals = [prices[g] for g in seq if g in prices]
+check(all(b > a for a, b in zip(vals, vals[1:])), "gate prices are not strictly rising")
+for e in log:
+    check(e["run_h"] == e["run_h"] and 1.5 <= e["run_h"] <= 7.0, f"run {e['run']} length {e['run_h']:.2f}h out of range")
+    check(e["climb"] <= 3.5, f"run {e['run']} climb {e['climb']:.2f}h too long")
+first_r10 = next(e["total"] for e in log if e["n"] == 10 and e["A"] == 0)
+cave12 = next(e["total"] for e in log if "cave 12" in e["opened"])
+asc = next(e["total"] for e in log if e["A"] == 1)
+check(25 <= first_r10 <= 40, f"Rebirth 10 at {first_r10:.1f}h")
+check(75 <= cave12 <= 100, f"Cave 12 at {cave12:.1f}h")
+check(95 <= asc <= 130, f"First Ascension at {asc:.1f}h")
+reb = [e["rebirth"] for e in log if e["A"] == 0]
+check(all(b >= a for a, b in zip(reb, reb[1:])), "rebirth costs decrease somewhere")
+
+# 8. Luck cap and formula sanity
+s = progress_state(30)
+check(gem_luck(9, 25, 10, s, 1.0) == 250, "luck cap not applied")
+check(rebirth_mult(0, 0) == 1, "rebirth mult at 0 should be 1")
+
+# 8b. Every tier stays findable at any luck (Commons never vanish)
+for c in range(12):
+    for L in [1, 25, 250, 700, 5000]:
+        p = tier_probs(c, L)
+        check(p["Common"] > 0.05, f"cave {c+1} L={L}: Common only {p['Common']:.3f}")
+        for tname, v in p.items():
+            if tname != "Fool" or c >= 1:
+                check(v > 0, f"cave {c+1} L={L}: {tname} impossible")
+
+# 9. Hardness: the recommended pickaxe (level 0) keeps Common to Epic in its cave
+for c in range(12):
+    for t in ["Common", "Uncommon", "Rare", "Epic"]:
+        check(gem_hardness(c, t) <= REC_PICK[c] + 1, f"cave {c+1} {t} shatters with the recommended pickaxe")
+    check(gem_hardness(c, "Celestial") <= 12 if c == 11 else True, "Celestial hardness beyond max")
+
+print("FAILURES:" if fails else "ALL CHECKS PASSED")
+for f in fails:
+    print(" -", f)
+
+# ---- prized gems: 5x rarer, 5x price, normal tier-mates untouched
+import sim3 as _s
+_m = _s._prized_mult()
+assert abs(_m[(2, "Epic")] - (1 + 0.2 * 5) / 1.2) < 1e-9, "prized mult wrong"
+assert all(v >= 1 for v in _m.values()), "prized must never lower value"
+assert _m.get((0, "Common"), 1.0) == 1.0, "non-prized tiers unchanged"
+print("prized pricing OK")

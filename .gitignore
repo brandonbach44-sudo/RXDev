@@ -13,3 +13,7 @@ roblox.yml
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Python
+__pycache__/
+*.pyc

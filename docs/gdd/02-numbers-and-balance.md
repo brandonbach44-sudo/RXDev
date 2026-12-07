@@ -1,0 +1,267 @@
+# Numbers and balance
+
+Every number in this tab comes from a simulation of a player's whole journey, run until an automated test suite found no errors. It models perks, gear, enchants, charms, booster and worker companions, drones, offline earnings, luck potions, the 15-minute event loop, Gem Rush, the Lucky Wheels and hardness together. Where these numbers differ from other tabs, **this tab wins**.
+
+Assumptions: an active player breaks about 1,600 rocks an hour and plays about 3 hours a day. The first month after launch should re-tune with live data.
+
+## Results at a glance
+
+| Milestone | Target | Model | Simulated players: median (10% to 90%) | Day (3 h a day) |
+| --- | --- | --- | --- | --- |
+| First Rare gem | Under 3 minutes | About 1 minute | Under 1 minute | 1 |
+| Cave 2 | About 12 minutes | 12 minutes | 12 minutes (9 to 17) | 1 |
+| Cave 5 | About 2.75 hours | 2.75 hours | 2.75 hours (2.6 to 3.3) | 1 |
+| First rebirth | 3 to 5 hours | 4.8 hours | 4.7 hours (4.0 to 5.3) | 2 |
+| Rebirth 10 | 25 to 35 hours | 24 hours | 24.5 hours (23 to 26) | 8 |
+| Cave 12 | About 80 hours | 79 hours | 84 hours (81 to 87) | 28 |
+| Ascension 1 | About 100 hours | 95 hours | 100 hours (96 to 103) | 34 |
+| Ascension 5 |  | 280 hours | 284 hours (280 to 290) | 95 |
+| Ascension 10 (max build) | Months | 491 hours | 493 hours (486 to 500) | 164 |
+
+- Each run lasts 2 to 6 hours: a climb back of up to 3 hours, then 2 to 3.6 hours pushing toward the next cave or rebirth.
+- Caves never lock again after they are bought, so a rebirth only resets cash, pickaxe (to the Head Start tier), gear and upgrades.
+
+### How the numbers were checked
+
+Three layers of simulation, all in `tools/balance/`:
+
+1. **Economy model** (`journey3.py`): expected income for every run, with every system, used to set prices from target times.
+2. **Rock-by-rock player** (`player_sim.py`): a simulated player in run 1 who breaks every rock with real random rolls, sells when the bag is full, spins the Copper wheel and buys things the moment they can afford them. First-run prices are tuned (`calibrate_run1.py`) until the **median** of 300 such players hits every minute target.
+3. **Whole-game players** (`full_player_sim.py`): 60 players from day 1 to Ascension 10, with income drawn every 15 minutes from the real roll distribution of their cave and gear. They land within about 5% of the model (table above).
+
+Prices are set for the typical (median) player, not the average: a few huge lucky finds pull the average up, so a typical player earns about 95% of the average over a run (`median_check.py`).
+
+**Fixed in this pass:** the model used to count offline earnings and streak cash during a new player's very first session (they do not exist yet); it paid cash for Silver and Gold wheel jackpots that actually pay rolls and items; and in runs that open a new cave it had players saving 60% for the cave and 50% for the rebirth at the same time (110%). It is now 40% and 50%, and pacing was re-tuned.
+
+### Where income comes from
+
+| Stage | Mining | Workers | Drones | Lucky Wheels | Offline cash | Offline drones |
+| --- | --- | --- | --- | --- | --- | --- |
+| Run 1 | 88% | 5% | 0% | 4% | 3% | 0% |
+| Rebirth 5 | 65% | 7% | 8% | 6% | 10% | 4% |
+| Rebirth 10 | 46% | 8% | 10% | 9% | 20% | 7% |
+| Cave 12 | 38% | 13% | 9% | 11% | 24% | 5% |
+| After Ascension 2 | 38% | 13% | 8% | 12% | 24% | 5% |
+
+Offline earnings: everyone earns 5% of their recent active income per hour away, for up to 2 hours. Night Shift raises the rate to 15% and Long Nap plus Bedroll raise the cap to about 11 hours. These shares assume 3 hours of play a day.
+
+Active mining always stays the biggest share, so playing is always better than idling.
+
+## How luck is calculated
+
+```latex
+L = \min\big((1 + G + S + B)\cdot R,\ 250\big)\cdot H \cdot E \cdot C
+```
+
+```latex
+R = \left(1 + 0.25\, n^{0.85}\right)\cdot(1 + 0.75\,A)
+```
+
+n is rebirths since the last Ascension and A is Ascensions. Ascension 1 needs Rebirth 25; every later Ascension needs Rebirth 10. The cap of 250 applies before events and spot bonuses, so events and lucky spots always matter.
+
+| Letter | Group | Sources | Range |
+| --- | --- | --- | --- |
+| G | Gear | Pickaxe (+0 to +5.0), helmet (+0 to +0.35), Fortune enchant (up to +0.20), Lucky Coin charm (+0.10) | 0 to about 5.7 |
+| S | Perks | Prospector branch | 0 to 1.5 (cap) |
+| B | Boosts | Booster companions (up to about +0.9), luck potions from wheels (about +0.1 to +0.5 on average), Lucky Pass (+0.25), party and celebration luck | 0 to about 2 |
+| R | Rebirth | Formula above | x1 to about x23 at Ascension 10 |
+| E | Events | Meteor Shower x2, Gem Rush x2 (stacks) | x1 to x4 |
+| C | Spot | Depth layer (+10% each), vein x1.25, pocket x1.5, sparkle rock x2, glimmer x3 | x1 to about x6 |
+| H | Hot Streak | +2% per day played in a row, up to +20% at 10 days (Lucky Wheels tab) | x1 to x1.2 |
+
+### Gem Luck through the journey (before spot and event bonuses)
+
+| Stage | Gem Luck (daily player, with Hot Streak) |
+| --- | --- |
+| Day 1 | 1.0 |
+| End of run 1 | 1.6 |
+| Rebirth 5 | 5.5 |
+| Rebirth 10 | 11.8 |
+| Cave 12 arrival (Rebirth 21) | 47 |
+| Start of Ascension 1 | 19 |
+| Ascension 5 | 52 at its start, 137 by its Rebirth 9 |
+| Ascension 10 | 94 at its start, 170 by Rebirth 4 (238 on layer 5, about 480 in a Meteor Shower) |
+
+## Gem tier odds
+
+### The rarity ladder
+
+Each tier has a base chance per break, written as "1 in X". Luck raises it, and rarer tiers benefit more. Each tier also has a **maximum chance**, so every tier, including Commons, always stays findable however lucky a player is.
+
+```latex
+p_{tier} = \min\left(\text{cap}_{tier},\ \frac{1}{X_{tier}} \cdot L^{\,e_{tier}}\right)
+```
+
+| Tier | e (how strongly luck helps) | Maximum chance |
+| --- | --- | --- |
+| Uncommon | 0.50 | 40% |
+| Rare | 0.60 | 35% |
+| Epic | 0.70 | 30% |
+| Legendary | 0.80 | 30% |
+| Mythic | 0.85 | 25% |
+| Exotic | 0.90 | 20% |
+| Divine | 0.95 | 15% |
+| Celestial | 1.00 | 10% |
+
+The game checks Celestial first, then Divine, down to Uncommon; the first success wins. If none succeed, the gem is a Fool's gem (1 in 12, from Cave 2) or a Common. Commons never fall below about 12% of breaks, which keeps drone fuel, requests and early collection pages possible forever. (Without the maximums, very high luck made Commons impossible; the test suite caught this.)
+
+### Base odds by cave ("1 in X" at luck x1)
+
+| Cave | Uncommon | Rare | Epic | Legendary | Mythic | Exotic | Divine | Celestial |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 4 | 15 |  |  |  |  |  |  |
+| 2 | 4 | 12 |  |  |  |  |  |  |
+| 3 | 4 | 10 | 150 |  |  |  |  |  |
+| 4 | 4 | 10 | 80 | 2,000 |  |  |  |  |
+| 5 | 4 | 9 | 60 | 1,500 |  |  |  |  |
+| 6 | 4 | 9 | 50 | 1,000 |  |  |  |  |
+| 7 | 4 | 9 | 40 | 600 | 10,000 |  |  |  |
+| 8 | 4 | 8 | 35 | 500 | 6,000 |  |  |  |
+| 9 | 4 | 8 | 30 | 400 | 3,000 | 100,000 |  |  |
+| 10 | 4 | 8 | 25 | 300 | 2,000 | 60,000 |  |  |
+| 11 | 4 | 8 | 25 | 250 | 1,500 | 40,000 | 1,000,000 |  |
+| 12 | 4 | 7 | 20 | 200 | 1,200 | 25,000 | 500,000 | 10,000,000 |
+
+These top-tier odds were made rarer for Caves 3 to 12 so a cave's best gems feel like real finds and mid-game caves take real time to complete. Prices were re-derived from the new income, so pacing did not change.
+
+### Prized gems
+
+Within a tier, gems are normally equally likely. From Cave 3 down, 15 gems are **Prized**: each is 5 times rarer than the other gems of its tier in that cave. They are Prism Quartz, Spinel, Zircon, Glacier Pearl, Abyss Pearl, Paraiba Tourmaline, Imperial Topaz, Ghostlight, Benitoite, Emberheart, Grandidierite, Stormglass, Frostmoon Pearl, Aurora Prism and Leviathan Pearl. A prized gem sells for 5 times its tier-mate, so on average it is worth the same per drop but is a jackpot when it lands. Prices include the extra income. The three Celestials are not Prized; they are already the rarest gems in the game.
+
+### How long to find each tier
+
+| Stage (Gem Luck) | Legendary | Mythic | Exotic | Divine | Any Celestial |
+| --- | --- | --- | --- | --- | --- |
+| End of run 1, Cave 5 (1.6) | Every 39 minutes |  |  |  |  |
+| Cave 7 arrival (4.1) | Every 7 minutes | Every 1.9 hours |  |  |  |
+| Cave 9 arrival (10.7) | Every 2 minutes | Every 15 minutes | Every 7.4 hours |  |  |
+| Cave 12 arrival (47) | Every 21 seconds | Every 2 minutes | Every 29 minutes | Every 8 hours | About 133 hours |
+| Ascension 5, layer 5 (133) | Constantly | Every 42 seconds | Every 11 minutes | Every 3 hours | About 47 hours |
+| Ascension 10, layer 5 (238) | Constantly | Every 26 seconds | Every 7 minutes | Every 1.7 hours | About 26 hours |
+| Same, in a Meteor Shower (476) | Constantly | Constantly | Every 4 minutes | Every 54 minutes | About 13 hours |
+
+### Pity limits
+
+Rare 20 breaks, Epic 400, Legendary 3,000 and Mythic 25,000 (Pity Pact shortens them by up to 15%). Pity only applies in caves where that tier drops, never above Mythic, and never picks a specific gem, so Prized gems stay rare.
+
+## Size, quality and mutation odds
+
+Quality base chances: Cracked 10%, Flawed 15%, Standard 55.48%, Polished 13%, Radiant 4.5%, Flawless 1.5%, Prismatic 0.5%, Glitched 0.02% (only where unlocked; x3 in Void Rift).
+
+| Quality Luck | Radiant or better | Prismatic | Glitched (unlocked) | Glitched in Void Rift | Average value boost |
+| --- | --- | --- | --- | --- | --- |
+| x1 | 1 in 15 | 1 in 200 | 1 in 5,000 | 1 in 1,667 | x1.44 |
+| x1.5 | 1 in 12 | 1 in 141 | 1 in 3,529 | 1 in 1,177 | x1.62 |
+| x2 (Crystal Bloom) | 1 in 10 | 1 in 112 | 1 in 2,794 | 1 in 932 | x1.78 |
+| x3 (full Gemcutter) | 1 in 7 | 1 in 82 | 1 in 2,058 | 1 in 687 | x2.07 |
+| x4 (full build in a Bloom) | 1 in 6 | 1 in 68 | 1 in 1,690 | 1 in 564 | x2.30 |
+
+| Size Luck | Huge or bigger | Giant or bigger | Colossal | Average value boost |
+| --- | --- | --- | --- | --- |
+| x1 | 1 in 20 | 1 in 100 | 1 in 1,000 | x1.09 |
+| x1.5 | 1 in 15 | 1 in 70 | 1 in 677 | x1.17 |
+| x2 (Crystal Bloom) | 1 in 12 | 1 in 57 | 1 in 545 | x1.24 |
+| x2.5 (full build) | 1 in 10 | 1 in 48 | 1 in 453 | x1.30 |
+
+| Mutation Chance bonus | Normal nodes | Blood Moon |
+| --- | --- | --- |
+| None | 1 in 100 | 1 in 50 |
+| +25% | 1 in 80 | 1 in 40 |
+| +65% | 1 in 61 | 1 in 30 |
+| +80% (full build) | 1 in 56 | 1 in 28 |
+
+## Rocks and mining speed
+
+- One swing every 0.5 seconds, faster with gloves and Miner perks; Miner's Frenzy doubles it.
+- A layer 1 rock has 4 times the power of the cave's recommended pickaxe: 4 hits (2 seconds) at level 0, 3 hits at level 5, 2 hits (1 second) at level 10. Deeper layers double rock health per layer.
+- One pickaxe tier too weak takes about 2.5 times as many hits, so it is possible but slow.
+- Pickaxe upgrades: +10% power per level; level n costs 2% of the pickaxe's price times n.
+
+| Cave | Rock health | Recommended pickaxe (power) |
+| --- | --- | --- |
+| 1 | 4 | Wooden (1) |
+| 2 | 12 | Stone (3) |
+| 3 | 32 | Copper (8) |
+| 4 | 80 | Iron (20) |
+| 5 and 6 | 200 | Steel (50) |
+| 7 and 8 | 500 | Cobalt (125) |
+| 9 | 1,200 | Mythril (300) |
+| 10 | 3,000 | Dragonbone (750) |
+| 11 | 8,000 | Voidsteel (2,000) |
+| 12 | 20,000 | Starforged (5,000) |
+
+## Economy
+
+### Prices
+
+Caves are bought once and stay open forever. Pickaxes are re-bought after each rebirth, starting from the Head Start tier. About 60% of income goes to these purchases and 40% to upgrades, gear and extras.
+
+| Pickaxe | Price | Cave | Price |
+| --- | --- | --- | --- |
+| Stone | 2,000 | Cave 2 | 7,400 |
+| Copper | 32K | Cave 3 | 73K |
+| Iron | 240K | Cave 4 | 680K |
+| Steel | 1.3M | Cave 5 | 4.1M |
+|  |  | Cave 6 | 39M |
+| Cobalt | 130M | Cave 7 | 220M |
+|  |  | Cave 8 | 2.4B |
+| Mythril | 6.3B | Cave 9 | 10B |
+| Dragonbone | 86B | Cave 10 | 170B |
+| Voidsteel | 900B | Cave 11 | 1.6T |
+| Starforged | 4.3T | Cave 12 | 11T |
+
+- **Depth layers:** 10%, 25%, 50% and 100% of the cave's price for layers 2 to 5; they stay open forever too.
+- **Gear** for a cave costs about 20% to 40% of that cave's price per piece.
+- **Head Start:** after a rebirth, players restart 3 pickaxe tiers below their best (2 tiers from Rebirth 5, 1 tier after any Ascension).
+
+### Rebirth costs
+
+| Rebirths done | Cost of the next rebirth |
+| --- | --- |
+| 0 to 3 | 28M, 49M, 250M, 320M |
+| 4 to 6 | 1.9B, 2.4B, 3.0B |
+| 7 to 9 | 10B, 14B, 16B |
+| 10 to 12 | 150B, 170B, 210B |
+| 13 to 16 | 1.6T, 1.8T, 2.0T, 2.2T |
+| 17 to 21 | 8.5T, 9.1T, 9.8T, 10T, 11T |
+| 22 to 24 | 50T, 52T, 54T |
+| After Ascension 1 | Starts at 28T and rises about 5% to 10% per rebirth |
+| Ascension 10 | Starts at about 86T |
+
+## Other rates
+
+| System | Rate |
+| --- | --- |
+| Companion rolls | Stone every 25 breaks, Iron 100, Gold 250, Diamond 1,000, Mythic 5,000, Celestial 25,000 |
+| Worker companions | Each mines alongside you at 8% (Common) to 30% (Mythic) of your own mining speed, at half luck, so two workers add up to 60% |
+| Drones | 360 rolls an hour each, at half luck, capped one tier below the cave's top; offline at 50% |
+| Lucky Wheel cash prizes | Copper 1 minute of income, Silver 3, Gold 8, Diamond 15, Celestial 30; the Copper jackpot adds 15 minutes, higher jackpots pay rolls and items. The streak calendar adds 10, 15 and 30 minutes on days 3, 5 and 7 |
+| Guardians | About once an hour in a busy cave |
+| Mimics | 1 in 500 rocks |
+
+Wheel cash prizes were cut in half after the simulation showed the wheels supplying a quarter of late-game income.
+
+## Test suite
+
+The balance scripts include a test suite that runs before any number changes. It currently passes every check:
+
+- 98 gems, no duplicates, and every tier a cave can roll has at least one gem from that cave.
+- Tier probabilities always add up to 100%, never go negative, and the rarest tier never gets less likely as luck rises.
+- A million simulated rolls per case match the exact formula within 5%.
+- Every tier, including Common, stays possible at any luck.
+- Size, quality, companion roll and wheel tables each add up to 100%.
+- Every pickaxe and cave price is higher than the one before, and rebirth costs never drop.
+- Every run is 1.5 to 7 hours long, every climb back is under 3.5 hours, and Rebirth 10, Cave 12 and Ascension 1 land inside their target windows.
+- The luck cap applies, and the recommended pickaxe never shatters Common to Epic gems in its cave.
+
+## Tuning knobs
+
+| Problem | First knob |
+| --- | --- |
+| Players stall at a cave | That cave's price, or the previous cave's value multiplier |
+| Rare finds feel too common or too rare | That tier's "1 in X" in the cave table |
+| Late-game luck feels pointless | The tier exponents e, the maximum chances or the 250 cap |
+| Rebirth feels bad | Rebirth costs or the Head Start gap |
+| Economy inflates | Wheel prizes, worker shares, quality and size odds |
+
+The scripts belong in the repo under `tools/balance/` so every change is re-simulated and re-tested before it ships: the odds model, the economy journey, the rock-by-rock and whole-game player simulations, the first-run calibration, the completion simulation, the celebration-level table and the test suite.
