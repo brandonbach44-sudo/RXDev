@@ -1,6 +1,6 @@
 # RXDev
 
-Roblox game. Code is managed with Rojo + git; the world lives in the published Roblox place.
+Roblox game. Code is managed with Rojo + git; the world lives in the cloud-saved Roblox place.
 
 ## Setting up a new machine (Mac or PC)
 
