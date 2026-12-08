@@ -11,9 +11,15 @@ local steps: { [number]: (data: { [string]: any }) -> () } = {
 	-- 0 -> 1: profiles saved before versioning existed. None were ever shipped, so there is
 	-- nothing to move; the step only stamps the version.
 	[1] = function(_data) end,
+	-- 1 -> 2 (milestone 3): one-time unlocks such as Auto-Swing.
+	[2] = function(data)
+		if type(data.unlocks) ~= "table" then
+			data.unlocks = {}
+		end
+	end,
 }
 
-Migrations.currentVersion = 1
+Migrations.currentVersion = 2
 
 -- Upgrades data in place. Returns the version it started from.
 -- Errors on a profile newer than this server knows, so an old server never damages new data.

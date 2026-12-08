@@ -40,6 +40,7 @@ function Template.new(): Types.Profile
 		locked = {},
 		pedestals = {},
 		book = {},
+		unlocks = {},
 		secrets = {},
 		pity = {},
 		journal = {},

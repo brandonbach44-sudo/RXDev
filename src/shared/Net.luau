@@ -22,6 +22,11 @@ type Definition = {
 	burst: number?, -- client -> server only: calls allowed at once
 }
 
+local GEAR_SLOTS = { helmet = true, backpack = true, gloves = true, boots = true }
+local function isGearSlot(value: any): boolean
+	return type(value) == "string" and GEAR_SLOTS[value] == true
+end
+
 local DEFINITIONS: { [string]: Definition } = {
 	-- Client -> server
 	GetProfile = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
@@ -29,6 +34,14 @@ local DEFINITIONS: { [string]: Definition } = {
 	GetBag = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 }, -- -> (bag, used, capacity)
 	-- "I hit this rock." Swings are 0.5 s at base speed; 10 a second covers the fastest build.
 	HitNode = { kind = "event", toServer = true, args = { "integer" }, perSecond = 10, burst = 10 },
+	-- Progression. Each answers (ok, reason?); the server re-checks price, ownership and range.
+	BuyCave = { kind = "function", toServer = true, args = { "integer" }, perSecond = 2, burst = 4 },
+	BuyLayer = { kind = "function", toServer = true, args = { "integer", "integer" }, perSecond = 2, burst = 4 },
+	BuyPickaxe = { kind = "function", toServer = true, args = { "string" }, perSecond = 2, burst = 4 },
+	EquipPickaxe = { kind = "function", toServer = true, args = { "string" }, perSecond = 2, burst = 4 },
+	UpgradePickaxe = { kind = "function", toServer = true, args = {}, perSecond = 4, burst = 6 },
+	BuyGear = { kind = "function", toServer = true, args = { isGearSlot :: Check, "string" }, perSecond = 2, burst = 4 },
+	BuyAutoSwing = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 2 },
 
 	-- Server -> client
 	CurrencyChanged = { kind = "event", toServer = false },
@@ -40,6 +53,12 @@ local DEFINITIONS: { [string]: Definition } = {
 	InventoryChanged = { kind = "event", toServer = false }, -- ({ [gemKey] = count }, used, capacity)
 	BagFull = { kind = "event", toServer = false }, -- ()
 	Sold = { kind = "event", toServer = false }, -- (cash, gemCount)
+	-- (progress) after a purchase: { caves, pickaxes, gear, unlocks, level, xp, perkPoints }
+	ProgressChanged = { kind = "event", toServer = false },
+	Purchased = { kind = "event", toServer = false }, -- (kind, id, detail) for BUY_ and UPGRADE_ effects
+	XPChanged = { kind = "event", toServer = false }, -- (level, xp, perkPoints, gained)
+	LevelUp = { kind = "event", toServer = false }, -- (level, pointsGained)
+	ReturnedToCamp = { kind = "event", toServer = false }, -- (caveId, reason)
 	-- Other players mining near you (their rocks stay hidden; their swings and finds show).
 	OtherHit = { kind = "event", toServer = false }, -- (player, nodePosition, sparkle, swingSeconds, normal)
 	OtherFound = { kind = "event", toServer = false }, -- (player, nodePosition, { key, level, normal })

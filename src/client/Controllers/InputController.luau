@@ -3,10 +3,14 @@
 -- character walks to it and swings until it breaks, then moves on to the nearest rock while
 -- you keep holding. Holding on empty ground near rocks mines the nearest one.
 -- On touch screens a quick tap on the ground walks there.
+-- Auto-Swing (once bought and switched on): while you are not holding, keep swinging at the
+-- nearest rock within reach. It never walks; where to stand is still your choice.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local RockController = require(script.Parent.RockController)
 local MiningController = require(script.Parent.MiningController)
 
@@ -20,6 +24,7 @@ local TAP_MOVE_PIXELS = 12
 local AUTO_TARGET_STUDS = 40 -- how far holding on empty ground looks for a rock
 local MOVE_REFRESH_SECONDS = 0.3
 
+local autoSwing = false
 local holding = false
 local holdInput: InputObject? = nil
 local pointer = Vector2.zero
@@ -70,8 +75,22 @@ local function pickTarget(): RockController.Rock?
 	return root and RockController.nearest(root.Position, AUTO_TARGET_STUDS)
 end
 
+local function autoStep()
+	local _, root = humanoidAndRoot()
+	if not root or MiningController.busy() then
+		return
+	end
+	local rock = RockController.nearest(root.Position, Config.Economy.hitRangeStuds)
+	if rock and MiningController.inRange(rock) then
+		MiningController.swingAt(rock)
+	end
+end
+
 local function step()
 	if not holding then
+		if autoSwing then
+			autoStep()
+		end
 		return
 	end
 	target = pickTarget()
@@ -140,6 +159,10 @@ local function onEnded(input: InputObject)
 		end
 	end
 	target = nil
+end
+
+function InputController.setAutoSwing(on: boolean)
+	autoSwing = on
 end
 
 function InputController.start()

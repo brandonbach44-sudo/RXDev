@@ -154,6 +154,22 @@ local function gemHardness(caveId: number, tierId: string): number
 	return recommended.hardness + Tiers.byId[tierId].hardnessBonus
 end
 
+-- The first pickaxe that keeps a gem of this hardness, and whether it needs level 10 for
+-- it (the level 10 bonus is cheaper than the next pickaxe only when that is the last one).
+-- nil when no plain pickaxe can (it takes Hard Rock or Awakening).
+local function keeperFor(hardness: number): (Pickaxe?, boolean)
+	for _, pickaxe in list do
+		if pickaxe.hardness >= hardness then
+			return pickaxe, false
+		end
+	end
+	local last = list[#list]
+	if last.hardness + upgrade.hardnessBonusAtMax >= hardness then
+		return last, true
+	end
+	return nil, false
+end
+
 return {
 	list = list,
 	byId = byId,
@@ -161,5 +177,6 @@ return {
 	upgrade = upgrade,
 	upgradeCost = upgradeCost,
 	gemHardness = gemHardness,
+	keeperFor = keeperFor,
 	awakening = { hardnessBonus = 1, extraEnchantSlots = 1, dust = 50_000, requiresAscensions = 1 },
 }

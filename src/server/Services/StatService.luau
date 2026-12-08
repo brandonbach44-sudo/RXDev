@@ -3,11 +3,13 @@
 -- backpack size. Recomputed from the profile on load and after purchases, and sent to the owner.
 --
 -- Sources counted so far: pickaxe and its level, helmet, gloves, boots, backpack, stat enchants,
--- charms, rebirths, Ascensions and Hot Streak. Perks (S, milestone 7) and boosts (B: potions,
--- passes, companions, party and friends; milestones 3, 6 and 11) add to `perks` and `boosts` below.
+-- charms, rebirths, Ascensions, Hot Streak and friends in the server (a boost, set by
+-- SocialService). Perks (S, milestone 7) add to `perks`; more boosts (B: potions, passes,
+-- companions, party; milestones 6 and 11) arrive through StatService.setBoost.
 --
--- API: StatService.compute(profile), StatService.recompute(player), StatService.get(player, stat),
---      StatService.gemLuck(player, context)
+-- API: StatService.compute(profile, boosts?), StatService.recompute(player),
+--      StatService.get(player, stat), StatService.gemLuck(player, context),
+--      StatService.setBoost(player, source, amount)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -22,6 +24,7 @@ type Stats = Types.Stats
 local StatService = {}
 
 local cache: { [Player]: Stats } = {}
+local boostsOf: { [Player]: { [string]: number } } = {} -- player -> source -> Gem Luck (B)
 
 -- Sum of enchant bonuses per stat, from the equipped pickaxe's enchant slots.
 local function enchantBonuses(profile: Profile): { [string]: number }
@@ -49,8 +52,9 @@ local function charmBonuses(profile: Profile): { [string]: number }
 	return out
 end
 
--- Pure: the stats a profile has. Unknown item ids fall back to the starting gear.
-function StatService.compute(profile: Profile): Stats
+-- Pure: the stats a profile has, plus any Gem Luck boosts (B) by source.
+-- Unknown item ids fall back to the starting gear.
+function StatService.compute(profile: Profile, boostSources: { [string]: number }?): Stats
 	local Pickaxes, Gear = Config.Pickaxes, Config.Gear
 	local pickaxe = Pickaxes.byId[profile.pickaxes.equipped] or Pickaxes.byId[Pickaxes.starting]
 	local pickLevel = math.clamp(profile.pickaxes.levels[pickaxe.id] or 0, 0, Pickaxes.upgrade.maxLevel)
@@ -64,7 +68,12 @@ function StatService.compute(profile: Profile): Stats
 
 	local gear = pickaxe.luck + helmet.luck + (enchants.gemLuck or 0) + (charms.gemLuck or 0) -- G
 	local perks = 0 -- S: milestone 7
-	local boosts = 0 -- B: milestones 3, 6 and 11
+	local boosts = 0 -- B
+	if boostSources then
+		for _, amount in boostSources do
+			boosts += amount
+		end
+	end
 
 	local hardness = pickaxe.hardness
 	if pickLevel >= Pickaxes.upgrade.maxLevel then
@@ -101,7 +110,7 @@ function StatService.recompute(player: Player): Stats?
 	if not profile then
 		return nil
 	end
-	local stats = StatService.compute(profile)
+	local stats = StatService.compute(profile, boostsOf[player])
 	cache[player] = stats
 	Net.fire("StatsChanged", player, stats)
 	return stats
@@ -121,6 +130,30 @@ function StatService.gemLuck(player: Player, context: Types.LuckContext?): numbe
 	return stats.gemLuck * Luck.contextMultiplier(context)
 end
 
+-- Sets one source of Gem Luck boost (B), e.g. "friends", and recomputes if it changed.
+function StatService.setBoost(player: Player, source: string, amount: number)
+	local boosts = boostsOf[player]
+	if not boosts then
+		boosts = {}
+		boostsOf[player] = boosts
+	end
+	local old = boosts[source] or 0
+	if amount ~= 0 then
+		boosts[source] = amount
+	else
+		boosts[source] = nil
+	end
+	if old ~= amount then
+		StatService.recompute(player)
+	end
+end
+
+-- The current boost from one source (0 if none).
+function StatService.boost(player: Player, source: string): number
+	local boosts = boostsOf[player]
+	return boosts and boosts[source] or 0
+end
+
 -- Stats are computed when a profile loads. Anything that changes gear, pickaxes, perks or
 -- boosts calls StatService.recompute(player) afterwards.
 function StatService.start()
@@ -129,6 +162,7 @@ function StatService.start()
 	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		cache[player] = nil
+		boostsOf[player] = nil
 	end)
 end
 

@@ -7,6 +7,7 @@ local Types = require(Shared.Types)
 local Tiers = require(Shared.Config.Tiers)
 local Caves = require(Shared.Config.Caves)
 local Gems = require(Shared.Config.Gems)
+local Pickaxes = require(Shared.Config.Pickaxes)
 local WeightedRandom = require(Shared.Util.WeightedRandom)
 
 local Roll = {}
@@ -104,6 +105,17 @@ function Roll.gem(caveId: number, tierId: string, rng: Random): string
 	local ids, weights = Roll.gemCandidates(caveId, tierId)
 	assert(#ids > 0, `no {tierId} gem can drop in cave {caveId}`)
 	return ids[WeightedRandom.pickIndex(weights, rng)]
+end
+
+-- A gem's hardness (docs/gdd/05-gems.md): its home cave's recommended pickaxe, +1 for
+-- Legendary and Mythic, +2 for Exotic and up. Fool's gems have no home, so they use the cave
+-- they broke in (they are as hard as that cave's Commons).
+function Roll.hardness(gemId: string, breakCave: number): number
+	local gem = Gems.byId[gemId]
+	if gem then
+		return Pickaxes.gemHardness(gem.cave, gem.tier)
+	end
+	return Pickaxes.gemHardness(breakCave, "Fool")
 end
 
 return Roll

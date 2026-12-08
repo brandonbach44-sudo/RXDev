@@ -21,6 +21,7 @@ return {
 	Drones = require(script.Drones),
 	Consumables = require(script.Consumables),
 	Perks = require(script.Perks),
+	Levels = require(script.Levels),
 	Rebirth = require(script.Rebirth),
 	Companions = require(script.Companions),
 	Expeditions = require(script.Expeditions),

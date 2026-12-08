@@ -15,7 +15,11 @@
 -- Accepted hits and finds are relayed to other players within othersSeeStuds, so they see
 -- you swing and see your gem reveals (never your rocks).
 --
--- API: NodeService.hit(player, nodeId), NodeService.nodesOf(player)
+-- A shattered gem (too hard for the pickaxe) still breaks the rock and pays XP, but goes to
+-- Dust instead of the backpack. Buying a cave or layer adds its rocks (NodeService.refresh).
+--
+-- API: NodeService.hit(player, nodeId), NodeService.nodesOf(player), NodeService.refresh(player),
+--      NodeService.lastHitAt(player)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,6 +29,8 @@ local DataService = require(script.Parent.DataService)
 local StatService = require(script.Parent.StatService)
 local RollService = require(script.Parent.RollService)
 local InventoryService = require(script.Parent.InventoryService)
+local LevelService = require(script.Parent.LevelService)
+local BookService = require(script.Parent.BookService)
 local Field = require(script.Field)
 
 type Node = Field.Node
@@ -37,7 +43,8 @@ type PlayerState = {
 	fields: { [string]: { field: Field.Field, layer: Layer } },
 	owner: { [number]: string }, -- nodeId -> field key
 	nextId: number,
-	lastHit: number,
+	lastHit: number, -- os.clock, for the swing rate check
+	lastHitAt: number, -- os.time, for "active" checks
 }
 
 local NodeService = {}
@@ -91,18 +98,22 @@ local function view(node: Node, layer: Layer, replaces: number?)
 	}
 end
 
--- Creates the player's rocks on every layer they own that exists in the world.
-local function spawnFor(player: Player)
+-- Creates the player's rocks on every layer they own that exists in the world and has no
+-- rocks yet, and sends the new ones. Safe to call again after a purchase.
+function NodeService.refresh(player: Player)
 	local profile = DataService.get(player)
-	if not profile or states[player] then
+	if not profile then
 		return
 	end
-	local state: PlayerState = { fields = {}, owner = {}, nextId = 0, lastHit = 0 }
-	states[player] = state
+	local state = states[player]
+	if not state then
+		state = { fields = {}, owner = {}, nextId = 0, lastHit = 0, lastHitAt = 0 }
+		states[player] = state
+	end
 	local spawned = {}
 	for key, layer in layers do
 		local cave = profile.caves[tostring(layer.cave)]
-		if cave and cave.owned and layer.layer <= cave.layers then
+		if cave and cave.owned and layer.layer <= cave.layers and not state.fields[key] then
 			local field = Field.new({
 				points = layer.points,
 				rockHealth = Config.Caves.rockHealth(layer.cave, layer.layer),
@@ -120,7 +131,16 @@ local function spawnFor(player: Player)
 			end
 		end
 	end
-	Net.fire("NodesSpawned", player, spawned)
+	if #spawned > 0 then
+		Net.fire("NodesSpawned", player, spawned)
+	end
+end
+
+-- When the player last landed an accepted hit (os.time), or 0. Friends-in-server luck
+-- counts friends who mined recently.
+function NodeService.lastHitAt(player: Player): number
+	local state = states[player]
+	return if state then state.lastHitAt else 0
 end
 
 function NodeService.nodesOf(player: Player): { any }
@@ -196,6 +216,7 @@ function NodeService.hit(player: Player, nodeId: number): string?
 	end
 
 	state.lastHit = now
+	state.lastHitAt = os.time()
 	local damaged, broke = entry.field:damage(nodeId, StatService.get(player, "power") or 1)
 	local hitNode = damaged :: Node
 	local normal = entry.layer.normals[hitNode.point]
@@ -213,13 +234,24 @@ function NodeService.hit(player: Player, nodeId: number): string?
 		sparkle = hitNode.sparkle,
 	})
 	if find then
-		InventoryService.add(player, find.key, 1)
+		if find.shattered then
+			BookService.recordSeen(player, find.gemId)
+		else
+			InventoryService.add(player, find.key, 1)
+			BookService.recordFind(player, find.gemId)
+		end
+		LevelService.onBreak(player, find.key, entry.layer.cave)
 		local message = table.clone(find) :: any
 		message.nodeId = nodeId
 		message.position = hitNode.position
 		message.normal = normal
 		Net.fire("GemFound", player, message)
-		showOthers("OtherFound", player, hitNode.position, { key = find.key, level = find.level, normal = normal })
+		showOthers(
+			"OtherFound",
+			player,
+			hitNode.position,
+			{ key = find.key, level = find.level, normal = normal, shattered = find.shattered }
+		)
 	end
 	respawnLater(player, key, hitNode.point, nodeId)
 	return nil
@@ -233,7 +265,7 @@ function NodeService.start()
 	Net.handle("GetNodes", function(player)
 		return NodeService.nodesOf(player)
 	end)
-	DataService.onLoaded(spawnFor)
+	DataService.onLoaded(NodeService.refresh)
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil
 	end)

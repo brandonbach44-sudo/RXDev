@@ -23,6 +23,7 @@ export type Tier = {
 	luckExponent: number?, -- e in p = min(cap, L^e / X); nil for Common and Fool's
 	maxChance: number?, -- cap on p for that tier
 	hardnessBonus: number, -- added to the home cave's pickaxe hardness
+	xp: number, -- XP per break, before the cave, size and quality multipliers
 	pityLimit: number?, -- breaks until this tier is guaranteed; nil = no pity
 	dustPerGem: number, -- Gem Dust when ground or shattered (times size and quality)
 	polishBase: number, -- Gem Dust per polish attempt before the step multiplier
@@ -79,6 +80,14 @@ export type Pickaxe = {
 	forgeGems: { [string]: number }, -- gemId -> count
 }
 
+-- One gem's page in the collection book. `seen` marks a gem that shattered before it was
+-- ever kept (shown grey). Best size and quality, mutations and mastery arrive in milestone 4.
+export type BookEntry = {
+	found: number,
+	seen: boolean?,
+	firstFoundAt: number?,
+}
+
 export type Profile = {
 	version: number,
 	currency: { cash: number, prisms: number, dust: number, shards: number, rebirthTokens: number },
@@ -106,7 +115,8 @@ export type Profile = {
 	locked: { [string]: boolean },
 	pedestals: { string },
 	signatureGem: string?,
-	book: { [string]: any },
+	book: { [string]: BookEntry }, -- keyed by gem id
+	unlocks: { [string]: boolean }, -- one-time unlocks such as "autoSwing"
 	secrets: { [string]: number },
 	pity: { [string]: number },
 	journal: { [string]: boolean },

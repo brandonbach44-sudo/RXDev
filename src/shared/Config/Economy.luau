@@ -38,4 +38,13 @@ return {
 	mimicOneIn = 500,
 	sparkleOneIn = 20, -- about 1 rock in 20 sparkles and rolls with x2 Gem Luck
 	sellRangeStuds = 14, -- how close to a sell cart or the Appraiser a sale must be
+	standRangeStuds = 16, -- how close to the Forge, a gate or a lift rope a request must be
+
+	-- Automation (docs/gdd/04-mining-gameplay.md, From hand mining to full automation)
+	autoSwing = { price = 25_000 },
+
+	-- Travel: the server checks positions this often and returns anyone past a gate they
+	-- have not bought to the camp before it (docs/gdd/08-caves.md, World layout and travel).
+	gateCheckSeconds = 1,
+	friendCheckSeconds = 10, -- how often friends-in-server luck is recounted
 }

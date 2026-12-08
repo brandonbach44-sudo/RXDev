@@ -26,6 +26,22 @@ local Sounds: { [string]: Sound } = {
 	REVEAL_3 = { takes = ids(9116394876), volume = 0.7 },
 	SELL_COINS = { takes = ids(9117246569, 9125509503), volume = 0.6 },
 	BAG_FULL = { takes = ids(9113437465), volume = 0.6 },
+	-- Milestone 3. Placeholders reuse the takes above (pitched by the caller) until audio is made.
+	SHATTER = { takes = ids(9118588165), volume = 0.55 }, -- sharp glass break
+	DUST_GAIN = { takes = ids(9114596112), volume = 0.25 }, -- sandy shimmer
+	LEVEL_UP = { takes = ids(9116394876), volume = 0.6 },
+	POINT_GAIN = { takes = ids(9116394545), volume = 0.4 },
+	BUY_PICKAXE = { takes = ids(9118608146), volume = 0.6 }, -- anvil strikes
+	FORGE_GEMS = { takes = ids(9125879362), volume = 0.5 }, -- furnace whoosh
+	UPGRADE_LEVEL = { takes = ids(9118608146), volume = 0.5 }, -- clang
+	UPGRADE_MAX = { takes = ids(9116395089), volume = 0.6 },
+	BUY_GEAR = { takes = ids(9114597147), volume = 0.5 },
+	BUY_CAVE = { takes = ids(9118588165), volume = 0.7 }, -- rumble
+	BUY_LAYER = { takes = ids(9118588165), volume = 0.6 },
+	CASH_SPEND = { takes = ids(9117246569), volume = 0.4 },
+	CANT_AFFORD = { takes = ids(9113437465), volume = 0.4 }, -- soft bonk
+	AUTO_TOGGLE = { takes = ids(9114596112), volume = 0.4 },
+	UI_CLICK = { takes = ids(9114596112), volume = 0.3 },
 }
 
 return {

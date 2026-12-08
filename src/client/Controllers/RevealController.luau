@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local GemInfo = require(ReplicatedStorage.Shared.GemInfo)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
@@ -156,6 +157,50 @@ local function shakeCamera(strength: number, seconds: number)
 	end)
 end
 
+local DUST_COLOR = Color3.fromRGB(185, 120, 255)
+
+-- The message for a shattered gem: what it would take to keep one.
+local function keepMessage(hardness: number): string
+	local keeper, needsMax = Config.Pickaxes.keeperFor(hardness)
+	if not keeper then
+		return "Too hard for any pickaxe yet!"
+	end
+	if needsMax then
+		return `Too hard! Keep it with a {keeper.name} at level 10`
+	end
+	return `Too hard! Keep it with a {keeper.name}`
+end
+
+local function shatter(gem: BasePart, find: any, owner: Player?)
+	SoundController.play("SHATTER", { at = gem, volume = if owner then 0.5 else 1 })
+	gem.Color = Color3.fromRGB(150, 150, 160)
+	gem.Material = Enum.Material.Glass
+	gem.Transparency = 0.3
+	burst(gem, Color3.fromRGB(220, 220, 235), if owner then 8 else 18)
+	popText(gem, "SEEN", Color3.fromRGB(170, 170, 180), 30, 3.2, 1.1)
+	if not owner then
+		popText(gem, keepMessage(find.hardness or 0), Color3.fromRGB(255, 140, 120), 18, 4.8, 2.2)
+	end
+	task.wait(0.35)
+	-- Dust flies to the finder.
+	local character = (owner or player).Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	gem.Color = DUST_COLOR
+	burst(gem, DUST_COLOR, 14)
+	if root then
+		local fly = TweenService:Create(gem, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			CFrame = root.CFrame,
+			Size = Vector3.one * 0.15,
+		})
+		fly:Play()
+		fly.Completed:Wait()
+		if not owner and (find.dust or 0) > 0 then
+			popText(root, `+{Format.short(find.dust)} Dust`, DUST_COLOR, 20, 2.5, 0.8)
+		end
+	end
+	gem:Destroy()
+end
+
 -- `owner` is nil for your own finds, or the other player who found it.
 local function reveal(find: any, owner: Player?)
 	local info = GemInfo.describe(find.key)
@@ -253,6 +298,13 @@ local function reveal(find: any, owner: Player?)
 	}):Play()
 	task.wait(HOLD_SECONDS[math.min(level, 3) + 1])
 
+	-- SHATTER: too hard for the pickaxe. It cracks like glass, gets a grey "SEEN" stamp and
+	-- turns into dust that flies to the finder; your own shatters say what would keep it.
+	if find.shattered then
+		shatter(gem, find, owner)
+		return
+	end
+
 	-- REVEAL_FAKE (placeholder): a Fool's gem cracks and gets stamped.
 	if info.fool then
 		gem.Color = Color3.fromRGB(110, 100, 90)
@@ -289,7 +341,13 @@ function RevealController.start()
 	end)
 	Net.listen("OtherFound", function(owner: Player, position: Vector3, find)
 		if typeof(owner) == "Instance" and owner:IsA("Player") then
-			task.spawn(reveal, { key = find.key, level = find.level, position = position, normal = find.normal }, owner)
+			task.spawn(reveal, {
+				key = find.key,
+				level = find.level,
+				position = position,
+				normal = find.normal,
+				shattered = find.shattered,
+			}, owner)
 		end
 	end)
 end
