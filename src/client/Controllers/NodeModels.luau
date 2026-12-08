@@ -5,7 +5,7 @@
 -- Every node is assembled from parts (Config.Looks.nodes, docs/gdd/04 "Mining the cave walls"):
 --   * one rock base, picked by weight from the cave's `bases`;
 --   * 2 to 6 crystal pieces, picked from the cave's `crystals`, placed on the base's outer
---     side at random angles and sizes, tinted by one gem tier's colour;
+--     side at random angles and sizes, tinted by one colour from the cave's palette;
 --   * a random spin, a 80-120% scale, a random depth into the surface, and a slight colour
 --     shift, so no two nodes look alike.
 -- All of it is seeded per node, so a node always looks the same on this device.
@@ -302,7 +302,7 @@ export type Built = {
 	body: BasePart,
 	pivot: CFrame, -- where the model sits (below the surface frame by its depth)
 	scale: number,
-	tier: string, -- the tier whose colour tints its crystals (cosmetic)
+	tint: Color3, -- the palette colour of its crystals (cosmetic)
 }
 
 -- Assembles a node at `frame` (surface point, +Y out of the surface). `rng` is seeded per node.
@@ -323,10 +323,12 @@ function NodeModels.build(look: Look, rng: Random, frame: CFrame): Built
 		end
 	end
 
-	-- 2 to 6 crystal pieces, all one tier's colour.
-	local tier = pickWeighted(look.crystalTiers, rng)
-	local tierInfo = Config.Tiers.byId[tier]
-	local color = if tierInfo then tierInfo.color else Color3.new(1, 1, 1)
+	-- 2 to 6 crystal pieces, all one colour from the cave's palette (never linked to the drop).
+	local weights = {}
+	for i, entry in look.crystalPalette do
+		weights[i] = entry.weight
+	end
+	local color = look.crystalPalette[pickWeighted(weights, rng)].color
 	local count = rng:NextInteger(look.crystalCount[1], look.crystalCount[2])
 	for _, socket in sockets(model, body, rng, count) do
 		local piece = makeCrystal(pickWeighted(look.crystals, rng), rng)
@@ -347,7 +349,7 @@ function NodeModels.build(look: Look, rng: Random, frame: CFrame): Built
 	model:ScaleTo(scale)
 	local pivot = frame * CFrame.new(0, -depth * scale, 0)
 	model:PivotTo(pivot)
-	return { model = model, body = body, pivot = pivot, scale = scale, tier = tier }
+	return { model = model, body = body, pivot = pivot, scale = scale, tint = color }
 end
 
 -- The dark hollow a broken node leaves in the surface.

@@ -4,19 +4,21 @@
 -- entry in `nodes`.
 --
 -- Nodes are assembled on the client (NodeModels): a rock base picked from `bases`, plus 2-6
--- crystal pieces picked from `crystals`, tinted by a tier from `crystalTiers`. Each name is
+-- crystal pieces picked from `crystals`, tinted by a colour from `crystalPalette`. Each name is
 -- either a model authored in Studio under ReplicatedStorage.NodeModels.Bases/<name> or
 -- .Crystals/<name> (final art), or a placeholder builder in NodeModels (bases "Boulder",
 -- "Slab", "Mound"; crystals "Shard", "Spire").
 --
 -- Everything here is cosmetic and picked from the node's id, never from what it holds: the
--- server rolls the gem when the node breaks, so a node's shape and crystal colour never
--- predict its drop.
+-- server rolls the gem when the node breaks, and the crystal palette is the cave's own, not
+-- gem tier colours. Sparkle rocks are the only visual hint (docs/gdd/04).
+
+export type Tint = { color: Color3, weight: number }
 
 export type NodeLook = {
 	bases: { [string]: number }, -- rock base name -> weight
 	crystals: { [string]: number }, -- crystal piece name -> weight
-	crystalTiers: { [string]: number }, -- tier id -> weight for the crystals' tint
+	crystalPalette: { Tint }, -- the cave's crystal colours; one is picked per node
 	crystalCount: { number }, -- { min, max } pieces per node
 	crystalScale: { number }, -- { min, max } size of each piece
 	scale: { number }, -- { min, max } size of the whole node
@@ -36,10 +38,17 @@ export type PickaxeLook = {
 }
 
 local nodes: { [number]: NodeLook } = {
-	[1] = { -- Sunlit Quarry: warm sandstone, mostly grey and green crystals, now and then blue
+	[1] = { -- Sunlit Quarry: warm sandstone with pale quartz and warm amber crystals
 		bases = { Boulder = 3, Slab = 2, Mound = 2 },
 		crystals = { Shard = 2, Spire = 1 },
-		crystalTiers = { Common = 6, Uncommon = 3, Rare = 1 },
+		crystalPalette = {
+			{ color = Color3.fromRGB(236, 232, 244), weight = 3 }, -- clear quartz
+			{ color = Color3.fromRGB(244, 226, 214), weight = 2 }, -- rose-tinged quartz
+			{ color = Color3.fromRGB(224, 220, 206), weight = 2 }, -- milky quartz
+			{ color = Color3.fromRGB(242, 178, 82), weight = 2 }, -- amber
+			{ color = Color3.fromRGB(214, 138, 60), weight = 1 }, -- dark amber
+			{ color = Color3.fromRGB(250, 206, 120), weight = 1 }, -- honey
+		},
 		crystalCount = { 2, 6 },
 		crystalScale = { 0.55, 1.1 },
 		scale = { 0.8, 1.2 },
@@ -55,7 +64,7 @@ local nodes: { [number]: NodeLook } = {
 local defaultNode: NodeLook = {
 	bases = { Boulder = 1 },
 	crystals = { Shard = 1 },
-	crystalTiers = { Common = 1 },
+	crystalPalette = { { color = Color3.fromRGB(220, 228, 240), weight = 1 } },
 	crystalCount = { 2, 6 },
 	crystalScale = { 0.55, 1.1 },
 	scale = { 0.8, 1.2 },

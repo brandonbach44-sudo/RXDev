@@ -51,11 +51,13 @@ so walking along a wall is the natural way to mine.
     rules never change.
     Each node is put together from parts, so no two look alike: one of the cave's
     several rock bases, plus 2 to 6 crystal pieces placed, angled and sized at random
-    and tinted in a gem tier's colour. The whole node gets a random turn, a size of
+    and tinted in one colour from the cave's own palette (Cave 1: pale quartz and warm
+    amber). The whole node gets a random turn, a size of
     80 to 120%, a random depth into the surface and a slight colour shift.
     The model is only a look. The shape and the crystal colour are picked from the
-    node's id, and the gem is rolled when it breaks, so nobody can read what a node
-    holds from how it looks.
+    node's id, the palette has nothing to do with gem tiers, and the gem is rolled when
+    the node breaks, so nobody can read what a node holds from how it looks. Sparkle
+    rocks are the only visual hint.
     When a node breaks, it crumbles out of the surface in chunks with a puff
     of dust and leaves a dark hollow. Its replacement regrows out of the surface
     somewhere else in the layer 5 to 10 seconds later, and the old hollow fades as it
