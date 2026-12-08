@@ -191,6 +191,44 @@ local function setBar(rock: Rock)
 	end)
 end
 
+-- A quick spray of sparks where the pickaxe struck.
+local function sparks(position: Vector3)
+	local spot = Instance.new("Attachment")
+	spot.WorldPosition = position
+	spot.Parent = workspace.Terrain
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 225, 150))
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new(0.3, 0)
+	emitter.Lifetime = NumberRange.new(0.15, 0.3)
+	emitter.Speed = NumberRange.new(10, 18)
+	emitter.SpreadAngle = Vector2.new(70, 70)
+	emitter.Enabled = false
+	emitter.Parent = spot
+	emitter:Emit(8)
+	Debris:AddItem(spot, 2) -- long enough for a hit sound played here to finish
+end
+
+-- The point on a rock's surface facing `from`.
+local function strikePoint(center: Vector3, radius: number, from: Vector3): Vector3
+	local toward = (from - center) * Vector3.new(1, 0, 1)
+	return center + (if toward.Magnitude > 0 then toward.Unit else Vector3.zero) * radius
+end
+
+-- HIT_ROCK seen on someone else's rock: their rock is not drawn here, so the chips, sparks
+-- and crack sound play in the air where it sits. `position` is the rock's floor point.
+function RockController.otherHitEffect(position: Vector3, sparkle: boolean, from: Vector3)
+	local face = strikePoint(position + Vector3.new(0, 2, 0), 2, from)
+	chips(face, if sparkle then SPARKLE_COLOR else ROCK_COLOR, 4, 14, 0.5)
+	sparks(face)
+	local spot = Instance.new("Attachment")
+	spot.WorldPosition = face
+	spot.Parent = workspace.Terrain
+	Debris:AddItem(spot, 2)
+	SoundController.play("HIT_ROCK", { at = spot, volume = 0.7 })
+end
+
 -- HIT_ROCK: played the moment the pickaxe lands, before the server answers.
 function RockController.hitEffect(id: number, from: Vector3)
 	local rock = RockController.rocks[id]
@@ -198,9 +236,9 @@ function RockController.hitEffect(id: number, from: Vector3)
 		return
 	end
 	local part = rock.part
-	local toward = (from - part.Position) * Vector3.new(1, 0, 1)
-	local face = part.Position + (if toward.Magnitude > 0 then toward.Unit else Vector3.zero) * part.Size.X * 0.45
+	local face = strikePoint(part.Position, part.Size.X * 0.45, from)
 	chips(face, part.Color, 4, 14, 0.5)
+	sparks(face)
 	SoundController.play("HIT_ROCK", { at = part })
 	local base = part.CFrame
 	local shake =

@@ -5,6 +5,10 @@
 -- 1 a coloured burst and a "Rare!" pop-up, 2 a light beam and a tiny camera shake,
 -- 3 and up a bigger burst and a longer hold (full level 3+ shows come in later milestones).
 -- Epic and better gems glow.
+--
+-- Other players' finds show too (OtherFound): the same gem pops out with the finder's name on
+-- the label and flies to them, at half size and without sounds below level 1, the "Rare!"
+-- pop-up or camera shake; their level 2+ beams show, as the Celebration table says.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,7 +28,7 @@ local rng = Random.new()
 local GLOW_FROM_RANK = 4 -- Epic
 local HOLD_SECONDS = { 0.45, 0.8, 1.2, 1.8 } -- by level 0, 1, 2, 3+
 
-local function label(gem: BasePart, tier: any, name: string, level: number): BillboardGui
+local function label(gem: BasePart, tier: any, name: string, level: number, finder: string?): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(220, 30)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
@@ -56,7 +60,7 @@ local function label(gem: BasePart, tier: any, name: string, level: number): Bil
 	text.AutomaticSize = Enum.AutomaticSize.X
 	text.Size = UDim2.fromOffset(0, 24)
 	text.BackgroundTransparency = 1
-	text.Text = `{tier.name} · {name}`
+	text.Text = if finder then `{finder}: {tier.name} · {name}` else `{tier.name} · {name}`
 	text.Font = Enum.Font.GothamBold
 	text.TextSize = if level >= 2 then 18 else 15
 	text.TextColor3 = tier.color
@@ -152,7 +156,8 @@ local function shakeCamera(strength: number, seconds: number)
 	end)
 end
 
-local function reveal(find: any)
+-- `owner` is nil for your own finds, or the other player who found it.
+local function reveal(find: any, owner: Player?)
 	local info = GemInfo.describe(find.key)
 	if not info then
 		return
@@ -164,7 +169,7 @@ local function reveal(find: any)
 	local gem = Instance.new("Part")
 	gem.Name = "FoundGem"
 	gem.Shape = Enum.PartType.Ball
-	gem.Size = Vector3.one * (if level >= 2 then 1.6 else 1.2)
+	gem.Size = Vector3.one * (if level >= 2 then 1.6 else 1.2) * (if owner then 0.7 else 1)
 	gem.Material = Enum.Material.Glass
 	gem.Color = info.color
 	gem.Reflectance = 0.2
@@ -203,18 +208,22 @@ local function reveal(find: any)
 		end)
 	end
 
-	label(gem, shown, info.name, level)
-	SoundController.play("GEM_POP", { at = gem, pitch = 0.9 + shown.rank * 0.06 })
-	burst(gem, shown.color, 6 + level * 12)
-	if level >= 1 then
+	label(gem, shown, info.name, level, if owner then owner.DisplayName else nil)
+	SoundController.play("GEM_POP", { at = gem, pitch = 0.9 + shown.rank * 0.06, volume = if owner then 0.5 else 1 })
+	burst(gem, shown.color, (6 + level * 12) // (if owner then 2 else 1))
+	if level >= 1 and not owner then
 		SoundController.play(`REVEAL_{math.min(level, 3)}`)
 		popText(gem, `{shown.name}!`, shown.color, 26 + level * 4, 3.2, 1.2)
+	elseif level >= 1 then
+		SoundController.play(`REVEAL_{math.min(level, 3)}`, { at = gem, volume = 0.6 })
 	end
 	if level >= 2 then
 		beam(find.position, shown.color)
-		shakeCamera(0.004 * level, 0.35)
+		if not owner then
+			shakeCamera(0.004 * level, 0.35)
+		end
 	end
-	if find.forced then
+	if find.forced and not owner then
 		popText(gem, "Lucky streak!", Color3.fromRGB(255, 230, 120), 16, 4.6, 1.4)
 	end
 
@@ -240,10 +249,17 @@ local function reveal(find: any)
 		task.wait(0.5)
 	end
 
-	-- GEM_COLLECT and VALUE_POPUP: fly to the player, shrink, "+value".
-	local character = player.Character
+	-- GEM_COLLECT and VALUE_POPUP: fly to the finder, shrink, "+value" (yours only).
+	local character = (owner or player).Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root then
+	if root and owner then
+		local fly = TweenService:Create(gem, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			CFrame = root.CFrame,
+			Size = Vector3.one * 0.2,
+		})
+		fly:Play()
+		fly.Completed:Wait()
+	elseif root then
 		local fly = TweenService:Create(gem, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 			CFrame = root.CFrame,
 			Size = Vector3.one * 0.2,
@@ -259,6 +275,11 @@ end
 function RevealController.start()
 	Net.listen("GemFound", function(find)
 		task.spawn(reveal, find)
+	end)
+	Net.listen("OtherFound", function(owner: Player, position: Vector3, find)
+		if typeof(owner) == "Instance" and owner:IsA("Player") then
+			task.spawn(reveal, { key = find.key, level = find.level, position = position }, owner)
+		end
 	end)
 end
 

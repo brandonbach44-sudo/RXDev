@@ -28,6 +28,7 @@ return {
 	rockRespawnSeconds = { min = 5, max = 10 },
 	hitRangeStuds = 12,
 	hitsPerSecond = 10,
+	othersSeeStuds = 150, -- other players' swings, hit chips and finds show within this range
 
 	-- Offline earnings
 	offline = { rate = 0.05, capHours = 2, droneEfficiency = 0.5 },

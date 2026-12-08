@@ -9,6 +9,9 @@
 --
 -- Spawn points: workspace.World.Caves.Cave<N>.Layer<L>.RockSpawns (parts built in Studio).
 --
+-- Accepted hits and finds are relayed to other players within othersSeeStuds, so they see
+-- you swing and see your gem reveals (never your rocks).
+--
 -- API: NodeService.hit(player, nodeId), NodeService.nodesOf(player)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -143,6 +146,20 @@ local function respawnLater(player: Player, key: string, avoidPoint: number)
 	end)
 end
 
+-- Tells the other players near `position` about something `player` did there.
+local function showOthers(name: string, player: Player, position: Vector3, ...: any)
+	local range = Config.Economy.othersSeeStuds
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			local character = other.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and (root.Position - position).Magnitude <= range then
+				Net.fire(name, other, player, position, ...)
+			end
+		end
+	end
+end
+
 -- Returns why a hit was refused, or nil if it counts. Exposed for tests.
 function NodeService.hit(player: Player, nodeId: number): string?
 	local state = states[player]
@@ -176,6 +193,7 @@ function NodeService.hit(player: Player, nodeId: number): string?
 	state.lastHit = now
 	local damaged, broke = entry.field:damage(nodeId, StatService.get(player, "power") or 1)
 	local hitNode = damaged :: Node
+	showOthers("OtherHit", player, hitNode.position, hitNode.sparkle, swing)
 	if not broke then
 		Net.fire("NodeDamaged", player, nodeId, hitNode.hp, hitNode.maxHp)
 		return nil
@@ -194,6 +212,7 @@ function NodeService.hit(player: Player, nodeId: number): string?
 		message.nodeId = nodeId
 		message.position = hitNode.position
 		Net.fire("GemFound", player, message)
+		showOthers("OtherFound", player, hitNode.position, { key = find.key, level = find.level })
 	end
 	respawnLater(player, key, hitNode.point)
 	return nil

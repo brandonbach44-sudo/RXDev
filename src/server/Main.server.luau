@@ -11,6 +11,7 @@ local StatService = require(Services.StatService)
 local InventoryService = require(Services.InventoryService)
 local EconomyService = require(Services.EconomyService)
 local NodeService = require(Services.NodeService)
+local CharacterService = require(Services.CharacterService)
 local DevService = require(Services.DevService)
 
 Net.start() -- remotes must exist before clients look for them
@@ -21,6 +22,7 @@ InventoryService.start()
 EconomyService.start()
 NodeService.start()
 DataService.start()
+CharacterService.start()
 DevService.start()
 
 print(`[Server] {Config.GameName} started`)

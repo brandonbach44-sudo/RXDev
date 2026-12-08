@@ -40,6 +40,9 @@ local DEFINITIONS: { [string]: Definition } = {
 	InventoryChanged = { kind = "event", toServer = false }, -- ({ [gemKey] = count }, used, capacity)
 	BagFull = { kind = "event", toServer = false }, -- ()
 	Sold = { kind = "event", toServer = false }, -- (cash, gemCount)
+	-- Other players mining near you (their rocks stay hidden; their swings and finds show).
+	OtherHit = { kind = "event", toServer = false }, -- (player, rockPosition, sparkle, swingSeconds)
+	OtherFound = { kind = "event", toServer = false }, -- (player, rockPosition, { key, level })
 }
 
 local MAX_STRING_LENGTH = 200
