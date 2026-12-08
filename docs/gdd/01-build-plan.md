@@ -122,7 +122,7 @@ Each file returns a plain table. Every design number lives in exactly one of the
 | --- | --- |
 | InputController | Hold or tap to mine, tap to move, keybinds, mobile buttons |
 | MiningController | Swing animation, hit sounds, break effects, gem pop-out, Epic-and-up reveal |
-| HUD | Cash, Prisms, backpack bar, roll bar, event banner, mutation panel, quest tracker, buttons |
+| HUD | Cash, Prisms, Gem Dust, backpack bar, roll bar, event banner, mutation panel, quest tracker, buttons |
 | Screens | Appraiser, Forge, Hatchery, Shop, Notice Board, Collection Book, Skill Tree, Rebirth, Vault, Storage, Wheels, Settings |
 | EffectsController | Tier colours, sparkle and glimmer effects, auras, shopkeeper reactions |
 | GuardianController | Red attack markers, stun effect, plate highlights, fight timer |

@@ -268,7 +268,7 @@ The scripts belong in the repo under `tools/balance/` so every change is re-simu
 
 ## Other currencies
 
-Coins drive progress; four more currencies each have one job, and every amount below comes from `tools/balance/currencies.py`, which runs on the same simulated journey as the coin model and is checked by `tests.py`. The HUD shows only coins and Prisms. Gem Dust shows at the Grinder and the Bench, Guardian Shards at the Forge and the altars, and Rebirth Tokens only on the rebirth screen.
+Coins drive progress; four more currencies each have one job, and every amount below comes from `tools/balance/currencies.py`, which runs on the same simulated journey as the coin model and is checked by `tests.py`. The HUD always shows coins, Prisms and Gem Dust. Guardian Shards show at the Forge and the Guardian altars, and Rebirth Tokens only on the rebirth screen.
 
 | Currency | What it is for | Earned per day (3 h player) | Never |
 | --- | --- | --- | --- |
@@ -307,7 +307,7 @@ Wheels give about 38% of Prisms late in the game; the rest comes from quests, re
 
 ### Gem Dust
 
-Dust comes from Fool's gems (3 each), shattered gems (per-gem amounts on Variants and Mutations), the Copper Wheel (150), the Silver Wheel (1,500), streak day 2 (500), and Commons, which the Grinder takes by default from Rebirth 2 on. Grinding Commons gives up under 3% of coin income from then on, so the coin model is unchanged. Exotic and rarer shatters are windfalls on top and are not counted.
+Dust comes from Fool's gems (3 each), shattered gems (per-gem amounts on Variants and Mutations), the Copper Wheel (150), the Silver Wheel (1,500), streak day 2 (500), and Commons, which the Grinder takes by default from Rebirth 2 on. Any gem can be ground at the Grinder or with an Auto-Grind filter; these numbers assume players sell everything else. Grinding Commons gives up under 3% of coin income from then on, so the coin model is unchanged. Exotic and rarer shatters are windfalls on top and are not counted.
 
 | Enchant slot (pickaxe) | Roll or reroll | Level II / III / IV / V | Full plan (V with 2 rerolls) | Done at |
 | --- | --- | --- | --- | --- |
