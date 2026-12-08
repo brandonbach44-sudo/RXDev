@@ -1,0 +1,38 @@
+--!strict
+-- Global constants. Source: docs/gdd/02-numbers-and-balance.md and docs/gdd/01-build-plan.md.
+
+return {
+	-- Luck: L = min((1 + G + S + B) * R, cap) * H * E * C
+	luckCap = 250,
+	perkLuckCap = 1.5, -- S
+	hotStreak = { perDay = 0.02, max = 0.20 }, -- H
+	spotMultipliers = { vein = 1.25, pocket = 1.5, sparkle = 2, glimmer = 3 }, -- C
+	social = {
+		friendLuck = 0.03,
+		friendMax = 3,
+		goodCompanyPerRank = 0.01,
+		goodCompanyRanks = 3,
+		friendActiveSeconds = 120,
+		partyLuck = 0.05,
+		partyMax = 4,
+	},
+
+	-- Mining
+	swingSeconds = 0.5,
+	focus = { qualityAndSizeLuck = 0.10, seconds = 5 }, -- after a manual hit
+
+	-- Servers and personal rocks
+	serverSize = 12,
+	rocksPerPlayer = 40,
+	maxLoadedRocks = 60,
+	rockRespawnSeconds = { min = 5, max = 10 },
+	hitRangeStuds = 12,
+	hitsPerSecond = 10,
+
+	-- Offline earnings
+	offline = { rate = 0.05, capHours = 2, droneEfficiency = 0.5 },
+
+	-- Storage and saving
+	autosaveSeconds = 60,
+	mimicOneIn = 500,
+}

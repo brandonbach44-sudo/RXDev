@@ -1,0 +1,233 @@
+--!strict
+-- Every remote in the game is declared here, with its argument checks and rate limit.
+-- The server checks types and rate-limits every client call before a handler runs, and
+-- handlers still re-check anything that costs money or changes state.
+--
+-- Server: Net.start(), Net.on(name, fn), Net.handle(name, fn), Net.fire(name, player, ...),
+--         Net.fireAll(name, ...)
+-- Client: Net.send(name, ...), Net.invoke(name, ...), Net.listen(name, fn)
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+-- An argument check: a type name ("string", "number", "integer", "boolean", "table"),
+-- the same with "?" to allow nil, or a function that returns true for good values.
+export type Check = string | (any) -> boolean
+
+type Definition = {
+	kind: "event" | "function",
+	toServer: boolean,
+	args: { Check }?, -- client -> server only
+	perSecond: number?, -- client -> server only: steady rate allowed
+	burst: number?, -- client -> server only: calls allowed at once
+}
+
+local DEFINITIONS: { [string]: Definition } = {
+	-- Client -> server
+	GetProfile = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+
+	-- Server -> client
+	CurrencyChanged = { kind = "event", toServer = false },
+	StatsChanged = { kind = "event", toServer = false },
+}
+
+local MAX_STRING_LENGTH = 200
+local FOLDER_NAME = "Remotes"
+
+local Net = {}
+Net.definitions = DEFINITIONS
+
+local function checkOne(check: Check, value: any): boolean
+	if type(check) == "function" then
+		return check(value) == true
+	end
+	local name = check :: string
+	local optional = string.sub(name, -1) == "?"
+	if optional then
+		if value == nil then
+			return true
+		end
+		name = string.sub(name, 1, -2)
+	end
+	if name == "string" then
+		return type(value) == "string" and #value <= MAX_STRING_LENGTH
+	elseif name == "number" then
+		-- Reject NaN and infinities, which pass type() but break maths.
+		return type(value) == "number" and value == value and math.abs(value) ~= math.huge
+	elseif name == "integer" then
+		return type(value) == "number" and value == value and math.abs(value) ~= math.huge and value % 1 == 0
+	elseif name == "boolean" then
+		return type(value) == "boolean"
+	elseif name == "table" then
+		return type(value) == "table"
+	end
+	error(`Net: unknown check "{check}"`)
+end
+
+-- True if the arguments match the remote's checks exactly (no missing or extra values).
+function Net.validate(name: string, args: { any }, count: number): boolean
+	local def = DEFINITIONS[name]
+	if not def or not def.toServer then
+		return false
+	end
+	local checks: { Check } = def.args or {}
+	if count > #checks then
+		return false
+	end
+	for i, check in checks do
+		if not checkOne(check, args[i]) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Token bucket: `burst` calls at once, refilling at `perSecond`. The clock is injectable for tests.
+export type RateLimiter =
+	{ allow: (self: RateLimiter, key: any) -> boolean, forget: (self: RateLimiter, key: any) -> () }
+
+function Net.newRateLimiter(perSecond: number, burst: number, clock: (() -> number)?): RateLimiter
+	local now = clock or os.clock
+	local buckets: { [any]: { tokens: number, at: number } } = {}
+	local limiter = {}
+	function limiter.allow(_self: RateLimiter, key: any): boolean
+		local t = now()
+		local bucket = buckets[key]
+		if not bucket then
+			bucket = { tokens = burst, at = t }
+			buckets[key] = bucket
+		end
+		bucket.tokens = math.min(burst, bucket.tokens + (t - bucket.at) * perSecond)
+		bucket.at = t
+		if bucket.tokens >= 1 then
+			bucket.tokens -= 1
+			return true
+		end
+		return false
+	end
+	function limiter.forget(_self: RateLimiter, key: any)
+		buckets[key] = nil
+	end
+	return limiter :: any
+end
+
+---------------------------------------------------------------- remotes
+
+local remotes: { [string]: Instance } = {}
+local limiters: { [string]: RateLimiter } = {}
+
+local function definition(name: string): Definition
+	local def = DEFINITIONS[name]
+	assert(def, `Net: no remote named "{name}"`)
+	return def
+end
+
+local function getRemote(name: string): Instance
+	local remote = remotes[name]
+	if remote then
+		return remote
+	end
+	definition(name)
+	local found = ReplicatedStorage:WaitForChild(FOLDER_NAME):WaitForChild(name)
+	remotes[name] = found
+	return found
+end
+
+-- Server only: create every remote. Call once, before any player can join.
+function Net.start()
+	assert(RunService:IsServer(), "Net.start is server only")
+	local folder = Instance.new("Folder")
+	folder.Name = FOLDER_NAME
+	for name, def in DEFINITIONS do
+		local remote = Instance.new(if def.kind == "event" then "RemoteEvent" else "RemoteFunction")
+		remote.Name = name
+		remote.Parent = folder
+		remotes[name] = remote
+		if def.toServer then
+			limiters[name] = Net.newRateLimiter(def.perSecond or 5, def.burst or 5)
+		end
+	end
+	folder.Parent = ReplicatedStorage
+	Players.PlayerRemoving:Connect(function(player)
+		for _, limiter in limiters do
+			limiter:forget(player)
+		end
+	end)
+end
+
+-- Runs the checks a client call must pass. Returns false to drop the call.
+local function accept(name: string, player: Player, ...: any): boolean
+	if not limiters[name]:allow(player) then
+		return false
+	end
+	if not Net.validate(name, { ... }, select("#", ...)) then
+		warn(`[Net] rejected {name} from {player.Name}: bad arguments`)
+		return false
+	end
+	return true
+end
+
+-- Server: handle a client -> server event.
+function Net.on(name: string, handler: (Player, ...any) -> ())
+	local def = definition(name)
+	assert(def.toServer and def.kind == "event", `Net.on: {name} is not a client -> server event`)
+	local remote = getRemote(name) :: RemoteEvent
+	remote.OnServerEvent:Connect(function(player: Player, ...: any)
+		if accept(name, player, ...) then
+			handler(player, ...)
+		end
+	end)
+end
+
+-- Server: answer a client -> server request. A rejected call returns nil to the client.
+function Net.handle(name: string, handler: (Player, ...any) -> ...any)
+	local def = definition(name)
+	assert(def.toServer and def.kind == "function", `Net.handle: {name} is not a client -> server function`)
+	local remote = getRemote(name) :: RemoteFunction
+	remote.OnServerInvoke = function(player: Player, ...: any): ...any
+		if accept(name, player, ...) then
+			return handler(player, ...)
+		end
+		return nil
+	end
+end
+
+-- Server: send a server -> client event to one player.
+function Net.fire(name: string, player: Player, ...: any)
+	local def = definition(name)
+	assert(not def.toServer and def.kind == "event", `Net.fire: {name} is not a server -> client event`)
+	local remote = getRemote(name) :: RemoteEvent
+	remote:FireClient(player, ...)
+end
+
+-- Server: send a server -> client event to everyone.
+function Net.fireAll(name: string, ...: any)
+	local def = definition(name)
+	assert(not def.toServer and def.kind == "event", `Net.fireAll: {name} is not a server -> client event`)
+	local remote = getRemote(name) :: RemoteEvent
+	remote:FireAllClients(...)
+end
+
+-- Client: send a client -> server event.
+function Net.send(name: string, ...: any)
+	local def = definition(name)
+	assert(def.toServer and def.kind == "event", `Net.send: {name} is not a client -> server event`)
+	local remote = getRemote(name) :: RemoteEvent
+	remote:FireServer(...)
+end
+
+-- Client: ask the server and wait for the answer.
+function Net.invoke(name: string, ...: any): ...any
+	local def = definition(name)
+	assert(def.toServer and def.kind == "function", `Net.invoke: {name} is not a client -> server function`)
+	return (getRemote(name) :: RemoteFunction):InvokeServer(...)
+end
+
+-- Client: listen for a server -> client event.
+function Net.listen(name: string, handler: (...any) -> ()): RBXScriptConnection
+	local def = definition(name)
+	assert(not def.toServer and def.kind == "event", `Net.listen: {name} is not a server -> client event`)
+	return (getRemote(name) :: RemoteEvent).OnClientEvent:Connect(handler)
+end
+
+return Net

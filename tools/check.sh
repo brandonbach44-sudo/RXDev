@@ -11,7 +11,7 @@ if [ ! -d ServerPackages ]; then
 fi
 
 rojo sourcemap default.project.json -o sourcemap.json
-luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json src
-selene src
-stylua src
+luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json src tests
+selene src tests
+stylua src tests
 echo "CHECKS PASSED"

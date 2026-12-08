@@ -1,0 +1,64 @@
+--!strict
+-- A new player's profile. ProfileStore copies this for new players, and Reconcile fills any
+-- missing keys from it when a saved profile is loaded.
+-- Dictionaries that look like arrays (caves, claimed tiers) use string keys so they save as JSON.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Types = require(ReplicatedStorage.Shared.Types)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Migrations = require(script.Parent.Migrations)
+
+local Template = {}
+
+function Template.new(): Types.Profile
+	local startingPickaxe = Config.Pickaxes.starting
+	local gear = Config.Gear.starting
+	return {
+		version = Migrations.currentVersion,
+		currency = { cash = 0, prisms = 0, dust = 0, shards = 0, rebirthTokens = 0 },
+		level = 1,
+		xp = 0,
+		perkPoints = 0,
+		perks = {},
+		perkLoadouts = {},
+		rebirths = 0,
+		ascensions = 0,
+		caves = { ["1"] = { owned = true, layers = 1 } },
+		pickaxes = {
+			owned = { [startingPickaxe] = true },
+			equipped = startingPickaxe,
+			levels = { [startingPickaxe] = 0 },
+			enchants = {},
+			sockets = {},
+			awakened = false,
+		},
+		gear = { helmet = gear.helmet, backpack = gear.backpack, gloves = gear.gloves, boots = gear.boots },
+		charms = { owned = {}, equipped = {} },
+		backpack = {},
+		storage = {},
+		storageSize = 0, -- set by the Vault in milestone 4
+		locked = {},
+		pedestals = {},
+		book = {},
+		secrets = {},
+		pity = {},
+		journal = {},
+		companions = {},
+		equippedCompanions = {},
+		expeditions = {},
+		rolls = { progress = 0, banked = {}, diamondPity = 0 },
+		wheels = { daysPlayed = 0, lastDay = "", streak = 0, shieldUsedWeek = "", spins = {} },
+		quests = { daily = {}, weekly = {}, requests = {}, resetAt = 0 },
+		achievements = {},
+		codes = {},
+		cosmetics = { auras = {}, outfits = {}, worn = {}, titles = {} },
+		vault = { theme = "default", likes = 0, score = 0 },
+		battlePass = { season = 0, xp = 0, premium = false, claimed = {} },
+		receipts = {},
+		settings = {},
+		stats = { breaks = 0, cashEarned = 0, rarestOdds = 0, playSeconds = 0 },
+		lastLogout = 0,
+	}
+end
+
+return Template

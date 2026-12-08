@@ -1,0 +1,158 @@
+--!strict
+-- Shared type definitions for config data and the saved player profile.
+
+export type TierId =
+	"Common"
+	| "Fool"
+	| "Uncommon"
+	| "Rare"
+	| "Epic"
+	| "Legendary"
+	| "Mythic"
+	| "Exotic"
+	| "Divine"
+	| "Celestial"
+
+export type Tier = {
+	id: TierId,
+	rank: number, -- 1 (Common) to 9 (Celestial); Fool's is 0
+	name: string,
+	color: Color3,
+	baseValue: number, -- before the cave multiplier
+	luckExponent: number?, -- e in p = min(cap, L^e / X); nil for Common and Fool's
+	maxChance: number?, -- cap on p for that tier
+	hardnessBonus: number, -- added to the home cave's pickaxe hardness
+	pityLimit: number?, -- breaks until this tier is guaranteed; nil = no pity
+	dustPerGem: number, -- Gem Dust when ground or shattered (times size and quality)
+	polishBase: number, -- Gem Dust per polish attempt before the step multiplier
+	variantRowPrisms: number?, -- Prisms for finishing this tier's Variant Book row
+}
+
+export type Gem = {
+	id: string,
+	name: string,
+	tier: TierId,
+	cave: number, -- home cave, 1 to 12
+	value: number, -- sale value at Normal size and Standard quality
+	prized: boolean,
+	color: Color3,
+	look: string,
+	modelId: number?, -- nil until final art exists
+}
+
+export type FoolsGem = {
+	id: string,
+	name: string,
+	disguise: TierId, -- the tier the reveal pretends to be
+	value: number,
+	oneIn: number?, -- only the Perfect Forgery has its own odds
+	color: Color3,
+}
+
+export type Cave = {
+	id: number,
+	name: string,
+	price: number,
+	recommendedPickaxe: string,
+	valueMultiplier: number,
+	topTier: TierId,
+	oneIn: { [string]: number }, -- tier id -> base "1 in X" per tier at luck x1
+	foolsGems: boolean,
+	rockHealth: number, -- layer 1; doubles each layer
+	requiresRebirths: number,
+	mechanic: string,
+	specialNode: string,
+	zones: { string }, -- layer 1 zone names
+}
+
+export type Pickaxe = {
+	id: string,
+	name: string,
+	order: number,
+	price: number,
+	power: number,
+	luck: number,
+	hardness: number,
+	sockets: number,
+	enchantSlots: number,
+	forgeGems: { [string]: number }, -- gemId -> count
+}
+
+export type Profile = {
+	version: number,
+	currency: { cash: number, prisms: number, dust: number, shards: number, rebirthTokens: number },
+	level: number,
+	xp: number,
+	perkPoints: number,
+	perks: { [string]: number },
+	perkLoadouts: { { [string]: number } },
+	rebirths: number,
+	ascensions: number,
+	caves: { [string]: { owned: boolean, layers: number } }, -- keyed by tostring(caveId)
+	pickaxes: {
+		owned: { [string]: boolean },
+		equipped: string,
+		levels: { [string]: number },
+		enchants: { { id: string, level: number } },
+		sockets: { string },
+		awakened: boolean,
+	},
+	gear: { helmet: string, backpack: string, gloves: string, boots: string },
+	charms: { owned: { [string]: number }, equipped: { string } },
+	backpack: { [string]: number },
+	storage: { [string]: number },
+	storageSize: number,
+	locked: { [string]: boolean },
+	pedestals: { string },
+	signatureGem: string?,
+	book: { [string]: any },
+	secrets: { [string]: number },
+	pity: { [string]: number },
+	journal: { [string]: boolean },
+	companions: { [string]: any },
+	equippedCompanions: { string },
+	expeditions: { any },
+	rolls: { progress: number, banked: { [string]: number }, diamondPity: number },
+	wheels: { daysPlayed: number, lastDay: string, streak: number, shieldUsedWeek: string, spins: { [string]: any } },
+	quests: { daily: { any }, weekly: { any }, requests: { any }, resetAt: number },
+	achievements: { [string]: boolean },
+	codes: { [string]: boolean },
+	cosmetics: {
+		auras: { [string]: boolean },
+		aura: string?,
+		outfits: { [string]: boolean },
+		worn: { [string]: string },
+		titles: { [string]: boolean },
+		title: string?,
+	},
+	vault: { theme: string, likes: number, score: number },
+	battlePass: { season: number, xp: number, premium: boolean, claimed: { [string]: boolean } },
+	receipts: { [string]: boolean },
+	settings: { [string]: any },
+	stats: { breaks: number, cashEarned: number, rarestOdds: number, playSeconds: number },
+	lastLogout: number,
+}
+
+-- Derived stats, recomputed by StatService whenever the profile changes.
+export type Stats = {
+	gemLuck: number, -- L before event (E) and spot (C) multipliers
+	sizeLuck: number,
+	qualityLuck: number,
+	mutationChance: number, -- M: the sum of Mutation Chance bonuses
+	power: number,
+	swingSeconds: number,
+	hardness: number,
+	sellBonus: number,
+	backpackCapacity: number,
+	walkSpeedBonus: number,
+	light: number,
+}
+
+-- Where a break happens, for the luck multipliers that depend on the spot.
+export type LuckContext = {
+	layer: number?,
+	spot: ("vein" | "pocket" | "sparkle" | "glimmer")?,
+	eventMultiplier: number?,
+}
+
+return {}

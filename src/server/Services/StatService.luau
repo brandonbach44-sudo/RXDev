@@ -1,0 +1,136 @@
+--!strict
+-- Every derived stat: the four luck stats, power, swing speed, hardness, sell bonus and
+-- backpack size. Recomputed from the profile whenever it changes, and sent to the owner.
+--
+-- Sources counted so far: pickaxe and its level, helmet, gloves, boots, backpack, stat enchants,
+-- charms, rebirths, Ascensions and Hot Streak. Perks (S, milestone 7) and boosts (B: potions,
+-- passes, companions, party and friends; milestones 3, 6 and 11) add to `perks` and `boosts` below.
+--
+-- API: StatService.compute(profile), StatService.recompute(player), StatService.get(player, stat),
+--      StatService.gemLuck(player, context)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Types = require(ReplicatedStorage.Shared.Types)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Luck = require(ReplicatedStorage.Shared.Odds.Luck)
+local Net = require(ReplicatedStorage.Shared.Net)
+local DataService = require(script.Parent.DataService)
+
+type Profile = Types.Profile
+type Stats = Types.Stats
+
+local StatService = {}
+
+local cache: { [Player]: Stats } = {}
+
+-- Sum of enchant bonuses per stat, from the equipped pickaxe's enchant slots.
+local function enchantBonuses(profile: Profile): { [string]: number }
+	local out: { [string]: number } = {}
+	for _, slot in profile.pickaxes.enchants do
+		local enchant = Config.Enchants.byId[slot.id]
+		if enchant and enchant.stat and enchant.perLevel then
+			local level = math.clamp(slot.level, 1, enchant.maxLevel)
+			out[enchant.stat] = (out[enchant.stat] or 0) + enchant.perLevel * level
+		end
+	end
+	return out
+end
+
+-- Sum of charm bonuses per stat, from equipped charms the player owns.
+local function charmBonuses(profile: Profile): { [string]: number }
+	local out: { [string]: number } = {}
+	for _, charmId in profile.charms.equipped do
+		local charm = Config.Charms.byId[charmId]
+		local level = profile.charms.owned[charmId]
+		if charm and charm.stat and level then
+			out[charm.stat] = (out[charm.stat] or 0) + Config.Charms.valueAt(charmId, level)
+		end
+	end
+	return out
+end
+
+-- Pure: the stats a profile has. Unknown item ids fall back to the starting gear.
+function StatService.compute(profile: Profile): Stats
+	local Pickaxes, Gear = Config.Pickaxes, Config.Gear
+	local pickaxe = Pickaxes.byId[profile.pickaxes.equipped] or Pickaxes.byId[Pickaxes.starting]
+	local pickLevel = math.clamp(profile.pickaxes.levels[pickaxe.id] or 0, 0, Pickaxes.upgrade.maxLevel)
+	local helmet = Gear.helmetsById[profile.gear.helmet] or Gear.helmetsById[Gear.starting.helmet]
+	local backpack = Gear.backpacksById[profile.gear.backpack] or Gear.backpacksById[Gear.starting.backpack]
+	local gloves = Gear.glovesById[profile.gear.gloves] or Gear.glovesById[Gear.starting.gloves]
+	local boots = Gear.bootsById[profile.gear.boots] or Gear.bootsById[Gear.starting.boots]
+
+	local enchants = enchantBonuses(profile)
+	local charms = charmBonuses(profile)
+
+	local gear = pickaxe.luck + helmet.luck + (enchants.gemLuck or 0) + (charms.gemLuck or 0) -- G
+	local perks = 0 -- S: milestone 7
+	local boosts = 0 -- B: milestones 3, 6 and 11
+
+	local hardness = pickaxe.hardness
+	if pickLevel >= Pickaxes.upgrade.maxLevel then
+		hardness += Pickaxes.upgrade.hardnessBonusAtMax
+	end
+	if profile.pickaxes.awakened and pickaxe.id == "Starforged" then
+		hardness += Pickaxes.awakening.hardnessBonus
+	end
+
+	return {
+		gemLuck = Luck.gemLuck({
+			gear = gear,
+			perks = perks,
+			boosts = boosts,
+			rebirths = profile.rebirths,
+			ascensions = profile.ascensions,
+			streakDays = profile.wheels.streak,
+		}),
+		sizeLuck = 1 + (enchants.sizeLuck or 0),
+		qualityLuck = 1 + (enchants.qualityLuck or 0),
+		mutationChance = enchants.mutationChance or 0,
+		power = pickaxe.power * (1 + Pickaxes.upgrade.powerPerLevel * pickLevel) * (1 + (enchants.power or 0)),
+		swingSeconds = Config.Economy.swingSeconds / (1 + gloves.swingSpeed + (enchants.swingSpeed or 0)),
+		hardness = hardness,
+		sellBonus = (enchants.sellBonus or 0) + (charms.sellBonus or 0),
+		backpackCapacity = backpack.capacity,
+		walkSpeedBonus = boots.walkSpeed,
+		light = helmet.light,
+	}
+end
+
+function StatService.recompute(player: Player): Stats?
+	local profile = DataService.get(player)
+	if not profile then
+		return nil
+	end
+	local stats = StatService.compute(profile)
+	cache[player] = stats
+	Net.fire("StatsChanged", player, stats)
+	return stats
+end
+
+function StatService.get(player: Player, stat: string): number?
+	local stats = cache[player]
+	return if stats then (stats :: any)[stat] else nil
+end
+
+-- Full Gem Luck for one break: base Gem Luck x spot (layer, vein...) x event.
+function StatService.gemLuck(player: Player, context: Types.LuckContext?): number
+	local stats = cache[player]
+	if not stats then
+		return 1
+	end
+	return stats.gemLuck * Luck.contextMultiplier(context)
+end
+
+function StatService.start()
+	DataService.onLoaded(function(player)
+		StatService.recompute(player)
+	end)
+	DataService.onChanged(function(player)
+		StatService.recompute(player)
+	end)
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		cache[player] = nil
+	end)
+end
+
+return StatService

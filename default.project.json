@@ -1,6 +1,8 @@
 {
   "name": "RXDev",
-  "globIgnorePaths": ["**/.gitkeep"],
+  "globIgnorePaths": [
+    "**/.gitkeep"
+  ],
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
@@ -21,6 +23,11 @@
         "Client": {
           "$path": "src/client"
         }
+      }
+    },
+    "ServerStorage": {
+      "Tests": {
+        "$path": "tests"
       }
     }
   }
