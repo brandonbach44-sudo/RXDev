@@ -7,7 +7,8 @@
 -- crystal pieces picked from `crystals`, tinted by a colour from `crystalPalette`. Each name is
 -- either a model authored in Studio under ReplicatedStorage.NodeModels.Bases/<name> or
 -- .Crystals/<name> (final art), or a placeholder builder in NodeModels (bases "Boulder",
--- "Slab", "Mound"; crystals "Shard", "Spire").
+-- "Slab", "Mound"; crystals "Shard", "Spire"). A name with no model in Studio and no builder
+-- falls back to the Shard placeholder.
 --
 -- Everything here is cosmetic and picked from the node's id, never from what it holds: the
 -- server rolls the gem when the node breaks, and the crystal palette is the cave's own, not
@@ -40,7 +41,14 @@ export type PickaxeLook = {
 local nodes: { [number]: NodeLook } = {
 	[1] = { -- Sunlit Quarry: warm sandstone with pale quartz and warm amber crystals
 		bases = { Boulder = 3, Slab = 2, Mound = 2 },
-		crystals = { Shard = 2, Spire = 1 },
+		crystals = { -- art/concepts/crystal_a-f, built in Studio under NodeModels.Crystals
+			crystal_a = 3, -- pointed hexagonal shard
+			crystal_b = 2, -- chunky, blunt slanted tip
+			crystal_c = 1, -- double-terminated, tilted
+			crystal_d = 1, -- two shards on a stone base
+			crystal_e = 2, -- chipped tip, cracked face
+			crystal_f = 2, -- small squat nub
+		},
 		crystalPalette = {
 			{ color = Color3.fromRGB(236, 232, 244), weight = 3 }, -- clear quartz
 			{ color = Color3.fromRGB(244, 226, 214), weight = 2 }, -- rose-tinged quartz

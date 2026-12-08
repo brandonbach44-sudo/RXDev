@@ -15,6 +15,7 @@ Plan: Build Plan tab, "Art sourcing" section of the design doc.
 - Models: .glb, under 5,000 triangles per rock, 1,000 per crystal.
 - Every prompt ends with the shared style sentence: "Clean hand-painted PBR textures, realistic rock material, slightly stylized proportions like a modern mobile game."
 - Shared rocks are neutral grey; Studio recolours them per cave.
+- Imported rock bases must be modelled so their back meets the wall: only the code-built placeholders get a buried root. To sink a model with a flat back plate (like rock_shared_c and rock_shared_d), give it a number attribute `ExtraDepth` (studs).
 
 ## Inventory
 | File | What | Concept | Model |
