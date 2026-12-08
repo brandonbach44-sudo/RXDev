@@ -272,7 +272,7 @@ Coins drive progress; four more currencies each have one job, and every amount b
 
 | Currency | What it is for | Earned per day (3 h player) | Never |
 | --- | --- | --- | --- |
-| Prisms | Cosmetics, the Magnet charm, convenience | About 650 to 730, nearly the same for a 1 h player | Sold for Robux or spent on luck |
+| Prisms | Cosmetics, the Magnet charm, convenience | About 690 to 760, nearly the same for a 1 h player | Sold for Robux or spent on luck |
 | Gem Dust | Enchanting and polishing | About 700 to 1,900 an hour of play, about 4,500 a day late | Bought; it only comes from gems and wheels |
 | Guardian Shards | Relic pickaxes, trophies, summon totems, infusing mutations | About 5 a day at first, 13 a day from day 30 | Split by Guardian: every Guardian pays the same shards |
 | Rebirth Tokens | The token shop (faster runs), shown only on the rebirth screen | 10 to 20 per rebirth | Kept through Ascension |
@@ -291,6 +291,7 @@ Prisms are earned only, so the Prism shop holds nothing that changes the odds. M
 | Battle pass, free track | 3,000 a season |
 | Achievements | 200 achievements paying 10, 25, 60 or 150 (6,750 in all, most in the first two weeks) |
 | One-time finds | 50 per first mutation, 25 per zone, 10 per Lost Miner's Note |
+| First find of each gem | Common 5, Uncommon 10, Rare 15, Epic 25, Legendary 40, Mythic 75, Exotic 150, Divine 300, Celestial 600 (6,290 for all 98 gems, about 5% of a player's first 180 days of Prisms) |
 | Vault likes | 2 per like, up to 40 a day |
 
 | Prism shop item | Price |

@@ -37,6 +37,20 @@ PRISM_SOURCES = {           # per-unit amounts; how often each happens is in pri
 }
 ACHIEVEMENT_TIERS = {"Easy": (90, 10), "Medium": (60, 25), "Hard": (35, 60), "Epic": (15, 150)}  # count, Prisms
 ONE_TIME = {"mutation_first_finds": 22 * 50, "zones": 15 * 25, "miner_notes": 60 * 10}
+# First find of each gem pays Prisms once, by tier (collection book). Common to Legendary first
+# finds land in the first 60 days; Mythic and rarer ones over days 61 to 180.
+FIRST_FIND_PRISMS = {"Common": 5, "Uncommon": 10, "Rare": 15, "Epic": 25, "Legendary": 40,
+                     "Mythic": 75, "Exotic": 150, "Divine": 300, "Celestial": 600}
+FIRST_FIND_EARLY = ("Common", "Uncommon", "Rare", "Epic", "Legendary")
+FIRST_FIND_MAX_SHARE = 0.08  # all first finds stay under 8% of a player's first 180 days of Prisms
+
+
+def first_find_totals():
+    """(early, late) Prisms from first finds of all 98 gems."""
+    from gems import GEMS
+    early = sum(FIRST_FIND_PRISMS[g[1]] for g in GEMS if g[1] in FIRST_FIND_EARLY)
+    late = sum(FIRST_FIND_PRISMS[g[1]] for g in GEMS if g[1] not in FIRST_FIND_EARLY)
+    return early, late
 
 PRISM_PRICES = {
     "Magnet charm": 1500,
@@ -79,6 +93,8 @@ def prisms_on_day(day, hours=PLAY_H_PER_DAY, streak=True):
     p += 10 * S["vault_like"] if day >= 7 else 0
     p += achievement_prisms(day)
     p += sum(ONE_TIME.values()) / 60 if day <= 60 else 0
+    ff_early, ff_late = first_find_totals()
+    p += ff_early / 60 if day <= 60 else ff_late / 120 if day <= 180 else 0
     silver_spins = min(6, 3 + hours)           # hourly, banks 3
     gold_spins = min(4, 2 + hours / 4) if hours < 3 else 4
     if day >= 3:
@@ -433,6 +449,9 @@ def check(verbose=False):
         fails.append(f"wheels give {wheel_share(60):.0%} of Prisms, target under 50%")
     if cum1[29] < 0.6 * cum3[29]:
         fails.append("a 1-hour player gets under 60% of a 3-hour player's Prisms by day 30")
+    ff_share = sum(first_find_totals()) / cum3[179]
+    if ff_share > FIRST_FIND_MAX_SHARE:
+        fails.append(f"first finds pay {ff_share:.1%} of 180-day Prisms, target under {FIRST_FIND_MAX_SHARE:.0%}")
 
     # Dust
     tl = dust_timeline(log)

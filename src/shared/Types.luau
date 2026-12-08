@@ -81,11 +81,22 @@ export type Pickaxe = {
 }
 
 -- One gem's page in the collection book. `seen` marks a gem that shattered before it was
--- ever kept (shown grey). Best size and quality, mutations and mastery arrive in milestone 4.
+-- ever kept (shown grey). `bestKey` is the most valuable copy found; mastery stars come
+-- from `found`.
 export type BookEntry = {
 	found: number,
 	seen: boolean?,
 	firstFoundAt: number?,
+	bestKey: string?,
+}
+
+-- Where and when a gem key (an exact gem, size, quality and mutation) was first found, and the
+-- odds of that find at the time: what a pedestal label shows.
+export type FindInfo = {
+	cave: number,
+	layer: number,
+	at: number, -- os.time
+	oneIn: number,
 }
 
 export type Profile = {
@@ -113,9 +124,12 @@ export type Profile = {
 	storage: { [string]: number },
 	storageSize: number,
 	locked: { [string]: boolean },
-	pedestals: { string },
-	signatureGem: string?,
+	pedestals: { [string]: string }, -- pedestal slot (tostring) -> gem key on display
+	signatureGem: string?, -- gem key; nil means "my rarest find"
+	keep: { [string]: number }, -- backpack copies the keep-best rules send to the Vault on sale
 	book: { [string]: BookEntry }, -- keyed by gem id
+	finds: { [string]: FindInfo }, -- keyed by gem key, first copy only
+	collection: { masteryPoints: number, sets: { [string]: number } }, -- set id -> time done
 	unlocks: { [string]: boolean }, -- one-time unlocks such as "autoSwing"
 	secrets: { [string]: number },
 	pity: { [string]: number },
@@ -136,7 +150,7 @@ export type Profile = {
 		titles: { [string]: boolean },
 		title: string?,
 	},
-	vault: { theme: string, likes: number, score: number },
+	vault: { theme: string, likes: number, score: number, mode: string }, -- mode: manual, value, rarest
 	battlePass: { season: number, xp: number, premium: boolean, claimed: { [string]: boolean } },
 	receipts: { [string]: boolean },
 	settings: { [string]: any },

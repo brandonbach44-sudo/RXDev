@@ -1,7 +1,8 @@
 --!strict
 -- Cash and selling. Every sell point (the Appraiser and each cave's sell cart) is a part
 -- tagged "SellPoint" with a ProximityPrompt; the server checks the seller is really there.
--- Locked gems never sell. Filters (keep-best, auto-sell) arrive with the Vault in milestone 4.
+-- Locked gems never sell, and keep-best copies (first finds, records, Epic and up, Prized)
+-- go to the Vault instead. Auto-sell filters arrive with automation in milestone 6.
 --
 -- API: EconomyService.sellAll(player) -> (cash, gemCount), EconomyService.priceOf(player, key)
 local CollectionService = game:GetService("CollectionService")
@@ -13,21 +14,26 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(script.Parent.DataService)
 local StatService = require(script.Parent.StatService)
 local InventoryService = require(script.Parent.InventoryService)
+local BookService = require(script.Parent.BookService)
 
 local SELL_TAG = "SellPoint"
 
 local EconomyService = {}
 
--- Cash for one gem: value x (1 + sell bonuses), rounded down.
+-- Cash for one gem: value x (1 + sell bonuses) x (1 + that gem's mastery), rounded down.
 function EconomyService.priceOf(player: Player, key: string): number
 	local info = GemInfo.describe(key)
-	if not info then
+	local profile = DataService.get(player)
+	if not (info and profile) then
 		return 0
 	end
-	return math.floor(info.value * (1 + (StatService.get(player, "sellBonus") or 0)))
+	local mastery = BookService.masteryOf(profile, info.gemId)
+	return math.floor(info.value * (1 + (StatService.get(player, "sellBonus") or 0)) * (1 + mastery))
 end
 
 function EconomyService.sellAll(player: Player): (number, number)
+	-- Keep-best: marked copies go to the Vault instead of the cart.
+	InventoryService.moveKeptToVault(player)
 	local profile = DataService.get(player)
 	if not profile then
 		return 0, 0

@@ -395,6 +395,7 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 - Final plaza layout, the five stands and their screens, silent shopkeepers with idle and wave animations.
 - Leaderboards (OrderedDataStore, weekly keys), Vault leaderboard, Hall of Fame, server and global announcements, celebration luck.
 - Lucky Wheels with days played, streaks, banking and jackpot meters.
+- Price and build storage and pedestal upgrades (from milestone 4, which shipped the base 500 storage and 5 pedestals): set the chest and pedestal prices in `tools/balance` and the Numbers and Balance tab first, up to 25,000 storage and 50 pedestals.
 
 **Done when:** all five stands work, leaderboards update within a minute, and a Celestial find is announced across servers.
 
@@ -425,6 +426,7 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 | Perk test | Each perk at max rank changes exactly the stat it names | Milestone 7 and after |
 | Data test | Save, reload, migrate an old profile version, double-purchase protection | Any DataService or ShopService change |
 | Playtest | Claude Code drives a play session through the Studio MCP and screenshots each screen at phone and PC size | End of every milestone |
+| Real 2-player test | Friend luck, Invite Friends, Vault visit on a live server, with a real second person (Studio's local multi-player test covers visiting during milestones, but not friendship or invites) | Before soft launch; not yet done (added in milestone 4) |
 
 ## Placeholders and art
 

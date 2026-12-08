@@ -7,6 +7,10 @@
 --   BUY_GEAR     a sparkle outline on the character
 --   BUY_CAVE / BUY_LAYER  the new place's name card (the gate itself opens in GateController);
 --                layer 5 shakes the screen
+--   New book page: "New page!" and the first-find Prisms over the player (the book button's
+--                page flip is in ProgressHUD); a mastery star: a star pop-up; SET_DONE: a trophy
+--                card for a finished cave or tier set
+--   VAULT_ENTER  the screen fades through black with the door sound and the Vault's name card
 -- Placeholder visuals until final effects are made; none of them blocks input.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -268,6 +272,72 @@ local function onPurchased(kind: string, id: any, detail: any)
 	end
 end
 
+local function onBook(gemId: string, _entry, flags)
+	if not flags then
+		return
+	end
+	local gem = Config.Gems.byId[gemId]
+	if flags.firstFind and gem then
+		popAbove(`New page: {gem.name}`, Config.Tiers.byId[gem.tier].color, 22)
+		if (flags.prisms or 0) > 0 then
+			task.delay(0.5, function()
+				popAbove(`+{flags.prisms} Prisms`, Color3.fromRGB(150, 230, 255), 20)
+			end)
+		end
+	end
+	if flags.star and gem then
+		SoundController.play("STAR_GAIN")
+		popAbove(`★ {flags.star} star: {gem.name}`, GOLD, 22)
+	end
+	if (flags.masteryPoints or 0) > 0 then
+		popAbove(`+{flags.masteryPoints} Perk Point`, GOLD, 20)
+	end
+	local sets: { string } = flags.sets or {}
+	for _, setId in sets do
+		local kind, id = string.match(setId, "^(%a+):(.+)$")
+		SoundController.play("SET_DONE")
+		if kind == "cave" then
+			local cave = Config.Caves.list[tonumber(id) or 0]
+			card(
+				"🏆 Set complete",
+				`{cave and cave.name or ""}: +{math.floor(Config.Collection.caveSetSellBonus * 100)}% sale value`,
+				GOLD,
+				2.2
+			)
+		elseif kind == "tier" and id then
+			local luck = Config.Collection.tierSetLuck[id] or 0
+			card(
+				"🏆 Set complete",
+				`Every {id} gem: +{luck * 100}% luck, title "{Config.Collection.tierTitle(id)}"`,
+				GOLD,
+				2.4
+			)
+		end
+	end
+end
+
+-- VAULT_ENTER: a quick fade through black as the door swings, then the Vault's name.
+local function onVaultEntered(ownerUserId: number?, ownerName: string?)
+	local fade = Instance.new("Frame")
+	fade.Size = UDim2.fromScale(1, 1)
+	fade.BackgroundColor3 = Color3.new(0, 0, 0)
+	fade.BackgroundTransparency = 0
+	fade.ZIndex = 20
+	fade.Parent = gui
+	TweenService:Create(fade, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+	Debris:AddItem(fade, 0.7)
+	if ownerUserId then
+		SoundController.play("VAULT_ENTER")
+		local mine = ownerUserId == player.UserId
+		card(
+			if mine then "Your Vault" else `{ownerName}'s Vault`,
+			if mine then "Home sweet home" else "Visiting",
+			GOLD,
+			1.4
+		)
+	end
+end
+
 local function onReturned(cave: number, reason: string)
 	local name = Config.Caves.list[cave] and Config.Caves.list[cave].name or ""
 	card(
@@ -287,6 +357,8 @@ function UnlockEffects.start()
 	Net.listen("LevelUp", onLevelUp)
 	Net.listen("Purchased", onPurchased)
 	Net.listen("ReturnedToCamp", onReturned)
+	Net.listen("BookChanged", onBook)
+	Net.listen("VaultEntered", onVaultEntered)
 end
 
 return UnlockEffects

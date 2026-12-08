@@ -3,7 +3,7 @@
 -- backpack size. Recomputed from the profile on load and after purchases, and sent to the owner.
 --
 -- Sources counted so far: pickaxe and its level, helmet, gloves, boots, backpack, stat enchants,
--- charms, rebirths, Ascensions, Hot Streak and friends in the server (a boost, set by
+-- charms, finished collection sets, rebirths, Ascensions, Hot Streak and friends in the server (a boost, set by
 -- SocialService). Perks (S, milestone 7) add to `perks`; more boosts (B: potions, passes,
 -- companions, party; milestones 6 and 11) arrive through StatService.setBoost.
 --
@@ -17,6 +17,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Luck = require(ReplicatedStorage.Shared.Odds.Luck)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(script.Parent.DataService)
+local BookService = require(script.Parent.BookService)
 
 type Profile = Types.Profile
 type Stats = Types.Stats
@@ -67,8 +68,10 @@ function StatService.compute(profile: Profile, boostSources: { [string]: number 
 
 	local enchants = enchantBonuses(profile)
 	local charms = charmBonuses(profile)
+	local sets = BookService.setBonuses(profile) -- finished cave and tier sets
 
-	local gear = pickaxe.luck + helmet.luck + (enchants.gemLuck or 0) + (charms.gemLuck or 0) -- G
+	-- G: gear, plus the permanent luck from finished tier sets
+	local gear = pickaxe.luck + helmet.luck + (enchants.gemLuck or 0) + (charms.gemLuck or 0) + sets.gemLuck
 	local perks = 0 -- S: milestone 7
 	local boosts = 0 -- B
 	if boostSources then
@@ -100,7 +103,7 @@ function StatService.compute(profile: Profile, boostSources: { [string]: number 
 		power = pickaxe.power * (1 + Pickaxes.upgrade.powerPerLevel * pickLevel) * (1 + (enchants.power or 0)),
 		swingSeconds = Config.Economy.swingSeconds / (1 + gloves.swingSpeed + (enchants.swingSpeed or 0)),
 		hardness = hardness,
-		sellBonus = (enchants.sellBonus or 0) + (charms.sellBonus or 0),
+		sellBonus = (enchants.sellBonus or 0) + (charms.sellBonus or 0) + sets.sellBonus,
 		backpackCapacity = backpack.capacity,
 		walkSpeedBonus = boots.walkSpeed,
 		light = helmet.light,

@@ -8,6 +8,9 @@ local Tiers = require(Shared.Config.Tiers)
 local Caves = require(Shared.Config.Caves)
 local Gems = require(Shared.Config.Gems)
 local Pickaxes = require(Shared.Config.Pickaxes)
+local Sizes = require(Shared.Config.Sizes)
+local Qualities = require(Shared.Config.Qualities)
+local Luck = require(Shared.Odds.Luck)
 local WeightedRandom = require(Shared.Util.WeightedRandom)
 
 local Roll = {}
@@ -105,6 +108,50 @@ function Roll.gem(caveId: number, tierId: string, rng: Random): string
 	local ids, weights = Roll.gemCandidates(caveId, tierId)
 	assert(#ids > 0, `no {tierId} gem can drop in cave {caveId}`)
 	return ids[WeightedRandom.pickIndex(weights, rng)]
+end
+
+-- Chance that one break in `caveId` at Gem Luck `luck` gives this gem (any size or quality):
+-- the tier's chance x the gem's share of its tier. Fool's gems: 1 in 12 of the ladder misses,
+-- shared by the 12 ordinary fakes; the Perfect Forgery has its own odds.
+function Roll.gemChance(caveId: number, luck: number, gemId: string): number
+	local probs = Luck.tierProbabilities(caveId, luck)
+	local fool = Gems.foolsById[gemId]
+	if fool then
+		if fool.oneIn then
+			return if Caves.list[caveId].foolsGems then 1 / (fool.oneIn :: number) else 0
+		end
+		return (probs.Fool or 0) / (#Gems.fools - 1)
+	end
+	local gem = Gems.byId[gemId]
+	if not gem then
+		return 0
+	end
+	local ids, weights = Roll.gemCandidates(caveId, gem.tier)
+	local total, mine = 0, 0
+	for i, id in ids do
+		total += weights[i]
+		if id == gemId then
+			mine += weights[i]
+		end
+	end
+	return if total > 0 then (probs[gem.tier] or 0) * mine / total else 0
+end
+
+-- Chance of this exact find (gem, size and quality): the gem's chance x the size and quality
+-- chances. Sizes and qualities use their base weights until milestone 5 adds their luck.
+-- Used for "1 in X" on pedestal labels and to rank finds by rarity.
+function Roll.findChance(caveId: number, luck: number, gemId: string, sizeId: string, qualityId: string): number
+	local function share(list: { any }, id: string): number
+		local total, mine = 0, 0
+		for _, entry in list do
+			total += entry.weight
+			if entry.id == id then
+				mine = entry.weight
+			end
+		end
+		return if total > 0 then mine / total else 0
+	end
+	return Roll.gemChance(caveId, luck, gemId) * share(Sizes.list, sizeId) * share(Qualities.list, qualityId)
 end
 
 -- A gem's hardness (docs/gdd/05-gems.md): its home cave's recommended pickaxe, +1 for

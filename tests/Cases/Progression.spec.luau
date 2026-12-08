@@ -137,12 +137,12 @@ return function(t: RunTests.T)
 		expect.equal(pick[dear], 5)
 		expect.equal(InventoryService.pickGem(bag, { [dear] = true }, "Garnet", 25), nil)
 
-		local data = { backpack = table.clone(bag), locked = {} }
+		local data = { backpack = table.clone(bag), locked = {}, keep = {} }
 		local changes = InventoryService.takeGems(data, { Garnet = 25, Topaz = 10 }) :: { [string]: number }
 		expect.equal(data.backpack[cheap], nil)
 		expect.equal(data.backpack[dear], 5)
 		expect.equal(changes[key("Topaz")], 0)
-		local short = { backpack = table.clone(bag), locked = {} }
+		local short = { backpack = table.clone(bag), locked = {}, keep = {} }
 		expect.equal(InventoryService.takeGems(short, { Garnet = 25, Topaz = 11 }), nil)
 		expect.equal(short.backpack[cheap], 20) -- nothing taken when anything is short
 	end)

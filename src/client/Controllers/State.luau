@@ -11,6 +11,15 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local State = {
 	cash = 0,
 	dust = 0,
+	prisms = 0,
+	book = {} :: { [string]: any }, -- gemId -> { found, seen, firstFoundAt, bestKey }
+	finds = {} :: { [string]: any }, -- gem key -> { cave, layer, at, oneIn }
+	sets = {} :: { [string]: number }, -- finished set id -> time
+	storage = {} :: { [string]: number },
+	storageUsed = 0,
+	storageSize = 0,
+	vault = nil :: { [string]: any }?, -- pedestals, mode, signature, locked, keepBest, pedestalCount
+	inVaultOf = nil :: number?, -- owner user id while inside a Vault
 	level = 1,
 	xp = 0,
 	perkPoints = 0,
@@ -21,7 +30,8 @@ local State = {
 	capacity = 0,
 	stats = {} :: { [string]: any },
 	pickaxe = nil :: string?, -- equipped pickaxe id (colours the hit sparks)
-	-- Fires with the part that changed: "cash", "dust", "bag", "stats", "progress" or "xp".
+	-- Fires with the part that changed: "cash", "dust", "prisms", "bag", "stats", "progress",
+	-- "xp", "book", "storage", "vault" or "where" (entered or left a Vault).
 	changed = Signal.new() :: Signal.Signal<string>,
 }
 
@@ -76,8 +86,41 @@ function State.start()
 			State.dust = currency.dust
 			State.changed:Fire("dust")
 		end
+		if currency.prisms ~= State.prisms then
+			State.prisms = currency.prisms
+			State.changed:Fire("prisms")
+		end
 	end)
 	Net.listen("ProgressChanged", applyProgress)
+	Net.listen("BookChanged", function(gemId: string, entry, flags)
+		State.book[gemId] = entry
+		if flags and flags.key and flags.find then
+			State.finds[flags.key] = flags.find
+		end
+		for _, setId in (flags and flags.sets) or {} do
+			State.sets[setId] = os.time()
+		end
+		State.changed:Fire("book")
+	end)
+	Net.listen("StorageChanged", function(changes: { [string]: number }, used: number, size: number)
+		for key, count in changes do
+			if count > 0 then
+				State.storage[key] = count
+			else
+				State.storage[key] = nil
+			end
+		end
+		State.storageUsed, State.storageSize = used, size
+		State.changed:Fire("storage")
+	end)
+	Net.listen("VaultChanged", function(view)
+		State.vault = view
+		State.changed:Fire("vault")
+	end)
+	Net.listen("VaultEntered", function(ownerUserId: number?)
+		State.inVaultOf = ownerUserId
+		State.changed:Fire("where")
+	end)
 	Net.listen("XPChanged", function(level: number, xp: number, perkPoints: number)
 		State.level, State.xp, State.perkPoints = level, xp, perkPoints
 		State.changed:Fire("xp")
@@ -95,8 +138,20 @@ function State.start()
 			if profile then
 				State.cash = profile.currency.cash
 				State.dust = profile.currency.dust
+				State.prisms = profile.currency.prisms
+				State.book = profile.book or {}
+				State.finds = profile.finds or {}
+				State.sets = (profile.collection and profile.collection.sets) or {}
 				State.changed:Fire("cash")
 				State.changed:Fire("dust")
+				State.changed:Fire("prisms")
+				State.changed:Fire("book")
+				local storage, storageUsed, size, view = Net.invoke("GetVault")
+				if storage then
+					State.storage, State.storageUsed, State.storageSize, State.vault = storage, storageUsed, size, view
+					State.changed:Fire("storage")
+					State.changed:Fire("vault")
+				end
 				if not State.progress then
 					applyProgress({
 						caves = profile.caves,

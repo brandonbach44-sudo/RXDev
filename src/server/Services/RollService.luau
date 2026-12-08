@@ -29,6 +29,7 @@ export type Find = {
 	dust: number, -- Gem Dust paid for a shattered gem (0 otherwise)
 	hardness: number, -- the gem's hardness
 	pickaxeHardness: number, -- the player's at the moment of the break
+	oneIn: number, -- odds of this exact find at the player's luck, as "1 in X"
 }
 
 local RollService = {}
@@ -93,6 +94,10 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 		dust = dust,
 		hardness = hardness,
 		pickaxeHardness = pickaxeHardness,
+		oneIn = (function()
+			local chance = Roll.findChance(context.cave, luck, gemId, info.size, info.quality)
+			return if chance > 0 then math.floor(1 / chance + 0.5) else 0
+		end)(),
 		level = Celebration.level(context.cave, luck, info.value, {
 			size = info.size,
 			quality = info.quality,

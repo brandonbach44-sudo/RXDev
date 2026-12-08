@@ -24,6 +24,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local GemInfo = require(ReplicatedStorage.Shared.GemInfo)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(script.Parent.DataService)
 local StatService = require(script.Parent.StatService)
@@ -237,8 +238,24 @@ function NodeService.hit(player: Player, nodeId: number): string?
 		if find.shattered then
 			BookService.recordSeen(player, find.gemId)
 		else
-			InventoryService.add(player, find.key, 1)
-			BookService.recordFind(player, find.gemId)
+			local recorded = BookService.recordFind(player, find.key, {
+				cave = entry.layer.cave,
+				layer = entry.layer.layer,
+				oneIn = find.oneIn,
+			})
+			local profile = DataService.get(player)
+			local info = GemInfo.describe(find.key) :: GemInfo.Info
+			local keep = profile ~= nil
+				and InventoryService.keepBestRule(
+					profile,
+					info,
+					recorded ~= nil and recorded.firstFind,
+					recorded ~= nil and recorded.newRecord
+				)
+			InventoryService.add(player, find.key, 1, keep)
+			if recorded and #recorded.sets > 0 then
+				StatService.recompute(player) -- a finished set adds sale value or luck
+			end
 		end
 		LevelService.onBreak(player, find.key, entry.layer.cave)
 		local message = table.clone(find) :: any

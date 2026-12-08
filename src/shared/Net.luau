@@ -22,7 +22,25 @@ type Definition = {
 	burst: number?, -- client -> server only: calls allowed at once
 }
 
+local Config = require(script.Parent.Config)
+
 local GEAR_SLOTS = { helmet = true, backpack = true, gloves = true, boots = true }
+local MAX_KEY_LENGTH = 120
+
+-- A list of gem keys, short enough to be a real request.
+local function isKeyList(value: any): boolean
+	if type(value) ~= "table" or #value > Config.Economy.vault.maxKeysPerRequest then
+		return false
+	end
+	local n = 0
+	for i, key in value do
+		n += 1
+		if type(i) ~= "number" or type(key) ~= "string" or #key > MAX_KEY_LENGTH then
+			return false
+		end
+	end
+	return n == #value
+end
 local function isGearSlot(value: any): boolean
 	return type(value) == "string" and GEAR_SLOTS[value] == true
 end
@@ -42,6 +60,18 @@ local DEFINITIONS: { [string]: Definition } = {
 	UpgradePickaxe = { kind = "function", toServer = true, args = {}, perSecond = 4, burst = 6 },
 	BuyGear = { kind = "function", toServer = true, args = { isGearSlot :: Check, "string" }, perSecond = 2, burst = 4 },
 	BuyAutoSwing = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 2 },
+	-- Collection and Vault
+	GetVault = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 }, -- -> (storage, used, capacity, vault)
+	SendToVault = { kind = "function", toServer = true, args = { isKeyList :: Check }, perSecond = 3, burst = 6 },
+	TakeFromVault = { kind = "function", toServer = true, args = { "string", "integer" }, perSecond = 4, burst = 8 },
+	Lock = { kind = "function", toServer = true, args = { "string", "boolean" }, perSecond = 4, burst = 8 },
+	Display = { kind = "function", toServer = true, args = { "integer", "string?" }, perSecond = 4, burst = 8 },
+	SetPedestalMode = { kind = "function", toServer = true, args = { "string" }, perSecond = 2, burst = 4 },
+	SetSignature = { kind = "function", toServer = true, args = { "string?" }, perSecond = 2, burst = 4 },
+	SetKeepBest = { kind = "function", toServer = true, args = { "boolean" }, perSecond = 2, burst = 4 },
+	VisitVault = { kind = "function", toServer = true, args = { "integer" }, perSecond = 1, burst = 3 },
+	GoHome = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+	LeaveVault = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
 
 	-- Server -> client
 	CurrencyChanged = { kind = "event", toServer = false },
@@ -59,6 +89,10 @@ local DEFINITIONS: { [string]: Definition } = {
 	XPChanged = { kind = "event", toServer = false }, -- (level, xp, perkPoints, gained)
 	LevelUp = { kind = "event", toServer = false }, -- (level, pointsGained)
 	ReturnedToCamp = { kind = "event", toServer = false }, -- (caveId, reason)
+	BookChanged = { kind = "event", toServer = false }, -- (gemId, entry, { firstFind, newRecord, prisms, star, sets, masteryPoints })
+	StorageChanged = { kind = "event", toServer = false }, -- ({ [gemKey] = count }, used, capacity)
+	VaultChanged = { kind = "event", toServer = false }, -- (vault view: pedestals, mode, signature, locked, keepBest)
+	VaultEntered = { kind = "event", toServer = false }, -- (ownerUserId, ownerName) or (nil) on leaving
 	-- Other players mining near you (their rocks stay hidden; their swings and finds show).
 	OtherHit = { kind = "event", toServer = false }, -- (player, nodePosition, sparkle, swingSeconds, normal)
 	OtherFound = { kind = "event", toServer = false }, -- (player, nodePosition, { key, level, normal })

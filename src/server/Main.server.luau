@@ -15,6 +15,7 @@ local CharacterService = require(Services.CharacterService)
 local TravelService = require(Services.TravelService)
 local ProgressionService = require(Services.ProgressionService)
 local SocialService = require(Services.SocialService)
+local VaultService = require(Services.VaultService)
 local DevService = require(Services.DevService)
 
 Net.start() -- remotes must exist before clients look for them
@@ -28,6 +29,7 @@ CharacterService.start()
 TravelService.start()
 ProgressionService.start()
 SocialService.start()
+VaultService.start()
 DataService.start()
 DevService.start()
 

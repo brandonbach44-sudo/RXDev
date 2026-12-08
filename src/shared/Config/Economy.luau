@@ -35,6 +35,16 @@ return {
 
 	-- Storage and saving
 	autosaveSeconds = 60,
+	-- The Vault (docs/gdd/13-vault-and-style.md). Milestone 4 ships the base sizes; chest and
+	-- pedestal upgrades are priced and built in milestone 10.
+	vault = {
+		storageStart = 500,
+		storageMax = 25_000,
+		pedestalsStart = 5,
+		pedestalsMax = 50,
+		glassCaseFromRank = 5, -- Legendary and better get a glass case on their pedestal
+		maxKeysPerRequest = 200, -- most gem keys one SendToVault request may carry
+	},
 	mimicOneIn = 500,
 	sparkleOneIn = 20, -- about 1 rock in 20 sparkles and rolls with x2 Gem Luck
 	sellRangeStuds = 14, -- how close to a sell cart or the Appraiser a sale must be

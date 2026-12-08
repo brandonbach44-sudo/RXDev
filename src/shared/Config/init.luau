@@ -22,6 +22,7 @@ return {
 	Consumables = require(script.Consumables),
 	Perks = require(script.Perks),
 	Levels = require(script.Levels),
+	Collection = require(script.Collection),
 	Rebirth = require(script.Rebirth),
 	Companions = require(script.Companions),
 	Expeditions = require(script.Expeditions),

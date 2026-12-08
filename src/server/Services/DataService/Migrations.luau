@@ -5,6 +5,10 @@
 --
 -- Migrations run before Reconcile, so a step sees the profile exactly as it was saved.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
 local Migrations = {}
 
 local steps: { [number]: (data: { [string]: any }) -> () } = {
@@ -17,9 +21,26 @@ local steps: { [number]: (data: { [string]: any }) -> () } = {
 			data.unlocks = {}
 		end
 	end,
+	-- 2 -> 3 (milestone 4): collection book, Vault storage and pedestals.
+	[3] = function(data)
+		data.finds = if type(data.finds) == "table" then data.finds else {}
+		data.collection = if type(data.collection) == "table" then data.collection else { masteryPoints = 0, sets = {} }
+		data.keep = if type(data.keep) == "table" then data.keep else {}
+		local start = Config.Economy.vault.storageStart
+		if type(data.storageSize) ~= "number" or data.storageSize < start then
+			data.storageSize = start
+		end
+		-- Pedestals were an empty list; they are now keyed by slot.
+		if type(data.pedestals) ~= "table" or #data.pedestals > 0 then
+			data.pedestals = {}
+		end
+		if type(data.vault) == "table" and data.vault.mode == nil then
+			data.vault.mode = "manual"
+		end
+	end,
 }
 
-Migrations.currentVersion = 2
+Migrations.currentVersion = 3
 
 -- Upgrades data in place. Returns the version it started from.
 -- Errors on a profile newer than this server knows, so an old server never damages new data.
