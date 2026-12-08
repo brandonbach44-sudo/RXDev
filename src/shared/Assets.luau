@@ -57,6 +57,20 @@ local Sounds: { [string]: Sound } = {
 	BLOOD_NODE = { takes = ids(9113437465), volume = 0.35 }, -- low heartbeat
 	SECRET_FOUND = { takes = ids(9116394876), volume = 0.8 },
 	MUTATION = { takes = ids(9116394545), volume = 0.6 },
+	-- Milestone 6. Placeholders, as above.
+	ROLL_EARNED = { takes = ids(9114597147), volume = 0.5 }, -- pop, pitched by roll tier
+	ROLL_REEL = { takes = ids(9114596112), volume = 0.25 }, -- reel tick
+	HATCH = { takes = ids(9118588165), volume = 0.55 }, -- crack, then the companion's call
+	SHINY = { takes = ids(9116394545), volume = 0.6 }, -- twinkling bell
+	DUPE_MERGE = { takes = ids(9125879362), volume = 0.45 }, -- whoosh and a level ding
+	COMP_LEVEL = { takes = ids(9116394545), volume = 0.45 }, -- ding
+	RAINBOW_FUSE = { takes = ids(9116394876), volume = 0.7 }, -- rising arpeggio
+	COMP_WORK = { takes = ids(9118608146), volume = 0.2 }, -- quieter hit
+	EXPEDITION = { takes = ids(9125879362), volume = 0.5 }, -- portal whoosh; bag pop
+	GEODE_CRACK = { takes = ids(9118588165), volume = 0.5 }, -- reel clicks, a ding per result
+	OFFLINE_RETURN = { takes = ids(9117246569), volume = 0.6 }, -- ticking count, then ka-ching
+	CASH_GAIN = { takes = ids(9117246569), volume = 0.4 }, -- short clink
+	BUY_DRONE = { takes = ids(9125879362), volume = 0.55 }, -- mechanical unfold and a beep
 }
 
 return {

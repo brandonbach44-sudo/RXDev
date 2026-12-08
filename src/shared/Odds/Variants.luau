@@ -36,6 +36,7 @@ export type QualityContext = {
 	glitchTheory: boolean?, -- perk
 	voidSplinter: boolean?, -- relic pickaxe equipped
 	glitchChip: boolean?, -- charm equipped
+	glitchedBonus: number?, -- Void Cat: +10% Glitched chance where it can roll
 }
 
 -- Glitched's weight multiplier here: 0 when it cannot roll at all.
@@ -51,6 +52,9 @@ function Variants.glitchedMultiplier(context: QualityContext): number
 	end
 	if mult > 0 and context.glitchChip then
 		mult *= 1.5
+	end
+	if mult > 0 and context.glitchedBonus then
+		mult *= 1 + context.glitchedBonus
 	end
 	return mult
 end

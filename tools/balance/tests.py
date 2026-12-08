@@ -171,3 +171,35 @@ import currencies as _cur
 _cf = _cur.check()
 assert not _cf, "currency checks failed:\n - " + "\n - ".join(_cf)
 print("currencies OK")
+
+# ---- companions, automation, geodes and expeditions (companions.py, milestone 6)
+import companions as _cp
+for _k, _v in _cp.ROLL_ODDS.items():
+    assert abs(sum(_v) - 100) < 1e-6, f"{_k} companion odds sum {sum(_v)}"
+    assert _v == ROLL_ODDS[_k], f"{_k} companion odds differ from section 6"
+assert abs(_cp.ROLL_ODDS["Stone"][0] / _cp.COUNT_BY_RARITY[0] - 23.33) < 0.01, "Stone Common share wrong"
+assert abs(100 / (_cp.ROLL_ODDS["Diamond"][5] / _cp.COUNT_BY_RARITY[5]) - 150) < 1e-6, "Diamond Mythic not 1 in 150"
+assert sum(_cp.COUNT_BY_RARITY) + 1 == 23, "23 companions including Earl"
+assert 2 * _cp.WORKER_CAP <= max(_s3.progress_state(r)["worker_share"] for r in range(1, 200)) + 1e-9, "worker cap above the model"
+assert abs(_cp.COMPANION_LUCK_CAP - max(_s3.progress_state(r)["comp_luck"] for r in range(1, 200))) < 1e-9, "companion luck cap differs from the model"
+assert _cp.level_mult(_cp.MAX_LEVEL) < 2.0, "max level more than doubles a bonus"
+# First-mutation rolls: a real roll kind, and all 16 together under 5% of the Gold Rolls a
+# player earns from breaks by the time Cave 12 opens (79 h at 1,600 breaks an hour).
+assert _cp.FIRST_MUTATION_ROLL in _cp.ROLL_ODDS, "first-mutation roll is not a roll kind"
+_gold_by_cave12 = 79 * 1600 / 250
+assert _cp.MUTATION_COUNT < 0.05 * _gold_by_cave12, f"16 first-mutation rolls vs {_gold_by_cave12:.0f} Gold Rolls"
+# Levelling by duplicates alone: about one duplicate a level, so a Common maxes in a few hours of Stone Rolls.
+assert sum(_cp.xp_to_next(l) for l in range(1, _cp.MAX_LEVEL)) == 40 * sum(l * l for l in range(1, 25))
+# Geodes and expeditions stay small next to active mining.
+for _run, _cave, _pick, _n, _A in [(1, 0, 0, 0, 0), (1, 2, 2, 0, 0), (5, 5, 6, 4, 0), (30, 11, 9, 5, 1)]:
+    _st = _s3.progress_state(_run)
+    _L = _s3.gem_luck(_pick, _n, _A, _st, 0)
+    _ph = _pick + 1 + _st["hard_bonus"]
+    _share = _s3.geode_extra(_cave, _L, _st["Q"], _st["Z"], _st["mut"], _ph) / _s3.ev_break(_cave, _L, _st["Q"], _st["Z"], _st["mut"], _ph)
+    assert _share < 0.07, f"geodes add {_share:.1%} in run {_run}"
+    _act = _s3.active_income(_cave, _pick, 5, _n, _A, _st, 0.2)
+    _exp = _s3.expedition_income(_cave, _pick, _n, _A, _st)
+    assert _exp / _act < 0.08, f"expeditions are {_exp/_act:.1%} of active income in run {_run}"
+# A drone's fuel is a small share of the Commons a player mines (about 65% of 1,600 breaks an hour).
+assert 360 / _cp.DRONE_ROLLS_PER_COMMON * 4 < 0.5 * 1600 * 0.65, "4 drones burn over half the Commons"
+print("companions and automation OK")

@@ -269,6 +269,16 @@ local function onPurchased(kind: string, id: any, detail: any)
 	elseif kind == "autoSwing" then
 		SoundController.play("AUTO_TOGGLE")
 		card("Auto-Swing", "Switch it on from the HUD", GOLD, 1.6)
+	elseif kind == "autoMiner" then
+		SoundController.play("AUTO_TOGGLE")
+		if at then
+			sparks(at, GOLD, 24)
+		end
+		card("Auto-Miner", "Switch it on from the HUD and pick a mode", GOLD, 1.8)
+	elseif kind == "drone" then
+		-- BUY_DRONE: the drone unfolds with a beep (the drone screen plays the sound).
+		local drone = Config.Drones.byId[id]
+		card(drone and drone.name or "Drone", `Rolling in Cave {detail}`, Color3.fromRGB(150, 220, 255), 1.4)
 	end
 end
 

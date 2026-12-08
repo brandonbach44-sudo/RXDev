@@ -14,6 +14,21 @@
 --   "goto", userId, cave, layer? -> teleports to that cave's camp, or in front of a gate
 --   "gemRush", userId           -> starts a Gem Rush in this server now
 --   "event", userId             -> { event, endsIn, rush, spotlight = { [cave] = gemId } }
+--   "breaks", userId, n, source? -> runs n roll-bar steps ("hand" or "worker") and returns
+--                                  { progress, earned = { [kind] = n }, hatched = n }
+--   "grantRoll", userId, kind, n -> banks (and auto-hatches) n rolls
+--   "companions", userId        -> the companion snapshot plus derived stats and workers
+--   "giveCompanion", userId, id, level?, shiny? -> owns a companion outright
+--   "unlock", userId, id        -> sets profile.unlocks[id] (autoSwing, autoMiner)
+--   "geodes", userId, cave, n   -> adds n closed geodes from that cave
+--   "offline", userId, seconds, incomePerHour? -> pretends the player was away and pays it
+--   "drones", userId            -> the drone view after a catch-up
+--   "finishExpeditions", userId -> every expedition out ends now
+--   "nodes", userId             -> { total, geodes, sparkles } of the player's rocks
+--   "autoMode", userId          -> the Auto-Miner mode the server has for this player
+--   "fillVault", userId, cave, plot, key, n -> puts n gems in a drone plot's vault (adds a drone)
+--   "collectDrone", userId, cave, plot -> AutomationService.collect (stand at the bay)
+--   "book", userId, gemId       -> { entry, prisms, banked, mutationsFound = { id }, backpack }
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,6 +36,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local GemKey = require(ReplicatedStorage.Shared.Util.GemKey)
+local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(script.Parent.DataService)
 local StatService = require(script.Parent.StatService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -29,6 +45,11 @@ local RollService = require(script.Parent.RollService)
 local TravelService = require(script.Parent.TravelService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local EventService = require(script.Parent.EventService)
+local CompanionService = require(script.Parent.CompanionService)
+local AutomationService = require(script.Parent.AutomationService)
+local GeodeService = require(script.Parent.GeodeService)
+local NodeService = require(script.Parent.NodeService)
+local CompanionOdds = require(ReplicatedStorage.Shared.Odds.Companions)
 
 local DevService = {}
 
@@ -101,6 +122,133 @@ local commands: { [string]: (Player, ...any) -> any } = {
 			endsIn = now.endsAt - os.time(),
 			rush = EventService.gemRushActive(),
 			spotlight = spotlight,
+		}
+	end,
+	breaks = function(player, n: number, source: string?)
+		local data = DataService.get(player)
+		if not data then
+			return nil
+		end
+		local start = data.rolls.progress
+		local weight = if source == "worker" then Config.Companions.workerBreakWeight else 1
+		local earned = CompanionOdds.earned(start, start + n * weight)
+		local before = 0
+		for _, entry in data.companions do
+			before += entry.level + entry.spares
+		end
+		for _ = 1, n do
+			-- The same path a real break takes after its roll.
+			CompanionService.onBreak(player, { cave = 1, layer = 1, source = source or "hand" })
+		end
+		local after = 0
+		for _, entry in (DataService.get(player) :: any).companions do
+			after += entry.level + entry.spares
+		end
+		return { progress = (DataService.get(player) :: any).rolls.progress, earned = earned, hatched = after - before }
+	end,
+	grantRoll = function(player, kind: string, n: number)
+		CompanionService.grantRoll(player, kind, n)
+		return (DataService.get(player) :: any).rolls.banked
+	end,
+	companions = function(player)
+		local data = DataService.get(player)
+		if not data then
+			return nil
+		end
+		local out = CompanionService.snapshot(data)
+		out.stats = StatService.recompute(player)
+		out.workers = (StatService.companions(player) :: any).workers
+		return out
+	end,
+	giveCompanion = function(player, id: string, level: number?, shiny: boolean?)
+		DataService.update(player, function(data)
+			data.companions[id] = {
+				id = id,
+				level = level or 1,
+				xp = 0,
+				shiny = shiny == true,
+				rainbow = false,
+				spares = 0,
+			}
+			data.companionIndex[id] = { normal = true, shiny = shiny == true or nil }
+		end)
+		return true
+	end,
+	unlock = function(player, id: string)
+		DataService.update(player, function(data)
+			data.unlocks[id] = true
+		end)
+		Net.fire("ProgressChanged", player, ProgressionService.snapshot(DataService.get(player) :: any))
+		return true
+	end,
+	geodes = function(player, cave: number, n: number)
+		GeodeService.add(player, cave, n)
+		return (DataService.get(player) :: any).geodes
+	end,
+	offline = function(player, seconds: number, incomePerHour: number?)
+		DataService.update(player, function(data)
+			data.lastLogout = os.time() - seconds
+			if incomePerHour then
+				data.stats.incomePerHour = incomePerHour
+			end
+		end)
+		local summary = AutomationService.payOffline(player)
+		if summary then
+			Net.fire("OfflineEarnings", player, summary)
+		end
+		return summary
+	end,
+	drones = function(player)
+		AutomationService.catchUp(player)
+		return AutomationService.dronesView(DataService.get(player) :: any)
+	end,
+	finishExpeditions = function(player)
+		DataService.update(player, function(data)
+			for _, trip in data.expeditions do
+				trip.endsAt = os.time() - 1
+			end
+		end)
+		return #(DataService.get(player) :: any).expeditions
+	end,
+	nodes = function(player)
+		local out = { total = 0, geodes = 0, sparkles = 0 }
+		for _, node in NodeService.nodesOf(player) do
+			out.total += 1
+			out.geodes += if node.geode then 1 else 0
+			out.sparkles += if node.sparkle then 1 else 0
+		end
+		return out
+	end,
+	autoMode = function(player)
+		return AutomationService.autoMinerMode(player)
+	end,
+	fillVault = function(player, cave: number, index: number, key: string, n: number)
+		DataService.update(player, function(data)
+			local plots = data.drones[tostring(cave)] or {}
+			data.drones[tostring(cave)] = plots
+			local plot = plots[index] or { fuel = 0, vault = {}, stored = 0, at = os.time() }
+			plots[index] = plot
+			plot.drone = plot.drone or Config.Drones.list[1].id
+			plot.vault[key] = (plot.vault[key] or 0) + n
+			plot.stored += n
+		end)
+		return true
+	end,
+	collectDrone = function(player, cave: number, index: number)
+		return AutomationService.collect(player, cave, index)
+	end,
+	book = function(player, gemId: string)
+		local profile = DataService.get(player) :: any
+		local mutations = {}
+		for id in profile.collection.mutations do
+			table.insert(mutations, id)
+		end
+		return {
+			entry = profile.book[gemId],
+			prisms = profile.currency.prisms,
+			banked = profile.rolls.banked,
+			mutationsFound = mutations,
+			backpack = profile.backpack,
 		}
 	end,
 	["goto"] = function(player, cave: number, layer: number?)

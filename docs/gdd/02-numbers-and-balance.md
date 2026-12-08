@@ -243,6 +243,74 @@ Caves are bought once and stay open forever. Pickaxes are re-bought after each r
 
 Wheel cash prizes were cut in half after the simulation showed the wheels supplying a quarter of late-game income.
 
+## Companions, automation, geodes and expeditions
+
+The design tabs leave these numbers open; milestone 6 set them in `tools/balance/companions.py`, modelled geodes and expeditions as income in `sim3.py` and `player_sim.py`, and checked them in `tests.py`. Config: `src/shared/Config/Companions.luau`, `Expeditions.luau`, `Drones.luau` and `Economy.luau` (`autoMiner`, `geodes`, `offline`).
+
+### Companion rolls
+
+| Roll | Common | Uncommon | Rare | Epic | Legendary | Mythic | Secret |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Stone | 70% | 25% | 4.5% | 0.45% | 0.05% | | |
+| Iron | 45% | 35% | 15% | 4.5% | 0.45% | 0.05% | |
+| Gold | 25% | 35% | 25% | 12% | 2.8% | 0.2% | |
+| Diamond | | 20% | 35% | 30% | 13% | 2% | |
+| Mythic | | | 15% | 40% | 35% | 9.9% | 0.1% |
+| Celestial | | | | 20% | 50% | 28% | 2% |
+
+- A rarity's share splits evenly across its companions (3 Common, 4 Uncommon, 4 Rare, 3 Epic, 3 Legendary, 3 Mythic, 2 Secret; Earl is never rolled). So a Stone Roll gives each Common at 23.3%, and a Diamond Roll gives each Mythic at 1 in 150.
+- Gem Luck never changes companion odds.
+- Pity: every 10th Diamond Roll without a Legendary or better gets one.
+- A worker's break counts half toward the roll bar.
+- Geode and expedition gems never count.
+- The first find of each mutation also pays a Gold Roll (besides its 50 Prisms): at most 16 per player, under 5% of the Gold Rolls earned from breaks by the time Cave 12 opens.
+
+### Companion levels and forms
+
+| Rule | Value |
+| --- | --- |
+| Levels | 1 to 25; each level above 1 adds 4% of the level-1 bonus (x1.96 at 25) |
+| XP to next level | 40 x level squared; a duplicate adds one whole level; a fed gem gives the XP its break gives you |
+| Shiny | 1 in 50 on any hatch, x1.25 |
+| Rainbow | A level-25 companion plus 4 spare level-25 copies, x1.5 |
+| Golden Duck | Every other equipped companion +10% |
+| Family Bond | Olly and Earl equipped together: both +25% |
+| Slots | 3, and 4 from Ascension 5; at most 2 Workers |
+| Caps | Companion Gem Luck at most +0.9 in total; one Worker at most 30% of your mining speed (two at most 60%) |
+| Workers | Mine rocks within 15 studs of you at half luck; the Ancient Golem's hits crit 10% of the time for double damage |
+
+### Automation
+
+| System | Value |
+| --- | --- |
+| Auto-Miner | $250K at the Forge once Cave 3 is open; swings at 70% speed. Modes: Nearest, Sparkle First, Stay Here (20 studs), and with Smart Targeting Value per Second and Collector |
+| Drone fuel | 1 Common gem runs 5 rolls; the tank holds as many Commons as the vault holds gems |
+| Drone rolls | Stop when the fuel or vault runs out, with no backlog |
+| Drone gems | Recorded in the collection book when collected, like any find: counts, first-find Prisms, Seen pages and first mutations |
+| Offline earnings | Nothing under 5 minutes away; then 5% of recent active cash per hour, up to 2 hours. "Recent" blends each minute's rate at half weight. Drones keep rolling at 50% |
+
+### Geodes
+
+| Rule | Value |
+| --- | --- |
+| Geode nodes | 1 rock in 120; 1 in 75 in Cave 3 (Crystal Caverns) |
+| Kinds | Stone Geode (Caves 1 to 4), Crystal Geode (5 to 8: 25% chance of +1 size step), Star Geode (9 to 12: 25% chance of +1 quality step, never into Glitched) |
+| Cracking | At a Geode Station, up to 10 at once: 3 rolls each (4 with the Crystal Spiderling) at x1.25 Gem Luck; Gem Rush counts |
+
+### Expeditions
+
+| Length | Gem rolls | Gem Dust | Geodes | Roll | Decor find |
+| --- | --- | --- | --- | --- | --- |
+| 1 hour | 8 | 20 | | | |
+| 4 hours | 25 | 60 | 1 | Iron Roll 25% | |
+| 8 hours | 45 | 100 | 2 | Gold Roll 70% | 2% |
+
+- Gem rolls go up with the companion's rarity (x1 Common up to x2.5 Unique) and level, and roll in the chosen cave at half Gem Luck.
+- There are 2 slots, plus 1 at Rebirth 5 and 1 at Ascension 1.
+- A companion on an expedition can't be equipped.
+
+Geodes add under 7% to a cave's active income, and expeditions under 8%, so derived prices moved at most 2.97% and the config prices stand. Cave 12 still opens at about 79 hours. `player_sim.py 300` medians: Cave 2 at 12 minutes, Cave 3 at 45, Cave 5 at 165, and the first rebirth at 284.
+
 ## Test suite
 
 The balance scripts include a test suite that runs before any number changes. It currently passes every check:
@@ -255,6 +323,7 @@ The balance scripts include a test suite that runs before any number changes. It
 - Every pickaxe and cave price is higher than the one before, and rebirth costs never drop.
 - Every run is 1.5 to 7 hours long, every climb back is under 3.5 hours, and Rebirth 10, Cave 12 and Ascension 1 land inside their target windows.
 - The luck cap applies, and the recommended pickaxe never shatters Common to Epic gems in its cave.
+- Companion roll tables match the per-companion shares above, the worker and companion-luck caps match the income model, geodes add under 7% and expeditions under 8% of active income, drone fuel use is sane, and the first-mutation Gold Rolls are a real roll kind worth under 5% of the Gold Rolls from breaks.
 
 ## Tuning knobs
 

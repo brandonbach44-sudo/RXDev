@@ -1,6 +1,6 @@
 --!strict
 -- One player's rocks on one cave layer: which spawn points hold a rock, rock health,
--- sparkle rocks, damage and breaking. Pure data, no instances, so tests can drive it.
+-- sparkle rocks, geode nodes, damage and breaking. Pure data, no instances, so tests can drive it.
 
 export type Node = {
 	id: number,
@@ -9,12 +9,14 @@ export type Node = {
 	hp: number,
 	maxHp: number,
 	sparkle: boolean,
+	geode: boolean, -- a geode node: drops a closed geode instead of a gem
 }
 
 export type Options = {
 	points: { Vector3 },
 	rockHealth: number,
 	sparkleOneIn: number,
+	geodeOneIn: number?,
 	nextId: () -> number, -- ids are unique per player across all of their fields
 	rng: Random,
 }
@@ -57,7 +59,12 @@ function Field.new(options: Options): Field
 			hp = options.rockHealth,
 			maxHp = options.rockHealth,
 			sparkle = options.rng:NextInteger(1, options.sparkleOneIn) == 1,
+			geode = false,
 		}
+		-- A geode node is never also a sparkle rock: it shows its own round, lumpy look.
+		if options.geodeOneIn and options.rng:NextInteger(1, options.geodeOneIn) == 1 then
+			node.geode, node.sparkle = true, false
+		end
 		taken[point] = true
 		nodes[node.id] = node
 		return node

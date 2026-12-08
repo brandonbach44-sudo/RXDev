@@ -15,6 +15,7 @@ local RevealController = require(Controllers.RevealController)
 local OthersController = require(Controllers.OthersController)
 local GateController = require(Controllers.GateController)
 local UnlockEffects = require(Controllers.UnlockEffects)
+local CompanionController = require(Controllers.CompanionController)
 local HUD = require(UI.HUD)
 local BackpackScreen = require(UI.BackpackScreen)
 local ForgeScreen = require(UI.ForgeScreen)
@@ -22,6 +23,12 @@ local ProgressHUD = require(UI.ProgressHUD)
 local BookScreen = require(UI.BookScreen)
 local VaultScreen = require(UI.VaultScreen)
 local EventHUD = require(UI.EventHUD)
+local RollReel = require(UI.RollReel)
+local RollHUD = require(UI.RollHUD)
+local HatcheryScreen = require(UI.HatcheryScreen)
+local DroneScreen = require(UI.DroneScreen)
+local GeodeScreen = require(UI.GeodeScreen)
+local WelcomeBack = require(UI.WelcomeBack)
 
 -- Listeners first, so nothing the server sends at join is missed.
 State.start()
@@ -40,6 +47,28 @@ VaultScreen.start()
 EventHUD.start()
 ProgressHUD.start()
 ProgressHUD.onAutoChanged(InputController.setAutoSwing)
+ProgressHUD.onMinerChanged(InputController.setAutoMiner)
+CompanionController.start()
+RollReel.start()
+HatcheryScreen.start()
+RollHUD.start(HatcheryScreen.toggle)
+DroneScreen.start()
+GeodeScreen.start()
+WelcomeBack.start()
 ProgressHUD.onMenu(BookScreen.toggle, VaultScreen.toggle)
+
+-- Studio-only test hook for the Studio MCP, the client twin of ServerStorage.DevCommands:
+-- PlayerGui.DevClient:Invoke("miner", mode?) presses the Auto-Miner the way its buttons do.
+if game:GetService("RunService"):IsStudio() then
+	local devClient = Instance.new("BindableFunction")
+	devClient.Name = "DevClient"
+	devClient.OnInvoke = function(command: string, ...)
+		if command == "miner" then
+			return ProgressHUD.pressMiner(...)
+		end
+		return nil
+	end
+	devClient.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+end
 
 print(`[Client] {Config.GameName} started`)

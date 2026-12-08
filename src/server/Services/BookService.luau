@@ -9,10 +9,14 @@
 --   * cave sets (every gem native to a cave: +2% sale value) and tier sets (every gem of a tier:
 --     Gem Luck and a title)
 --   * where and when each exact gem key was first found, and its odds, for pedestal labels
+--   * the first find of each mutation: Prisms, and a companion roll (Config.Collection.
+--     firstMutationRoll, granted by CompanionService through onNewMutation)
 -- Fool's gems have their own collection (a later milestone) and get no pages.
 --
--- API: BookService.recordFind(player, find, context) -> Recorded?, BookService.recordSeen(player, gemId),
---      BookService.masteryOf(profile, gemId), BookService.setBonuses(profile)
+-- API: BookService.recordFind(player, key, context, count?) -> Recorded?,
+--      BookService.applyFind(profile, key, context, count?) (pure), BookService.onNewMutation(fn),
+--      BookService.recordSeen(player, gemId), BookService.masteryOf(profile, gemId),
+--      BookService.setBonuses(profile)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -34,11 +38,13 @@ export type Recorded = {
 	prisms: number, -- first-find Prisms paid
 	star: string?, -- mastery star just reached
 	sets: { string }, -- sets just finished
+	newMutations: number, -- how many mutations this find was the first ever of (each earns a roll)
 }
 
 local BookService = {}
 
 local Collection = Config.Collection
+local mutationListeners: { (Player, number) -> () } = {}
 
 local gemsByCave: { [number]: { string } } = {}
 local gemsByTier: { [string]: { string } } = {}
@@ -108,104 +114,128 @@ function BookService.finishedSets(book: { [string]: Types.BookEntry }): { string
 	return out
 end
 
--- Records a kept find. Returns what changed (nil for Fool's gems or an unloaded profile).
-function BookService.recordFind(player: Player, key: string, context: FindContext): Recorded?
+-- Pure: records `count` kept copies of one gem in a profile and returns what changed (nil for
+-- Fool's gems) and the mastery perk points gained. Every kept find goes through here: mined,
+-- worker, geode, expedition and drone gems alike. The first find of a mutation pays Prisms
+-- here; its companion roll is granted by the caller (see BookService.onNewMutation).
+function BookService.applyFind(data: Profile, key: string, context: FindContext, count: number?): (Recorded?, number)
 	local info = GemInfo.describe(key)
 	if not info or not isBookGem(info.gemId) then
-		return nil
+		return nil, 0
 	end
+	local copies = math.max(1, math.floor(count or 1))
 	local gemId = info.gemId
-	local result: Recorded = { gemId = gemId, firstFind = false, newRecord = false, prisms = 0, sets = {} }
+	local result: Recorded =
+		{ gemId = gemId, firstFind = false, newRecord = false, prisms = 0, sets = {}, newMutations = 0 }
+	local pointsGained = 0
+	local entry = data.book[gemId]
+	if not entry then
+		entry = { found = 0 }
+		data.book[gemId] = entry
+	end
+	local starsBefore = Collection.starsFor(entry.found)
+	result.firstFind = entry.found == 0
+	entry.found += copies
+	entry.seen = nil -- kept at last: no longer only seen
+	entry.firstFoundAt = entry.firstFoundAt or os.time()
+
+	local best = entry.bestKey and GemInfo.describe(entry.bestKey)
+	if not best or info.value > best.value then
+		result.newRecord = best ~= nil
+		entry.bestKey = key
+	end
+	if not data.finds[key] then
+		data.finds[key] = { cave = context.cave, layer = context.layer, at = os.time(), oneIn = context.oneIn }
+	end
+
+	if result.firstFind then
+		result.prisms = Collection.firstFindPrisms[info.tier.id] or 0
+		data.currency.prisms += result.prisms
+	end
+
+	-- The Mutation Book.
+	for _, mutationId in info.mutations do
+		entry.mutations = entry.mutations or {}
+		(entry.mutations :: any)[mutationId] = true
+		if not data.collection.mutations[mutationId] then
+			data.collection.mutations[mutationId] = os.time()
+			result.newMutation = mutationId
+			result.newMutations += 1
+			result.prisms += Collection.firstMutationPrisms
+			data.currency.prisms += Collection.firstMutationPrisms
+			local found = 0
+			for _ in data.collection.mutations do
+				found += 1
+			end
+			if found >= #Config.Mutations.list then
+				data.cosmetics.titles[Collection.allMutationsTitle] = true
+			end
+		end
+	end
+
+	local starsAfter, star = Collection.starsFor(entry.found)
+	if starsAfter > starsBefore and star then
+		result.star = star.id
+		local earned =
+			math.min(Collection.maxMasteryPerkPoints, BookService.totalStars(data.book) // Collection.starsPerPerkPoint)
+		if earned > data.collection.masteryPoints then
+			pointsGained = earned - data.collection.masteryPoints
+			data.collection.masteryPoints = earned
+			data.perkPoints += pointsGained
+		end
+	end
+
+	if result.firstFind then
+		for _, setId in BookService.finishedSets(data.book) do
+			if not data.collection.sets[setId] then
+				data.collection.sets[setId] = os.time()
+				table.insert(result.sets, setId)
+				local tierId = string.match(setId, "^tier:(.+)$")
+				if tierId then
+					data.cosmetics.titles[Collection.tierTitle(tierId)] = true
+				end
+			end
+		end
+	end
+	return result, pointsGained
+end
+
+-- Called with (player, how many) when kept finds were the first ever of one or more mutations:
+-- CompanionService grants the companion roll each one earns.
+function BookService.onNewMutation(fn: (Player, number) -> ())
+	table.insert(mutationListeners, fn)
+end
+
+-- Records `count` (default 1) kept copies of a gem for a player. Returns what changed (nil for
+-- Fool's gems or an unloaded profile).
+function BookService.recordFind(player: Player, key: string, context: FindContext, count: number?): Recorded?
+	local result: Recorded? = nil
 	local pointsGained = 0
 	local ok = DataService.update(player, function(data)
-		local entry = data.book[gemId]
-		if not entry then
-			entry = { found = 0 }
-			data.book[gemId] = entry
-		end
-		local starsBefore = Collection.starsFor(entry.found)
-		result.firstFind = entry.found == 0
-		entry.found += 1
-		entry.seen = nil -- kept at last: no longer only seen
-		entry.firstFoundAt = entry.firstFoundAt or os.time()
-
-		local best = entry.bestKey and GemInfo.describe(entry.bestKey)
-		if not best or info.value > best.value then
-			result.newRecord = best ~= nil
-			entry.bestKey = key
-		end
-		if not data.finds[key] then
-			data.finds[key] = { cave = context.cave, layer = context.layer, at = os.time(), oneIn = context.oneIn }
-		end
-
-		if result.firstFind then
-			result.prisms = Collection.firstFindPrisms[info.tier.id] or 0
-			data.currency.prisms += result.prisms
-		end
-
-		-- The Mutation Book.
-		for _, mutationId in info.mutations do
-			entry.mutations = entry.mutations or {}
-			(entry.mutations :: any)[mutationId] = true
-			if not data.collection.mutations[mutationId] then
-				data.collection.mutations[mutationId] = os.time()
-				result.newMutation = mutationId
-				result.prisms += Collection.firstMutationPrisms
-				data.currency.prisms += Collection.firstMutationPrisms
-				data.rolls.banked.FirstMutation = (data.rolls.banked.FirstMutation or 0) + 1
-				local count = 0
-				for _ in data.collection.mutations do
-					count += 1
-				end
-				if count >= #Config.Mutations.list then
-					data.cosmetics.titles[Collection.allMutationsTitle] = true
-				end
-			end
-		end
-
-		local starsAfter, star = Collection.starsFor(entry.found)
-		if starsAfter > starsBefore and star then
-			result.star = star.id
-			local earned = math.min(
-				Collection.maxMasteryPerkPoints,
-				BookService.totalStars(data.book) // Collection.starsPerPerkPoint
-			)
-			if earned > data.collection.masteryPoints then
-				pointsGained = earned - data.collection.masteryPoints
-				data.collection.masteryPoints = earned
-				data.perkPoints += pointsGained
-			end
-		end
-
-		if result.firstFind then
-			for _, setId in BookService.finishedSets(data.book) do
-				if not data.collection.sets[setId] then
-					data.collection.sets[setId] = os.time()
-					table.insert(result.sets, setId)
-					local tierId = string.match(setId, "^tier:(.+)$")
-					if tierId then
-						data.cosmetics.titles[Collection.tierTitle(tierId)] = true
-					end
-				end
-			end
-		end
+		result, pointsGained = BookService.applyFind(data, key, context, count)
 	end)
-	if not ok then
+	local recorded = result
+	if not ok or not recorded then
 		return nil
 	end
 	local profile = DataService.get(player) :: Profile
-	Net.fire("BookChanged", player, gemId, table.clone(profile.book[gemId]), {
-		firstFind = result.firstFind,
-		newRecord = result.newRecord,
-		prisms = result.prisms,
-		star = result.star,
-		sets = result.sets,
+	Net.fire("BookChanged", player, recorded.gemId, table.clone(profile.book[recorded.gemId]), {
+		firstFind = recorded.firstFind,
+		newRecord = recorded.newRecord,
+		prisms = recorded.prisms,
+		star = recorded.star,
+		sets = recorded.sets,
 		masteryPoints = pointsGained,
 		key = key,
 		find = profile.finds[key],
-		newMutation = result.newMutation,
+		newMutation = recorded.newMutation,
 	})
-	return result
+	if recorded.newMutations > 0 then
+		for _, fn in mutationListeners do
+			task.spawn(fn, player, recorded.newMutations)
+		end
+	end
+	return recorded
 end
 
 -- Records a secret gem find: its page in the Secret book, and the rewards for secrets found

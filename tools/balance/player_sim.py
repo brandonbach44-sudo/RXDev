@@ -9,6 +9,7 @@ from sim3 import *
 from sim3 import _prized_mult
 from model import luck_weights
 from journey3 import simulate
+from companions import geode_one_in, GEODE_LUCK, GEODE_ROLLS
 PRICES, _ = simulate(verbose=False)
 ORDER = [("pick",1),("cave",1),("pick",2),("cave",2),("pick",3),("cave",3),("pick",4),("cave",4)]
 TARGET_MIN = [4,12,25,45,65,95,125,165]
@@ -57,6 +58,9 @@ def play(seed, rebirth_cost):
             v, tier = roll_gem(rng, cave, luck, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph)
             if rng.random() < NODE_SHARE:   # an event node: its event's mutation and secrets
                 v += event_node_extra(name, cave, luck, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph, pick)
+            if rng.random() < 1 / geode_one_in(cave):   # a geode node: 3 rolls at +25% luck instead
+                v = sum(roll_gem(rng, cave, luck * GEODE_LUCK, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph)[0]
+                        for _ in range(GEODE_ROLLS))
             v *= (1 + s["sell"] + s["comp_sell"]) * (1 + s["mastery_value"])
             bag += 1; bag_val += v
             if tier in ("Rare","Epic","Legendary") and tier not in firsts: firsts[tier] = t/60

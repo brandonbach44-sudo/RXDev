@@ -370,6 +370,8 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 **Done when:** 100 breaks give the right rolls, a Worker mines nearby rocks, the Auto-Miner runs each mode, and offline earnings appear after rejoining.
 
+**Built (milestone 6):** the numbers the design left open (companion levels, XP, caps, geode rates, drone fuel, expedition rewards) are in the new "Companions, automation, geodes and expeditions" section of the numbers tab. Drone bays (one per cave camp) and the Geode Station (Gem Plaza) are placeholders built by `tools/studio/build_automation.luau`. The Auto-Miner walks PathfindingService routes around props, falls back to a straight walk when there is no route, and leaves a rock it cannot reach for 20 seconds. Its perk modes (Value per Second, Collector) unlock with Smart Targeting in milestone 7. Drone gems are recorded in the collection book when collected. Milestone 5's banked first-mutation rolls become Gold Rolls (save version 6). Glimmer and hidden-pocket finder marks arrive with milestone 8.
+
 ### 7. Perks and rebirth
 
 - All 64 perks from config, the tree map screen, key unlocks wired into StatService and RollService, respec and loadouts.

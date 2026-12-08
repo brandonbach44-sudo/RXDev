@@ -3,18 +3,19 @@
 -- backpack size. Recomputed from the profile on load and after purchases, and sent to the owner.
 --
 -- Sources counted so far: pickaxe and its level, helmet, gloves, boots, backpack, stat enchants,
--- charms, finished collection sets, rebirths, Ascensions, Hot Streak and friends in the server (a boost, set by
--- SocialService). Perks (S, milestone 7) add to `perks`; more boosts (B: potions, passes,
+-- charms, finished collection sets, rebirths, Ascensions, Hot Streak, equipped companions (Boosters
+-- add to B, capped at +0.9 Gem Luck) and friends in the server (a boost, set by SocialService). Perks (S, milestone 7) add to `perks`; more boosts (B: potions, passes,
 -- companions, party; milestones 6 and 11) arrive through StatService.setBoost.
 --
 -- API: StatService.compute(profile, boosts?), StatService.recompute(player),
 --      StatService.get(player, stat), StatService.gemLuck(player, context),
---      StatService.setBoost(player, source, amount)
+--      StatService.setBoost(player, source, amount), StatService.companions(player)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Luck = require(ReplicatedStorage.Shared.Odds.Luck)
+local CompanionOdds = require(ReplicatedStorage.Shared.Odds.Companions)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(script.Parent.DataService)
 local BookService = require(script.Parent.BookService)
@@ -27,6 +28,7 @@ local StatService = {}
 local cache: { [Player]: Stats } = {}
 local worldSwingSpeed = 1 -- Miner's Frenzy doubles everyone's swing speed
 local boostsOf: { [Player]: { [string]: number } } = {} -- player -> source -> Gem Luck (B)
+local companionsOf: { [Player]: CompanionOdds.Bonuses } = {} -- equipped companions' bonuses
 
 -- Sum of enchant bonuses per stat, from the equipped pickaxe's enchant slots.
 local function enchantBonuses(profile: Profile): { [string]: number }
@@ -70,11 +72,12 @@ function StatService.compute(profile: Profile, boostSources: { [string]: number 
 	local enchants = enchantBonuses(profile)
 	local charms = charmBonuses(profile)
 	local sets = BookService.setBonuses(profile) -- finished cave and tier sets
+	local pets = CompanionOdds.bonuses(profile.companions, profile.equippedCompanions).stats
 
 	-- G: gear, plus the permanent luck from finished tier sets
 	local gear = pickaxe.luck + helmet.luck + (enchants.gemLuck or 0) + (charms.gemLuck or 0) + sets.gemLuck
 	local perks = 0 -- S: milestone 7
-	local boosts = 0 -- B
+	local boosts = pets.gemLuck or 0 -- B: booster companions, then potions, friends and so on
 	if boostSources then
 		for _, amount in boostSources do
 			boosts += amount
@@ -99,18 +102,27 @@ function StatService.compute(profile: Profile, boostSources: { [string]: number 
 			streakDays = profile.wheels.streak,
 		}),
 		sizeLuck = 1 + (enchants.sizeLuck or 0),
-		qualityLuck = 1 + (enchants.qualityLuck or 0),
+		qualityLuck = 1 + (enchants.qualityLuck or 0) + (pets.qualityLuck or 0),
 		mutationChance = enchants.mutationChance or 0,
-		power = pickaxe.power * (1 + Pickaxes.upgrade.powerPerLevel * pickLevel) * (1 + (enchants.power or 0)),
+		power = pickaxe.power
+			* (1 + Pickaxes.upgrade.powerPerLevel * pickLevel)
+			* (1 + (enchants.power or 0))
+			* (1 + (pets.power or 0)),
 		swingSeconds = Config.Economy.swingSeconds
 			/ (1 + gloves.swingSpeed + (enchants.swingSpeed or 0))
 			/ (worldSpeed or 1),
 		secretChance = (enchants.secretChance or 0) + (charms.secretChance or 0),
 		hardness = hardness,
-		sellBonus = (enchants.sellBonus or 0) + (charms.sellBonus or 0) + sets.sellBonus,
-		backpackCapacity = backpack.capacity,
+		sellBonus = (enchants.sellBonus or 0) + (charms.sellBonus or 0) + sets.sellBonus + (pets.sellBonus or 0),
+		backpackCapacity = math.floor(backpack.capacity * (1 + (pets.backpackBonus or 0))),
 		walkSpeedBonus = boots.walkSpeed,
-		light = helmet.light,
+		light = helmet.light + (pets.light or 0),
+		xpBonus = pets.xpBonus or 0,
+		glitchedBonus = pets.glitchedBonus or 0,
+		geodeRolls = Config.Economy.geodes.rolls + (pets.geodeRolls or 0),
+		hotCaveDamage = pets.hotCaveDamage or 0,
+		collectRadius = pets.collectRadius or 0,
+		companionLuck = pets.gemLuck or 0,
 	}
 end
 
@@ -121,6 +133,7 @@ function StatService.recompute(player: Player): Stats?
 	end
 	local stats = StatService.compute(profile, boostsOf[player], worldSwingSpeed)
 	cache[player] = stats
+	companionsOf[player] = CompanionOdds.bonuses(profile.companions, profile.equippedCompanions)
 	Net.fire("StatsChanged", player, stats)
 	return stats
 end
@@ -128,6 +141,11 @@ end
 function StatService.get(player: Player, stat: string): number?
 	local stats = cache[player]
 	return if stats then (stats :: any)[stat] else nil
+end
+
+-- The equipped companions' Workers and Finder marks (see Odds/Companions.bonuses).
+function StatService.companions(player: Player): CompanionOdds.Bonuses?
+	return companionsOf[player]
 end
 
 -- Full Gem Luck for one break: base Gem Luck x spot (layer, vein...) x event.
@@ -183,6 +201,7 @@ function StatService.start()
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		cache[player] = nil
 		boostsOf[player] = nil
+		companionsOf[player] = nil
 	end)
 end
 

@@ -5,14 +5,23 @@
 -- On touch screens a quick tap on the ground walks there.
 -- Auto-Swing (once bought and switched on): while you are not holding, keep swinging at the
 -- nearest rock within reach. It never walks; where to stand is still your choice.
+-- Auto-Miner (once bought and switched on): while you are not holding, walk to a rock chosen by
+-- the mode and mine it, at 70% swing speed (docs/gdd/04-mining-gameplay.md):
+--   Nearest: the closest rock. Sparkle First: sparkle rocks before plain ones.
+--   Stay Here: only rocks within 20 studs of where it was switched on.
+-- It walks a PathfindingService route around walls and props (straight at the rock when there
+-- is no route); a walk that stops moving for 2.5 s leaves that rock alone for 20 s.
+-- Holding to mine always takes over; letting go hands back to the Auto-Miner.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PathfindingService = game:GetService("PathfindingService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local RockController = require(script.Parent.RockController)
 local MiningController = require(script.Parent.MiningController)
+local State = require(script.Parent.State)
 
 local InputController = {}
 
@@ -25,6 +34,18 @@ local AUTO_TARGET_STUDS = 40 -- how far holding on empty ground looks for a rock
 local MOVE_REFRESH_SECONDS = 0.3
 
 local autoSwing = false
+local autoMiner: string? = nil -- the Auto-Miner's mode while it runs
+local stayAt: Vector3? = nil -- Stay Here's centre
+local MINER_SEARCH_STUDS = 90 -- how far the Auto-Miner looks for rocks
+local MINER_STALL_SECONDS = 2.5 -- has not moved in this long while walking: it is stuck
+local MINER_SKIP_SECONDS = 20 -- a rock it could not reach is left alone this long
+local WAYPOINT_REACHED_STUDS = 3
+local unreachable: { [number]: number } = {} -- rock id -> when the Auto-Miner may try it again
+local stall = { rockId = -1, at = Vector3.zero, since = 0 }
+-- The Auto-Miner's route to its rock, worked out by PathfindingService around walls and props.
+type Route = { rockId: number, computing: boolean, failed: boolean, waypoints: { PathWaypoint }, index: number }
+local route: Route? = nil
+local walkTo: (Humanoid, BasePart, RockController.Rock) -> ()
 local holding = false
 local holdInput: InputObject? = nil
 local pointer = Vector2.zero
@@ -86,9 +107,130 @@ local function autoStep()
 	end
 end
 
+-- The rock the Auto-Miner goes for next.
+local function minerTarget(root: BasePart): RockController.Rock?
+	if target and RockController.rocks[target.id] and (unreachable[target.id] or 0) <= os.clock() then
+		return target -- finish the rock it started
+	end
+	local best, bestScore = nil, math.huge
+	local now = os.clock()
+	for id, rock in RockController.rocks do
+		local distance = (rock.position - root.Position).Magnitude
+		if distance > MINER_SEARCH_STUDS or (unreachable[id] or 0) > now then
+			continue
+		end
+		if
+			autoMiner == "StayHere"
+			and stayAt
+			and (rock.position - stayAt).Magnitude > Config.Economy.autoMiner.stayStuds
+		then
+			continue
+		end
+		local score = distance
+		if autoMiner == "SparkleFirst" and not rock.sparkle then
+			score += MINER_SEARCH_STUDS * 2 -- any sparkle rock in range comes first
+		end
+		if score < bestScore then
+			best, bestScore = rock, score
+		end
+	end
+	return best
+end
+
+local function giveUp(rock: RockController.Rock)
+	unreachable[rock.id] = os.clock() + MINER_SKIP_SECONDS
+	route = nil
+	stall.rockId = -1
+	target = nil
+end
+
+-- Starts working out a route to `rock` (ComputeAsync yields, so it runs on its own thread).
+local function planRoute(root: BasePart, rock: RockController.Rock)
+	local stand = RockController.standPoint(rock, root.Position)
+	local goal = Vector3.new(stand.X, root.Position.Y, stand.Z)
+	local plan: Route = { rockId = rock.id, computing = true, failed = false, waypoints = {}, index = 2 }
+	route = plan
+	task.spawn(function()
+		local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true })
+		local ok = pcall(function()
+			path:ComputeAsync(root.Position, goal)
+		end)
+		if route ~= plan then
+			return -- the Auto-Miner moved on meanwhile
+		end
+		plan.computing = false
+		if ok and path.Status == Enum.PathStatus.Success then
+			plan.waypoints = path:GetWaypoints()
+		else
+			plan.failed = true
+		end
+	end)
+end
+
+-- Walks the route to `rock`, one waypoint at a time, or straight at it when there is no route.
+-- A walk that stops moving leaves the rock alone for a while, so the Auto-Miner never stands
+-- still.
+walkTo = function(humanoid: Humanoid, root: BasePart, rock: RockController.Rock)
+	local now = os.clock()
+	if not route or route.rockId ~= rock.id then
+		planRoute(root, rock)
+		stall.rockId, stall.at, stall.since = rock.id, root.Position, now
+	end
+	local plan = route :: Route
+	if plan.computing then
+		return
+	end
+	if (root.Position - stall.at).Magnitude > 1 then
+		stall.at, stall.since = root.Position, now
+	elseif now - stall.since > MINER_STALL_SECONDS then
+		humanoid.Jump = true
+		giveUp(rock)
+		return
+	end
+	-- No route (e.g. standing on a prop, off the walkable floor): walk straight at the rock and
+	-- let the stall check decide.
+	local waypoint = if plan.failed then nil else plan.waypoints[plan.index]
+	while
+		waypoint and ((waypoint.Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude < WAYPOINT_REACHED_STUDS
+	do
+		plan.index += 1
+		waypoint = plan.waypoints[plan.index]
+	end
+	local goal = if waypoint then waypoint.Position else RockController.standPoint(rock, root.Position)
+	if waypoint and waypoint.Action == Enum.PathWaypointAction.Jump then
+		humanoid.Jump = true
+	end
+	if now - lastMoveOrder > MOVE_REFRESH_SECONDS then
+		lastMoveOrder = now
+		walkingToRock = true
+		humanoid:MoveTo(goal)
+	end
+end
+
+local function minerStep()
+	local humanoid, root = humanoidAndRoot()
+	if not (humanoid and root) or State.isFull() then
+		return
+	end
+	local rock = minerTarget(root)
+	target = rock
+	if not rock then
+		return
+	end
+	if MiningController.inRange(rock) then
+		stopWalking()
+		route = nil
+		MiningController.swingAt(rock)
+		return
+	end
+	walkTo(humanoid, root, rock)
+end
+
 local function step()
 	if not holding then
-		if autoSwing then
+		if autoMiner then
+			minerStep()
+		elseif autoSwing then
 			autoStep()
 		end
 		return
@@ -163,6 +305,19 @@ end
 
 function InputController.setAutoSwing(on: boolean)
 	autoSwing = on
+end
+
+-- Starts the Auto-Miner in `mode`, or stops it with nil. The server already agreed.
+function InputController.setAutoMiner(mode: string?)
+	autoMiner = mode
+	target = nil
+	route = nil
+	MiningController.setSpeed(if mode then Config.Economy.autoMiner.swingSpeed else 1)
+	local _, root = humanoidAndRoot()
+	stayAt = if mode == "StayHere" and root then root.Position else nil
+	if not mode then
+		stopWalking()
+	end
 end
 
 function InputController.start()

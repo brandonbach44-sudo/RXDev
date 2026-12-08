@@ -18,22 +18,28 @@
 -- A shattered gem (too hard for the pickaxe) still breaks the rock and pays XP, but goes to
 -- Dust instead of the backpack. Buying a cave or layer adds its rocks (NodeService.refresh).
 --
+-- Geode nodes (1 in 120; 1 in 75 in Cave 3) drop a closed geode instead of a gem. Worker
+-- companions hit rocks through workerHit (CompanionService paces them); their finds roll at
+-- half luck. Break listeners (NodeService.onBreak) count roll milestones.
+--
 -- API: NodeService.hit(player, nodeId), NodeService.nodesOf(player), NodeService.refresh(player),
---      NodeService.lastHitAt(player)
+--      NodeService.lastHitAt(player), NodeService.workerHit(player, nodeId, crit),
+--      NodeService.nearest(player, position, radius), NodeService.setSwingScale(player, scale),
+--      NodeService.onBreak(fn)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local GemInfo = require(ReplicatedStorage.Shared.GemInfo)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(script.Parent.DataService)
 local StatService = require(script.Parent.StatService)
 local RollService = require(script.Parent.RollService)
 local InventoryService = require(script.Parent.InventoryService)
 local LevelService = require(script.Parent.LevelService)
-local BookService = require(script.Parent.BookService)
 local Field = require(script.Field)
 local EventService = require(script.Parent.EventService)
+local GeodeService = require(script.Parent.GeodeService)
+local Finds = require(script.Parent.Finds)
 
 type Node = Field.Node
 
@@ -48,12 +54,14 @@ type PlayerState = {
 	kinds: { [number]: string }, -- nodeId -> event node kind ("meteor", "bloom", "blood")
 	lastHit: number, -- os.clock, for the swing rate check
 	lastHitAt: number, -- os.time, for "active" checks
+	swingScale: number, -- 1 for hand mining; slower while the Auto-Miner runs
 }
 
 local NodeService = {}
 
 local layers: { [string]: Layer } = {}
 local states: { [Player]: PlayerState } = {}
+local breakListeners: { (Player, { [string]: any }) -> () } = {}
 local rng = Random.new()
 
 local function layerKey(cave: number, layer: number): string
@@ -96,6 +104,7 @@ local function view(node: Node, layer: Layer, replaces: number?, kind: string?)
 		hp = node.hp,
 		maxHp = node.maxHp,
 		sparkle = node.sparkle,
+		geode = node.geode,
 		kind = kind,
 		cave = layer.cave,
 		layer = layer.layer,
@@ -143,7 +152,7 @@ function NodeService.refresh(player: Player)
 	end
 	local state = states[player]
 	if not state then
-		state = { fields = {}, owner = {}, nextId = 0, kinds = {}, lastHit = 0, lastHitAt = 0 }
+		state = { fields = {}, owner = {}, nextId = 0, kinds = {}, lastHit = 0, lastHitAt = 0, swingScale = 1 }
 		states[player] = state
 	end
 	local spawned = {}
@@ -154,6 +163,7 @@ function NodeService.refresh(player: Player)
 				points = layer.points,
 				rockHealth = Config.Caves.rockHealth(layer.cave, layer.layer),
 				sparkleOneIn = Config.Economy.sparkleOneIn,
+				geodeOneIn = Config.Economy.geodes.nodeOneInByCave[layer.cave] or Config.Economy.geodes.nodeOneIn,
 				rng = rng,
 				nextId = function()
 					state.nextId += 1
@@ -230,6 +240,62 @@ local function showOthers(name: string, player: Player, position: Vector3, ...: 
 	end
 end
 
+-- Damage a player's swing deals here: power, plus Lava Salamander's bonus in the hot caves.
+local function swingDamage(player: Player, cave: number): number
+	local power = StatService.get(player, "power") or 1
+	if Config.Companions.hotCaves[cave] then
+		power *= 1 + (StatService.get(player, "hotCaveDamage") or 0)
+	end
+	return power
+end
+
+-- Breaks `node` (already removed from its field): rolls the find (or drops a geode), pays it,
+-- tells the owner and nearby players, tells break listeners and schedules the regrowth.
+local function breakNode(player: Player, state: PlayerState, key: string, node: Node, source: string)
+	local entry = state.fields[key]
+	local cave, layer = entry.layer.cave, entry.layer.layer
+	local nodeId = node.id
+	local normal = entry.layer.normals[node.point]
+	state.owner[nodeId] = nil
+	local kind = state.kinds[nodeId]
+	state.kinds[nodeId] = nil
+	Net.fire("NodeBroken", player, nodeId)
+
+	local find: RollService.Find? = nil
+	if node.geode then
+		GeodeService.add(player, cave, 1)
+		Net.fire("GeodeFound", player, { nodeId = nodeId, position = node.position, normal = normal, cave = cave })
+	else
+		find = RollService.rollBreak(player, {
+			cave = cave,
+			layer = layer,
+			sparkle = node.sparkle,
+			node = if kind == eventKind() then kind else nil,
+			source = source,
+		})
+	end
+	if find then
+		Finds.collect(player, find, cave, layer)
+		LevelService.onBreak(player, find.key, cave)
+		local message = table.clone(find) :: any
+		message.nodeId = nodeId
+		message.position = node.position
+		message.normal = normal
+		message.source = source
+		Net.fire("GemFound", player, message)
+		showOthers(
+			"OtherFound",
+			player,
+			node.position,
+			{ key = find.key, level = find.level, normal = normal, shattered = find.shattered }
+		)
+	end
+	for _, listener in breakListeners do
+		task.spawn(listener, player, { cave = cave, layer = layer, source = source, geode = node.geode })
+	end
+	respawnLater(player, key, node.point, nodeId)
+end
+
 -- Returns why a hit was refused, or nil if it counts. Exposed for tests.
 function NodeService.hit(player: Player, nodeId: number): string?
 	local state = states[player]
@@ -250,7 +316,7 @@ function NodeService.hit(player: Player, nodeId: number): string?
 	end
 
 	local now = os.clock()
-	local swing = StatService.get(player, "swingSeconds") or Config.Economy.swingSeconds
+	local swing = (StatService.get(player, "swingSeconds") or Config.Economy.swingSeconds) * state.swingScale
 	if now - state.lastHit < swing * SWING_TOLERANCE then
 		return "too fast"
 	end
@@ -262,7 +328,7 @@ function NodeService.hit(player: Player, nodeId: number): string?
 
 	state.lastHit = now
 	state.lastHitAt = os.time()
-	local damaged, broke = entry.field:damage(nodeId, StatService.get(player, "power") or 1)
+	local damaged, broke = entry.field:damage(nodeId, swingDamage(player, entry.layer.cave))
 	local hitNode = damaged :: Node
 	local normal = entry.layer.normals[hitNode.point]
 	showOthers("OtherHit", player, hitNode.position, hitNode.sparkle, swing, normal)
@@ -270,59 +336,62 @@ function NodeService.hit(player: Player, nodeId: number): string?
 		Net.fire("NodeDamaged", player, nodeId, hitNode.hp, hitNode.maxHp)
 		return nil
 	end
+	breakNode(player, state, key :: string, hitNode, "hand")
+	return nil
+end
 
-	state.owner[nodeId] = nil
-	local kind = state.kinds[nodeId]
-	state.kinds[nodeId] = nil
-	Net.fire("NodeBroken", player, nodeId)
-	local find = RollService.rollBreak(player, {
-		cave = entry.layer.cave,
-		layer = entry.layer.layer,
-		sparkle = hitNode.sparkle,
-		node = if kind == eventKind() then kind else nil,
-	})
-	if find then
-		if find.shattered then
-			if not find.secret then
-				BookService.recordSeen(player, find.gemId)
-			end
-		else
-			local findContext = { cave = entry.layer.cave, layer = entry.layer.layer, oneIn = find.oneIn }
-			local recorded = nil
-			if find.secret then
-				BookService.recordSecret(player, find.secret, find.key, findContext)
-			else
-				recorded = BookService.recordFind(player, find.key, findContext)
-			end
-			local profile = DataService.get(player)
-			local info = GemInfo.describe(find.key) :: GemInfo.Info
-			local keep = profile ~= nil
-				and InventoryService.keepBestRule(
-					profile,
-					info,
-					recorded ~= nil and recorded.firstFind,
-					recorded ~= nil and recorded.newRecord
-				)
-			InventoryService.add(player, find.key, 1, keep)
-			if recorded and #recorded.sets > 0 then
-				StatService.recompute(player) -- a finished set adds sale value or luck
+-- A Worker companion hits `nodeId` with one of your swings (doubled on a crit). No range or swing check (the caller paces
+-- workers and picks rocks near the owner). Returns true if the rock broke, nil if refused.
+function NodeService.workerHit(player: Player, nodeId: number, crit: boolean): boolean?
+	local state = states[player]
+	local key = state and state.owner[nodeId]
+	local entry = key and state.fields[key]
+	if not (state and key and entry and entry.field:get(nodeId)) or InventoryService.isFull(player) then
+		return nil
+	end
+	local damage = swingDamage(player, entry.layer.cave) * (if crit then Config.Companions.workerCrit.multiplier else 1)
+	local damaged, broke = entry.field:damage(nodeId, damage)
+	local node = damaged :: Node
+	Net.fire("WorkerHit", player, nodeId, crit)
+	if not broke then
+		Net.fire("NodeDamaged", player, nodeId, node.hp, node.maxHp)
+		return false
+	end
+	breakNode(player, state, key, node, "worker")
+	return true
+end
+
+-- The player's rock nearest `position` within `radius` studs: its id, position and hit points
+-- needed, or nil. Workers use it.
+function NodeService.nearest(player: Player, position: Vector3, radius: number): (number?, Vector3?)
+	local state = states[player]
+	if not state then
+		return nil, nil
+	end
+	local best, bestPosition, bestDistance = nil, nil, radius
+	for _, entry in state.fields do
+		for _, node in entry.field:list() do
+			local distance = (node.position - position).Magnitude
+			if distance <= bestDistance then
+				best, bestPosition, bestDistance = node.id, node.position, distance
 			end
 		end
-		LevelService.onBreak(player, find.key, entry.layer.cave)
-		local message = table.clone(find) :: any
-		message.nodeId = nodeId
-		message.position = hitNode.position
-		message.normal = normal
-		Net.fire("GemFound", player, message)
-		showOthers(
-			"OtherFound",
-			player,
-			hitNode.position,
-			{ key = find.key, level = find.level, normal = normal, shattered = find.shattered }
-		)
 	end
-	respawnLater(player, key, hitNode.point, nodeId)
-	return nil
+	return best, bestPosition
+end
+
+-- Slows the swing check while the Auto-Miner runs (1 / 0.7 at 70% speed); 1 for hand mining.
+function NodeService.setSwingScale(player: Player, scale: number)
+	local state = states[player]
+	if state then
+		state.swingScale = scale
+	end
+end
+
+-- Runs fn(player, { cave, layer, source, geode }) after every break (CompanionService counts
+-- roll milestones with it).
+function NodeService.onBreak(fn: (Player, { [string]: any }) -> ())
+	table.insert(breakListeners, fn)
 end
 
 function NodeService.start()

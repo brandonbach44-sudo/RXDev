@@ -50,8 +50,12 @@ function Template.new(): Types.Profile
 		journal = {},
 		companions = {},
 		equippedCompanions = {},
+		companionIndex = {},
 		expeditions = {},
-		rolls = { progress = 0, banked = {}, diamondPity = 0 },
+		rolls = { progress = 0, banked = {}, diamondPity = 0, keep = {} },
+		geodes = {},
+		drones = {},
+		decor = {},
 		wheels = { daysPlayed = 0, lastDay = "", streak = 0, shieldUsedWeek = "", spins = {} },
 		quests = { daily = {}, weekly = {}, requests = {}, resetAt = 0 },
 		achievements = {},
@@ -61,7 +65,7 @@ function Template.new(): Types.Profile
 		battlePass = { season = 0, xp = 0, premium = false, claimed = {} },
 		receipts = {},
 		settings = {},
-		stats = { breaks = 0, cashEarned = 0, rarestOdds = 0, playSeconds = 0 },
+		stats = { breaks = 0, cashEarned = 0, rarestOdds = 0, playSeconds = 0, incomePerHour = 0 },
 		lastLogout = 0,
 	}
 end

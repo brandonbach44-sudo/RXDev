@@ -1,6 +1,6 @@
 --!strict
 -- Purchases that move a player forward: caves and depth layers (at their gates), pickaxes,
--- pickaxe upgrades, gear and Auto-Swing (at the Forge). Prices, forge gems and upgrade costs
+-- pickaxe upgrades, gear, Auto-Swing and the Auto-Miner (at the Forge). Prices, forge gems and upgrade costs
 -- come from Config; the server re-checks money, gems, ownership and range on every request.
 -- Opened caves and layers stay open forever (rebirth, milestone 7, leaves them alone).
 --
@@ -12,7 +12,7 @@
 --
 -- API: ProgressionService.buyCave(player, cave), .buyLayer(player, cave, layer),
 --      .buyPickaxe(player, id), .equipPickaxe(player, id), .upgradePickaxe(player),
---      .buyGear(player, slot, id), .buyAutoSwing(player), .snapshot(profile)
+--      .buyGear(player, slot, id), .buyAutoSwing(player), .buyAutoMiner(player), .snapshot(profile)
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -287,6 +287,32 @@ function ProgressionService.buyAutoSwing(player: Player): (boolean, string?)
 	return answer(reason)
 end
 
+-- The Auto-Miner: Cave 3 owned and 250K cash, at the Forge.
+function ProgressionService.buyAutoMiner(player: Player): (boolean, string?)
+	local profile = DataService.get(player)
+	if not profile then
+		return false, "unknown"
+	end
+	if profile.unlocks.autoMiner then
+		return false, "owned"
+	end
+	local needed = profile.caves[tostring(Config.Economy.autoMiner.cave)]
+	if not (needed and needed.owned) then
+		return false, "locked"
+	end
+	if not nearForge(player) then
+		return false, "far"
+	end
+	local reason = pay(player, Config.Economy.autoMiner.price, nil, function(data)
+		data.unlocks.autoMiner = true
+	end)
+	if reason == nil then
+		changed(player, false)
+		Net.fire("Purchased", player, "autoMiner", "autoMiner")
+	end
+	return answer(reason)
+end
+
 function ProgressionService.start()
 	Net.handle("BuyCave", ProgressionService.buyCave)
 	Net.handle("BuyLayer", ProgressionService.buyLayer)
@@ -295,6 +321,7 @@ function ProgressionService.start()
 	Net.handle("UpgradePickaxe", ProgressionService.upgradePickaxe)
 	Net.handle("BuyGear", ProgressionService.buyGear)
 	Net.handle("BuyAutoSwing", ProgressionService.buyAutoSwing)
+	Net.handle("BuyAutoMiner", ProgressionService.buyAutoMiner)
 	DataService.onLoaded(function(player, data)
 		Net.fire("ProgressChanged", player, ProgressionService.snapshot(data))
 	end)

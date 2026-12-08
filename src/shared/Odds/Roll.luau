@@ -19,11 +19,15 @@ local Roll = {}
 
 -- Tier for one break at Gem Luck `luck`: rarest first, the first success wins; a miss is
 -- Fool's (1 in 12, Cave 2 on) or Common. Matches Luck.tierProbabilities exactly.
-function Roll.tier(caveId: number, luck: number, rng: Random): Types.TierId
+-- `belowTop` skips the cave's rarest tiers (drones roll capped one tier below the top).
+function Roll.tier(caveId: number, luck: number, rng: Random, belowTop: number?): Types.TierId
 	local cave = Caves.list[caveId]
+	local skip = belowTop or 0
 	for _, tierId in Tiers.ladder do
 		local oneIn = cave.oneIn[tierId]
-		if oneIn then
+		if oneIn and skip > 0 then
+			skip -= 1
+		elseif oneIn then
 			local tier = Tiers.byId[tierId]
 			local p = math.min(tier.maxChance :: number, (1 / oneIn) * luck ^ (tier.luckExponent :: number))
 			if rng:NextNumber() < p then

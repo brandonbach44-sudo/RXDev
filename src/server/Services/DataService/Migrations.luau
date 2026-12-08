@@ -47,9 +47,43 @@ local steps: { [number]: (data: { [string]: any }) -> () } = {
 			data.collection.mutations = {}
 		end
 	end,
+	-- 4 -> 5 (milestone 6): companions keyed by id, the companion index, roll keep-list,
+	-- geodes, drones, expedition finds and remembered income for offline earnings.
+	[5] = function(data)
+		local function ensure(key: string)
+			if type(data[key]) ~= "table" then
+				data[key] = {}
+			end
+		end
+		for _, key in { "companions", "companionIndex", "geodes", "drones", "decor", "expeditions" } do
+			ensure(key)
+		end
+		if type(data.equippedCompanions) ~= "table" then
+			data.equippedCompanions = {}
+		end
+		if type(data.rolls) ~= "table" then
+			data.rolls = { progress = 0, banked = {}, diamondPity = 0 }
+		end
+		if type(data.rolls.keep) ~= "table" then
+			data.rolls.keep = {}
+		end
+		if type(data.stats) == "table" and type(data.stats.incomePerHour) ~= "number" then
+			data.stats.incomePerHour = 0
+		end
+	end,
+	-- Milestone 6: milestone 5 banked first-mutation companion rolls under "FirstMutation",
+	-- which is not a roll kind; they become the roll kind they pay (a Gold Roll each).
+	[6] = function(data)
+		local banked = type(data.rolls) == "table" and data.rolls.banked
+		if type(banked) == "table" and type(banked.FirstMutation) == "number" then
+			local kind = Config.Collection.firstMutationRoll
+			banked[kind] = (banked[kind] or 0) + banked.FirstMutation
+			banked.FirstMutation = nil
+		end
+	end,
 }
 
-Migrations.currentVersion = 4
+Migrations.currentVersion = 6
 
 -- Upgrades data in place. Returns the version it started from.
 -- Errors on a profile newer than this server knows, so an old server never damages new data.

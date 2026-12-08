@@ -210,6 +210,15 @@ def gem_luck(pick, n, A, s, potion_avg):
     return min(base, 250) * (1 + s.get("streak_luck", 0.0))
 
 
+def geode_extra(cave, L, Q, Z, mut, ph):
+    """Extra expected cash per break from geode nodes (companions.py): a geode replaces the
+    gem with GEODE_ROLLS rolls at +25% Gem Luck (cracked at once; saving them for a Gem Rush
+    is a bonus on top)."""
+    from companions import GEODE_ROLLS, GEODE_LUCK, geode_one_in
+    plain = ev_break(cave, L, Q, Z, mut, ph)
+    return (GEODE_ROLLS * ev_break(cave, L * GEODE_LUCK, Q, Z, mut, ph) - plain) / geode_one_in(cave)
+
+
 def active_income(cave, pick, level, n, A, s, potion_avg, spot=1.05):
     """Expected cash per hour of active play, averaged over the event loop and Gem Rush."""
     base_L = gem_luck(pick, n, A, s, potion_avg)
@@ -220,6 +229,7 @@ def active_income(cave, pick, level, n, A, s, potion_avg, spot=1.05):
             L = base_L * lx * rush * spot
             ev = ev_break(cave, L, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph)
             ev += NODE_SHARE * event_node_extra(name, cave, L, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph, pick)
+            ev += geode_extra(cave, L, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph)
             rocks = 3600 / seconds_per_rock(cave, pick, level, s, frenzy)
             worker_rocks = rocks * s["worker_share"]
             ev_worker = ev_break(cave, L * 0.5, s["Q"], s["Z"], s["mut"], ph)
@@ -295,11 +305,21 @@ def offline_parts(cave, pick, level, n, A, s, days, act=None):
     return mining, drones
 
 
+def expedition_income(cave, pick, n, A, s):
+    """Expedition gems per played hour (companions.py): spare companions bring back gems from
+    the player's best cave at half luck."""
+    from companions import expedition_gems_per_day, EXPEDITION_LUCK
+    ph = pick + 1 + s["hard_bonus"]
+    ev = ev_break(cave, gem_luck(pick, n, A, s, 0) * EXPEDITION_LUCK, s["Q"], s["Z"], s["mut"], ph)
+    slots = 2 + (1 if n >= 5 else 0) + (1 if A >= 1 else 0)
+    return expedition_gems_per_day(slots) * ev / PLAY_H_PER_DAY
+
+
 def income(cave, pick, level, n, A, s, days):
     pa = potion_avg(days)
     act = active_income(cave, pick, level, n, A, s, pa)
     om, od = offline_parts(cave, pick, level, n, A, s, days, act)
-    return act * (1 + wheel_bonus(days)) + om + od
+    return act * (1 + wheel_bonus(days)) + om + od + expedition_income(cave, pick, n, A, s)
 
 
 def first_session_income(cave, pick, level, n, A, s):

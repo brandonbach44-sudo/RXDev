@@ -1,6 +1,7 @@
 --!strict
 -- Drones. Source: docs/gdd/10-equipment.md and docs/gdd/02-numbers-and-balance.md.
--- Built in milestone 6.
+-- A drone can go on a plot in any cave the player owns, once they own its unlock cave; it rolls
+-- that cave's table with x`luck` of the owner's Gem Luck.
 
 export type Drone = {
 	id: string,
@@ -71,4 +72,9 @@ return {
 	plotsPerCave = 2,
 	offlineEfficiency = 0.5,
 	tiersBelowTop = 1, -- a drone rolls capped one tier below its cave's top tier
+	-- Fuel (tools/balance/companions.py): one Common gem of any cave runs a drone for 5 rolls,
+	-- and the tank holds as many Commons as the drone's vault holds gems.
+	rollsPerCommon = 5,
+	tankPerVault = 1,
+	tickSeconds = 5, -- how often the server catches drones up while their owner is online
 }

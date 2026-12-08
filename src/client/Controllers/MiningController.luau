@@ -19,10 +19,20 @@ local player = Players.LocalPlayer
 
 local lastSwing = -math.huge
 local bagWarned = false
+local speedScale = 1 -- the Auto-Miner swings at 70% speed
+
+-- Seconds per swing right now (slower while the Auto-Miner runs, matching the server's check).
+function MiningController.swingSeconds(): number
+	return State.swingSeconds() / speedScale
+end
+
+function MiningController.setSpeed(scale: number)
+	speedScale = scale
+end
 
 -- True while a swing is still playing.
 function MiningController.busy(): boolean
-	return os.clock() - lastSwing < State.swingSeconds()
+	return os.clock() - lastSwing < MiningController.swingSeconds()
 end
 
 -- Swings at a rock if a swing is ready. The caller has already walked into range.
@@ -50,7 +60,7 @@ function MiningController.swingAt(rock: RockController.Rock): boolean
 		root.CFrame = CFrame.lookAt(root.Position, look)
 	end
 	local id = rock.id
-	local index = Swing.play(character :: Model, State.swingSeconds(), function()
+	local index = Swing.play(character :: Model, MiningController.swingSeconds(), function()
 		if RockController.rocks[id] then
 			Net.send("HitNode", id)
 			RockController.hitEffect(id, root.Position)

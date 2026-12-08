@@ -12,6 +12,7 @@ local GemInfo = require(ReplicatedStorage.Shared.GemInfo)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
+local StatService = require(script.Parent.StatService)
 
 local LevelService = {}
 
@@ -70,9 +71,10 @@ function LevelService.addXP(player: Player, amount: number)
 	end
 end
 
--- XP for a break, doubled during Miner's Frenzy.
+-- XP for a break, doubled during Miner's Frenzy, plus companion XP bonuses (Firefly).
 function LevelService.onBreak(player: Player, key: string, cave: number)
-	LevelService.addXP(player, LevelService.xpFor(key, cave) * EventService.multipliers().xp)
+	local bonus = 1 + (StatService.get(player, "xpBonus") or 0)
+	LevelService.addXP(player, math.floor(LevelService.xpFor(key, cave) * EventService.multipliers().xp * bonus))
 end
 
 return LevelService

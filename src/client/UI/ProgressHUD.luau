@@ -1,6 +1,7 @@
 --!strict
 -- The progress strip: level badge and XP bar, Gem Dust and Prisms (always shown), the
--- Auto-Swing toggle (once bought) and the Invite Friends button; under the bag, the Book, Vault
+-- Auto-Swing toggle (once bought), the Auto-Miner toggle with its mode button (once bought)
+-- and the Invite Friends button; under the bag, the Book, Vault
 -- and Home buttons (Leave while inside a Vault). Built in code in its own ScreenGui so the
 -- Studio-built HUD (cash and bag) stays untouched.
 -- Effects: DUST_GAIN and PRISM_GAIN (the counter pulses), AUTO_TOGGLE (button lights),
@@ -42,6 +43,11 @@ local inviteButton: TextButton
 local shownDust = -1
 local autoOn = false
 local onAutoChanged: ((boolean) -> ())? = nil
+local minerButton: TextButton
+local modeButton: TextButton
+local minerOn = false
+local minerMode = "Nearest"
+local onMinerChanged: ((string?) -> ())? = nil
 
 local function showXP()
 	local need = Config.Levels.xpToNext(State.level)
@@ -92,6 +98,67 @@ local function showAuto()
 	autoButton.Text = if autoOn then "Auto ON" else "Auto OFF"
 	autoButton.BackgroundColor3 = if autoOn then Widgets.GOOD else Widgets.PANEL_LIGHT
 	autoButton.TextColor3 = if autoOn then Color3.fromRGB(20, 18, 28) else Widgets.TEXT
+end
+
+local function showMiner()
+	local unlocked = State.progress ~= nil and State.progress.unlocks.autoMiner == true
+	minerButton.Visible = unlocked
+	modeButton.Visible = unlocked
+	local name = Config.Economy.autoMiner.modeNames[minerMode] or minerMode
+	minerButton.Text = if minerOn then `Miner ON\n{name}` else `Miner OFF\n{name}`
+	minerButton.BackgroundColor3 = if minerOn then Widgets.GOOD else Widgets.PANEL_LIGHT
+	minerButton.TextColor3 = if minerOn then Color3.fromRGB(20, 18, 28) else Widgets.TEXT
+end
+
+-- Modes the player can pick: the perk modes need their perk (milestone 7).
+local function availableModes(): { string }
+	local out = {}
+	local perks = State.loadout.perks or {}
+	for _, mode in Config.Economy.autoMiner.modes do
+		local perk = Config.Economy.autoMiner.perkModes[mode]
+		if not perk or (perks[perk] or 0) > 0 then
+			table.insert(out, mode)
+		end
+	end
+	return out
+end
+
+-- Asks the server to start or stop the Auto-Miner, then tells InputController.
+local function setMiner(on: boolean)
+	local ok = Net.invoke("SetAutoMiner", if on then minerMode else nil)
+	if not ok then
+		Widgets.shake(minerButton)
+		SoundController.play("CANT_AFFORD")
+		return
+	end
+	minerOn = on
+	SoundController.play("AUTO_TOGGLE")
+	Widgets.pulse(minerButton, 1.12)
+	if on and autoOn then
+		-- The Auto-Miner replaces Auto-Swing while it runs.
+		autoOn = false
+		showAuto()
+		if onAutoChanged then
+			onAutoChanged(false)
+		end
+	end
+	showMiner()
+	if onMinerChanged then
+		onMinerChanged(if on then minerMode else nil)
+	end
+end
+
+function ProgressHUD.onMinerChanged(fn: (string?) -> ())
+	onMinerChanged = fn
+end
+
+-- Studio test hook (DevClient): what the Miner and Mode buttons do, with a chosen mode.
+function ProgressHUD.pressMiner(mode: string?)
+	if mode then
+		minerMode = mode
+	end
+	setMiner(mode ~= nil)
+	return minerOn
 end
 
 function ProgressHUD.autoSwing(): boolean
@@ -224,7 +291,7 @@ local function build()
 	local column = Widgets.new("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -10, 0.42, 0),
-		Size = UDim2.fromOffset(110, 2 * Widgets.MIN_TAP + 8),
+		Size = UDim2.fromOffset(110, 3 * Widgets.MIN_TAP + 16),
 		BackgroundTransparency = 1,
 	}, gui)
 	Widgets.list(column, 8)
@@ -233,9 +300,24 @@ local function build()
 		LayoutOrder = 1,
 		Visible = false,
 	}, column)
-	inviteButton = Widgets.button("Invite", Color3.fromRGB(120, 200, 255), {
+	minerButton = Widgets.button("Miner OFF", Widgets.PANEL_LIGHT, {
 		Size = UDim2.new(1, 0, 0, Widgets.MIN_TAP),
 		LayoutOrder = 2,
+		TextSize = 14,
+		Visible = false,
+	}, column)
+	-- The mode button sits just left of the Auto-Miner toggle.
+	modeButton = Widgets.button("Mode", Widgets.PANEL_LIGHT, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromOffset(-6, 0),
+		Size = UDim2.fromOffset(Widgets.MIN_TAP + 12, Widgets.MIN_TAP),
+		TextSize = 14,
+		TextColor3 = Widgets.TEXT,
+		Visible = false,
+	}, minerButton)
+	inviteButton = Widgets.button("Invite", Color3.fromRGB(120, 200, 255), {
+		Size = UDim2.new(1, 0, 0, Widgets.MIN_TAP),
+		LayoutOrder = 3,
 	}, column)
 end
 
@@ -277,13 +359,36 @@ function ProgressHUD.start()
 			showDust()
 		elseif what == "progress" then
 			showAuto()
+			showMiner()
 		elseif what == "prisms" then
 			showPrisms()
 		elseif what == "where" then
 			showWhere()
 		end
 	end)
+	local remembered = player:GetAttribute("AutoMinerMode")
+	if type(remembered) == "string" and Config.Economy.autoMiner.modeNames[remembered] then
+		minerMode = remembered
+	end
+	showMiner()
+	minerButton.Activated:Connect(function()
+		setMiner(not minerOn)
+	end)
+	modeButton.Activated:Connect(function()
+		local modes = availableModes()
+		local at = table.find(modes, minerMode)
+		minerMode = modes[if at then at % #modes + 1 else 1]
+		SoundController.play("UI_CLICK")
+		if minerOn then
+			setMiner(true) -- switch mode while running
+		else
+			showMiner()
+		end
+	end)
 	autoButton.Activated:Connect(function()
+		if minerOn then
+			setMiner(false)
+		end
 		autoOn = not autoOn
 		SoundController.play("AUTO_TOGGLE")
 		Widgets.pulse(autoButton, 1.12)

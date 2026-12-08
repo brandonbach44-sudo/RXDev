@@ -30,8 +30,16 @@ return {
 	hitsPerSecond = 10,
 	othersSeeStuds = 150, -- other players' swings, hit chips and finds show within this range
 
-	-- Offline earnings
-	offline = { rate = 0.05, capHours = 2, droneEfficiency = 0.5 },
+	-- Offline earnings (docs/gdd/04-mining-gameplay.md). Recent active income is the cash sold
+	-- per hour played, each session weighing `incomeMemory`; under `minAwaySeconds` pays nothing.
+	offline = {
+		rate = 0.05,
+		capHours = 2,
+		droneEfficiency = 0.5,
+		minAwaySeconds = 300,
+		incomeMemory = 0.5,
+		minSessionSeconds = 120, -- shorter sessions do not change the remembered income
+	},
 
 	-- Storage and saving
 	autosaveSeconds = 60,
@@ -52,6 +60,54 @@ return {
 
 	-- Automation (docs/gdd/04-mining-gameplay.md, From hand mining to full automation)
 	autoSwing = { price = 25_000 },
+	-- Auto-Miner: Cave 3 and 250K, swings at 70% speed; Stay Here keeps within 20 studs.
+	-- Value per Second and Collector need the Smart Targeting perk (milestone 7).
+	autoMiner = {
+		price = 250_000,
+		cave = 3,
+		swingSpeed = 0.7,
+		stayStuds = 20,
+		modes = { "Nearest", "SparkleFirst", "StayHere", "ValuePerSecond", "Collector" },
+		perkModes = { ValuePerSecond = "SmartTargeting", Collector = "SmartTargeting" },
+		modeNames = {
+			Nearest = "Nearest",
+			SparkleFirst = "Sparkle First",
+			StayHere = "Stay Here",
+			ValuePerSecond = "Value per Second",
+			Collector = "Collector",
+		},
+	},
+
+	-- Geodes (docs/gdd/04-mining-gameplay.md; rates in tools/balance/companions.py). A geode
+	-- node drops a closed geode of its cave; cracking it gives `rolls` rolls on that cave's odds
+	-- with x`luck` Gem Luck, at the Geode Station.
+	geodes = {
+		nodeOneIn = 120,
+		nodeOneInByCave = { [3] = 75 } :: { [number]: number }, -- Crystal Caverns' special node
+		rolls = 3,
+		luck = 1.25,
+		stepChance = 0.25, -- Crystal Geode: +1 size step; Star Geode: +1 quality step
+		kinds = {
+			{ id = "Stone", name = "Stone Geode", fromCave = 1, toCave = 4, color = Color3.fromRGB(150, 140, 130) },
+			{
+				id = "Crystal",
+				name = "Crystal Geode",
+				fromCave = 5,
+				toCave = 8,
+				step = "size",
+				color = Color3.fromRGB(170, 120, 255),
+			},
+			{
+				id = "Star",
+				name = "Star Geode",
+				fromCave = 9,
+				toCave = 12,
+				step = "quality",
+				color = Color3.fromRGB(255, 220, 120),
+			},
+		},
+		maxPerCrack = 10, -- geodes one crack request may open
+	},
 
 	-- Travel: the server checks positions this often and returns anyone past a gate they
 	-- have not bought to the camp before it (docs/gdd/08-caves.md, World layout and travel).

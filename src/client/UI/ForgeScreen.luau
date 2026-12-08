@@ -1,9 +1,9 @@
 --!strict
 -- The Forge: buy, forge and equip pickaxes, upgrade the equipped one, buy gear and
--- Auto-Swing. Opens from the ProximityPrompt on any part tagged "Forge"; closes when you walk
+-- Auto-Swing and the Auto-Miner. Opens from the ProximityPrompt on any part tagged "Forge"; closes when you walk
 -- away. Every button asks the server, which re-checks price, gems and range.
 -- Tabs: Pickaxes (with forge gems and the upgrade card), Gear (helmet, backpack, gloves,
--- boots) and Tools (Auto-Swing). Placeholder layout, built in code.
+-- boots) and Tools (Auto-Swing, Auto-Miner). Placeholder layout, built in code.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -307,6 +307,29 @@ local function drawTools(progress: { [string]: any })
 		end
 		button.Activated:Connect(function()
 			request(button, "BuyAutoSwing")
+		end)
+	end
+
+	local miner = Config.Economy.autoMiner
+	local minerRow = row(
+		3,
+		"Auto-Miner",
+		`Walks to rocks and mines them for you at {math.floor(miner.swingSpeed * 100)}% speed, by the mode you pick. Needs Cave {miner.cave}. Toggle it on the HUD.`,
+		90
+	)
+	if progress.unlocks.autoMiner then
+		rowButton(minerRow, "Owned", Widgets.MUTED).Active = false
+	elseif not State.ownsCave(miner.cave) then
+		rowButton(minerRow, `Needs Cave {miner.cave}`, Widgets.PANEL).TextColor3 = Widgets.MUTED
+	else
+		local affordable = State.cash >= miner.price
+		local button =
+			rowButton(minerRow, `Buy ${Format.short(miner.price)}`, if affordable then Widgets.GOLD else Widgets.PANEL)
+		if not affordable then
+			button.TextColor3 = Widgets.MUTED
+		end
+		button.Activated:Connect(function()
+			request(button, "BuyAutoMiner")
 		end)
 	end
 end

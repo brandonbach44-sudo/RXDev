@@ -137,10 +137,16 @@ export type Profile = {
 	secrets: { [string]: number },
 	pity: { [string]: number },
 	journal: { [string]: boolean },
-	companions: { [string]: any },
+	companions: { [string]: OwnedCompanion }, -- keyed by companion id; duplicates merge
 	equippedCompanions: { string },
-	expeditions: { any },
-	rolls: { progress: number, banked: { [string]: number }, diamondPity: number },
+	companionIndex: { [string]: { normal: boolean?, shiny: boolean?, rainbow: boolean? } },
+	expeditions: { Expedition },
+	-- progress: breaks toward milestone rolls (worker breaks add half); banked: unopened rolls;
+	-- keep: roll kinds auto-hatch leaves banked for later
+	rolls: { progress: number, banked: { [string]: number }, diamondPity: number, keep: { [string]: boolean } },
+	geodes: { [string]: number }, -- tostring(cave) -> closed geodes from that cave
+	drones: { [string]: { DronePlot } }, -- tostring(cave) -> plots
+	decor: { [string]: number }, -- expedition-only finds (Vault decorations)
 	wheels: { daysPlayed: number, lastDay: string, streak: number, shieldUsedWeek: string, spins: { [string]: any } },
 	quests: { daily: { any }, weekly: { any }, requests: { any }, resetAt: number },
 	achievements: { [string]: boolean },
@@ -157,8 +163,40 @@ export type Profile = {
 	battlePass: { season: number, xp: number, premium: boolean, claimed: { [string]: boolean } },
 	receipts: { [string]: boolean },
 	settings: { [string]: any },
-	stats: { breaks: number, cashEarned: number, rarestOdds: number, playSeconds: number },
+	stats: {
+		breaks: number,
+		cashEarned: number,
+		rarestOdds: number,
+		playSeconds: number,
+		incomePerHour: number, -- recent active income, for offline earnings
+	},
 	lastLogout: number,
+}
+
+export type OwnedCompanion = {
+	id: string,
+	level: number,
+	xp: number,
+	shiny: boolean,
+	rainbow: boolean,
+	spares: number, -- maxed duplicates waiting for Rainbow fusion
+}
+
+export type Expedition = {
+	companion: string,
+	cave: number,
+	length: string, -- Config.Expeditions length id
+	endsAt: number, -- os.time
+}
+
+-- One drone plot. `fuel` is in rolls; `vault` holds the drone's finds until collected;
+-- `at` is the time the drone was last caught up to (os.time).
+export type DronePlot = {
+	drone: string?,
+	fuel: number,
+	vault: { [string]: number },
+	stored: number,
+	at: number,
 }
 
 -- Derived stats, recomputed by StatService whenever the profile changes.
@@ -175,6 +213,12 @@ export type Stats = {
 	walkSpeedBonus: number,
 	light: number,
 	secretChance: number, -- bonus on every secret gem's chance (Riddle Locket, Prospect Echo, Secret Seeker)
+	xpBonus: number, -- extra XP share (companions)
+	glitchedBonus: number, -- extra Glitched weight share, where Glitched can roll (Void Cat)
+	geodeRolls: number, -- rolls per geode
+	hotCaveDamage: number, -- extra damage in hot caves (Lava Salamander)
+	collectRadius: number, -- share bonus (shown; Auto-Collect arrives later)
+	companionLuck: number, -- the companions' part of B, already in gemLuck
 }
 
 -- Where a break happens, for the luck multipliers that depend on the spot.

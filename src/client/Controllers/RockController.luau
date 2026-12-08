@@ -7,7 +7,7 @@
 -- Effects (docs/gdd/03-game-feel.md): HIT_ROCK (chips, sparks, shake, pitch-varied crack),
 -- ROCK_HEALTH (bar), ROCK_CRACK (crack lines at 75/50/25%), ROCK_BREAK (the node crumbles
 -- out with dust and leaves a dark hollow), ROCK_RESPAWN (a node regrows out of a hollow),
--- SPARKLE_ROCK (twinkles).
+-- SPARKLE_ROCK (twinkles), geode nodes (round and lumpy).
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -35,6 +35,7 @@ export type Rock = {
 	hp: number,
 	maxHp: number,
 	sparkle: boolean,
+	geode: boolean, -- a geode node: round and lumpy, drops a closed geode
 	crackStage: number,
 	lastHit: number,
 }
@@ -220,6 +221,32 @@ local function chips(position: Vector3, color: Color3, out: Vector3, count: numb
 	end
 end
 
+-- A geode node is round and lumpy: three stone balls over the rock base, with a faint purple
+-- glint, so it reads as different without saying what is inside (docs/gdd/04, Geode node).
+local function geodeLook(rock: Rock, seeded: Random)
+	local size = rock.body.Size.Magnitude * 0.45
+	local up = rock.normal
+	for i = 1, 3 do
+		local offset =
+			Vector3.new(seeded:NextNumber(-0.3, 0.3), seeded:NextNumber(-0.3, 0.3), seeded:NextNumber(-0.3, 0.3))
+		local ball = Instance.new("Part")
+		ball.Name = `Geode{i}`
+		ball.Shape = Enum.PartType.Ball
+		ball.Size = Vector3.one * size * (if i == 1 then 1 else 0.7)
+		ball.Color = Color3.fromRGB(120, 112, 128)
+		ball.Material = Enum.Material.Slate
+		ball.Anchored = true
+		ball.CanCollide = false
+		ball.CFrame = CFrame.new(rock.position + up * size * 0.35 + offset * size)
+		ball.Parent = rock.model
+	end
+	local glint = Instance.new("PointLight")
+	glint.Color = Color3.fromRGB(190, 140, 255)
+	glint.Brightness = 0.6
+	glint.Range = 6
+	glint.Parent = rock.body
+end
+
 local function spawnRock(data: any, animate: boolean)
 	if RockController.rocks[data.id] then
 		return
@@ -246,10 +273,14 @@ local function spawnRock(data: any, animate: boolean)
 		hp = data.hp,
 		maxHp = data.maxHp,
 		sparkle = data.sparkle,
+		geode = data.geode == true,
 		crackStage = 0,
 		lastHit = 0,
 	}
 	healthBar(rock)
+	if rock.geode then
+		geodeLook(rock, seeded)
+	end
 	if data.sparkle then
 		sparkles(body)
 	end

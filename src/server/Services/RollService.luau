@@ -9,7 +9,8 @@
 -- break; event nodes are where the event's own mutations and secrets come from.
 -- Fool's gems stay plain (Normal, Standard, no mutation): they sell for a flat 10.
 --
--- API: RollService.rollBreak(player, context) -> Find, RollService.dustFor(key)
+-- API: RollService.rollBreak(player, context) -> Find, RollService.dustFor(key),
+--      RollService.rollDrone(player, cave, luckMultiplier, rng?) -> gem key
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -26,7 +27,18 @@ local StatService = require(script.Parent.StatService)
 local EventService = require(script.Parent.EventService)
 
 -- `node` is the event node kind ("meteor", "bloom", "blood") when the rock was one.
-export type Context = { cave: number, layer: number, sparkle: boolean, node: string? }
+-- `source`: "hand" (default; the Auto-Miner too), "worker" (a Worker companion: half luck),
+-- "geode" (x1.25 luck) or "expedition" (half luck). Geode and expedition rolls are bonus rolls:
+-- they never shatter and leave pity, break counts and secrets alone.
+-- `step` is a geode's extra size or quality step chance (Crystal and Star Geodes).
+export type Context = {
+	cave: number,
+	layer: number,
+	sparkle: boolean,
+	node: string?,
+	source: string?,
+	step: string?,
+}
 
 -- What the owner's client needs to show the find.
 export type Find = {
@@ -106,11 +118,17 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 	local now = os.time()
 	local world = EventService.now()
 	local mults = EventService.multipliers()
+	local source = context.source or "hand"
+	local isBonus = source == "geode" or source == "expedition"
 	local luck = StatService.gemLuck(player, {
 		layer = context.layer,
 		spot = if context.sparkle then "sparkle" else nil,
 		eventMultiplier = mults.gemLuck,
-	})
+	}) * (if source == "worker"
+		then Config.Companions.workerLuck
+		elseif source == "geode" then Config.Economy.geodes.luck
+		elseif source == "expedition" then Config.Expeditions.luck
+		else 1)
 
 	-- Session trackers.
 	local previous = session[player]
@@ -120,7 +138,12 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 	session[player] = mine
 
 	-- 1-2. Tier and gem.
-	local tierId, forced, pity = Roll.applyPity(profile.pity, context.cave, Roll.tier(context.cave, luck, rng))
+	local tierId, forced, pity
+	if isBonus then
+		tierId, forced, pity = Roll.tier(context.cave, luck, rng), false, profile.pity
+	else
+		tierId, forced, pity = Roll.applyPity(profile.pity, context.cave, Roll.tier(context.cave, luck, rng))
+	end
 	local gemId = Roll.gem(context.cave, tierId, rng, EventService.spotlight(context.cave))
 	local forgery = Config.Gems.foolsById[PERFECT_FORGERY]
 	if
@@ -144,7 +167,11 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 			cave = context.cave,
 			glitchTheory = (profile.perks.GlitchTheory or 0) > 0,
 			glitchChip = variantContext.charms.GlitchChip,
+			glitchedBonus = StatService.get(player, "glitchedBonus"),
 		}, rng)
+		if context.step and rng:NextNumber() < Config.Economy.geodes.stepChance then
+			size, quality = RollService.stepUp(context.step, size, quality)
+		end
 		variantContext.quality = quality
 		mutation = Variants.rollMutation(
 			variantContext,
@@ -157,20 +184,22 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 	-- 6. Secret check: may replace the gem (it keeps the size, quality and mutation rolled).
 	local today = Time.dayKey(now)
 	local dailyBreaks = (if profile.daily.day == today then profile.daily.breaks else 0) + 1
-	local secret = SecretOdds.roll({
-		cave = context.cave,
-		layer = context.layer,
-		event = world.event.id,
-		node = context.node,
-		now = now,
-		dailyBreaks = dailyBreaks,
-		secondsInCave = now - mine.since,
-		pickaxeOrder = (Config.Pickaxes.byId[profile.pickaxes.equipped] or { order = 1 }).order,
-		rebirths = profile.rebirths,
-		ascensions = profile.ascensions,
-		charms = variantContext.charms,
-		fakesInARow = mine.fakes,
-	}, StatService.get(player, "secretChance") or 0, rng)
+	local secret = if isBonus
+		then nil
+		else SecretOdds.roll({
+			cave = context.cave,
+			layer = context.layer,
+			event = world.event.id,
+			node = context.node,
+			now = now,
+			dailyBreaks = dailyBreaks,
+			secondsInCave = now - mine.since,
+			pickaxeOrder = (Config.Pickaxes.byId[profile.pickaxes.equipped] or { order = 1 }).order,
+			rebirths = profile.rebirths,
+			ascensions = profile.ascensions,
+			charms = variantContext.charms,
+			fakesInARow = mine.fakes,
+		}, StatService.get(player, "secretChance") or 0, rng)
 	if secret then
 		gemId = `{secret.id}:{context.cave}`
 		tierId = secret.valueClass
@@ -185,15 +214,17 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 	-- 7. Hardness.
 	local hardness = Roll.hardness(gemId, context.cave)
 	local pickaxeHardness = StatService.get(player, "hardness") or 1
-	local shattered = not forced and hardness > pickaxeHardness
+	local shattered = not forced and not isBonus and hardness > pickaxeHardness
 	local dust = if shattered then RollService.dustFor(key) else 0
 
-	DataService.update(player, function(data)
-		data.pity = pity
-		data.stats.breaks += 1
-		data.currency.dust += dust
-		data.daily = { day = today, breaks = dailyBreaks }
-	end)
+	if not isBonus then
+		DataService.update(player, function(data)
+			data.pity = pity
+			data.stats.breaks += 1
+			data.currency.dust += dust
+			data.daily = { day = today, breaks = dailyBreaks }
+		end)
+	end
 
 	local chance = Roll.findChance(context.cave, luck, gemId, size, quality)
 	if mutation then
@@ -235,6 +266,72 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 			perfectForgery = gemId == PERFECT_FORGERY,
 		}),
 	}
+end
+
+-- One step up the size or quality list ("size" or "quality"), never past the last real step
+-- (Glitched stays an unlock, not a step).
+function RollService.stepUp(step: string, size: string, quality: string): (string, string)
+	local function after(list: { any }, id: string, last: number): string
+		for i, item in list do
+			if item.id == id then
+				return list[math.min(i + 1, last)].id
+			end
+		end
+		return id
+	end
+	if step == "size" then
+		return after(Config.Sizes.list, size, #Config.Sizes.list), quality
+	end
+	local qualities = Config.Qualities.list
+	local last = #qualities
+	if qualities[last].id == "Glitched" then
+		last -= 1
+	end
+	if quality == "Glitched" then
+		return size, quality
+	end
+	return size, after(qualities, quality, last)
+end
+
+-- One drone roll in `cave`: the cave's table capped one tier below its top, at the owner's Gem
+-- Luck x the drone's luck, with size, quality and mutation. No pity, secrets or shattering.
+function RollService.rollDrone(player: Player, cave: number, luckMultiplier: number, random: Random?): string?
+	local profile = DataService.get(player)
+	if not profile then
+		return nil
+	end
+	local r = random or rng
+	local world = EventService.now()
+	local luck = (StatService.get(player, "gemLuck") or 1) * luckMultiplier
+	local tierId = Roll.tier(cave, luck, r, Config.Drones.tiersBelowTop)
+	local gemId = Roll.gem(cave, tierId, r, EventService.spotlight(cave))
+	if tierId == "Fool" then
+		return GemKey.encode(gemId, Config.Sizes.default, Config.Qualities.default)
+	end
+	local variantContext: any = contextFor(profile, { cave = cave, layer = 1, sparkle = false }, world.event.id)
+	local size = Variants.rollSize(StatService.get(player, "sizeLuck") or 1, r)
+	local quality = Variants.rollQuality(StatService.get(player, "qualityLuck") or 1, {
+		cave = cave,
+		glitchTheory = (profile.perks.GlitchTheory or 0) > 0,
+		glitchChip = variantContext.charms.GlitchChip,
+		glitchedBonus = StatService.get(player, "glitchedBonus"),
+	}, r)
+	variantContext.quality = quality
+	local mutation = Variants.rollMutation(variantContext, StatService.get(player, "mutationChance") or 0, 1, r)
+	return GemKey.encode(gemId, size, quality, if mutation then { mutation } else nil)
+end
+
+-- The odds of an exact gem key (gem, size and quality) in a cave at the player's Gem Luck times
+-- `luckMultiplier`, as "1 in X", for the book's find label of gems that were not rolled through
+-- rollBreak (drone vaults). Mutations are left out of the odds.
+function RollService.oneInFor(player: Player, cave: number, key: string, luckMultiplier: number): number
+	local info = GemInfo.describe(key)
+	if not info or info.secret then
+		return 0
+	end
+	local luck = (StatService.get(player, "gemLuck") or 1) * luckMultiplier
+	local chance = Roll.findChance(cave, luck, info.gemId, info.size, info.quality)
+	return if chance > 0 then math.floor(1 / chance + 0.5) else 0
 end
 
 function RollService.start()

@@ -44,6 +44,29 @@ end
 local function isGearSlot(value: any): boolean
 	return type(value) == "string" and GEAR_SLOTS[value] == true
 end
+local function isRollKind(value: any): boolean
+	return type(value) == "string" and Config.Companions.rollEvery[value] ~= nil
+end
+local function isCompanionId(value: any): boolean
+	return type(value) == "string" and Config.Companions.byId[value] ~= nil
+end
+-- A list of companion ids no longer than the most slots anyone can have.
+local function isCompanionList(value: any): boolean
+	if type(value) ~= "table" or #value > Config.Companions.slotsAtAscension5 then
+		return false
+	end
+	local n = 0
+	for i, id in value do
+		n += 1
+		if type(i) ~= "number" or not isCompanionId(id) then
+			return false
+		end
+	end
+	return n == #value
+end
+local function isAutoMinerMode(value: any): boolean
+	return value == nil or (type(value) == "string" and Config.Economy.autoMiner.modeNames[value] ~= nil)
+end
 
 local DEFINITIONS: { [string]: Definition } = {
 	-- Client -> server
@@ -70,6 +93,54 @@ local DEFINITIONS: { [string]: Definition } = {
 	SetSignature = { kind = "function", toServer = true, args = { "string?" }, perSecond = 2, burst = 4 },
 	SetKeepBest = { kind = "function", toServer = true, args = { "boolean" }, perSecond = 2, burst = 4 },
 	VisitVault = { kind = "function", toServer = true, args = { "integer" }, perSecond = 1, burst = 3 },
+	-- Companions and rolls. Each answers (ok, reason?, result?).
+	GetCompanions = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+	HatchRoll = { kind = "function", toServer = true, args = { isRollKind :: Check }, perSecond = 4, burst = 8 },
+	SetAutoHatch = {
+		kind = "function",
+		toServer = true,
+		args = { isRollKind :: Check, "boolean" },
+		perSecond = 4,
+		burst = 8,
+	},
+	EquipCompanions = {
+		kind = "function",
+		toServer = true,
+		args = { isCompanionList :: Check },
+		perSecond = 2,
+		burst = 4,
+	},
+	FeedCompanion = {
+		kind = "function",
+		toServer = true,
+		args = { isCompanionId :: Check, "string", "integer" },
+		perSecond = 4,
+		burst = 8,
+	},
+	FuseCompanion = { kind = "function", toServer = true, args = { isCompanionId :: Check }, perSecond = 1, burst = 2 },
+	StartExpedition = {
+		kind = "function",
+		toServer = true,
+		args = { isCompanionId :: Check, "integer", "string" },
+		perSecond = 2,
+		burst = 4,
+	},
+	ClaimExpedition = { kind = "function", toServer = true, args = { "integer" }, perSecond = 2, burst = 4 },
+	-- Geodes, Auto-Miner and drones
+	CrackGeode = { kind = "function", toServer = true, args = { "integer", "integer" }, perSecond = 2, burst = 4 },
+	BuyAutoMiner = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 2 },
+	SetAutoMiner = { kind = "function", toServer = true, args = { isAutoMinerMode :: Check }, perSecond = 2, burst = 4 },
+	GetDrones = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+	BuyDrone = {
+		kind = "function",
+		toServer = true,
+		args = { "integer", "integer", "string" },
+		perSecond = 2,
+		burst = 4,
+	},
+	FuelDrone = { kind = "function", toServer = true, args = { "integer", "integer" }, perSecond = 2, burst = 4 },
+	CollectDrone = { kind = "function", toServer = true, args = { "integer", "integer" }, perSecond = 2, burst = 4 },
+	GetOfflineSummary = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 2 },
 	GoHome = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
 	LeaveVault = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
 
@@ -99,6 +170,17 @@ local DEFINITIONS: { [string]: Definition } = {
 	-- Other players mining near you (their rocks stay hidden; their swings and finds show).
 	OtherHit = { kind = "event", toServer = false }, -- (player, nodePosition, sparkle, swingSeconds, normal)
 	OtherFound = { kind = "event", toServer = false }, -- (player, nodePosition, { key, level, normal })
+	-- Companions, automation and geodes (milestone 6)
+	CompanionsChanged = { kind = "event", toServer = false }, -- (snapshot)
+	RollProgress = { kind = "event", toServer = false }, -- (progress, banked)
+	RollEarned = { kind = "event", toServer = false }, -- (kind, count)
+	Hatched = { kind = "event", toServer = false }, -- (kind, result)
+	WorkerHit = { kind = "event", toServer = false }, -- (nodeId, crit)
+	GeodeFound = { kind = "event", toServer = false }, -- ({ nodeId, position, normal, cave })
+	GeodesChanged = { kind = "event", toServer = false }, -- ({ [cave] = count })
+	DronesChanged = { kind = "event", toServer = false }, -- (drones view)
+	OfflineEarnings = { kind = "event", toServer = false }, -- (summary) for the welcome-back screen
+	ExpeditionHome = { kind = "event", toServer = false }, -- (companionId)
 }
 
 local MAX_STRING_LENGTH = 200

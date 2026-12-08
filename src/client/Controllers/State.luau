@@ -35,8 +35,15 @@ local State = {
 	capacity = 0,
 	stats = {} :: { [string]: any },
 	pickaxe = nil :: string?, -- equipped pickaxe id (colours the hit sparks)
+	-- Companions: { companions, equipped, index, rolls, expeditions, slots, expeditionSlots, decor }
+	companions = nil :: { [string]: any }?,
+	rollProgress = 0, -- breaks toward roll milestones
+	rollBanked = {} :: { [string]: number }, -- unopened rolls by kind
+	geodes = {} :: { [string]: number }, -- tostring(cave) -> closed geodes
+	drones = {} :: { [string]: any }, -- tostring(cave) -> plots
 	-- Fires with the part that changed: "cash", "dust", "prisms", "bag", "stats", "progress",
-	-- "xp", "book", "storage", "vault", "where" (entered or left a Vault), "event" or "secrets".
+	-- "xp", "book", "storage", "vault", "where" (entered or left a Vault), "event", "secrets",
+	-- "companions", "rolls", "geodes" or "drones".
 	changed = Signal.new() :: Signal.Signal<string>,
 }
 
@@ -149,6 +156,25 @@ function State.start()
 		State.changed:Fire("stats")
 	end)
 	Net.listen("InventoryChanged", applyBag)
+	Net.listen("CompanionsChanged", function(snapshot)
+		State.companions = snapshot
+		State.rollBanked = snapshot.rolls.banked
+		State.rollProgress = snapshot.rolls.progress
+		State.changed:Fire("companions")
+		State.changed:Fire("rolls")
+	end)
+	Net.listen("RollProgress", function(progress: number, banked)
+		State.rollProgress, State.rollBanked = progress, banked
+		State.changed:Fire("rolls")
+	end)
+	Net.listen("GeodesChanged", function(geodes)
+		State.geodes = geodes
+		State.changed:Fire("geodes")
+	end)
+	Net.listen("DronesChanged", function(drones)
+		State.drones = drones
+		State.changed:Fire("drones")
+	end)
 
 	-- The profile loads a moment after joining; ask until the server has it.
 	task.spawn(function()
@@ -198,6 +224,21 @@ function State.start()
 						perkPoints = profile.perkPoints,
 						rebirths = profile.rebirths,
 					})
+				end
+				State.geodes = profile.geodes or {}
+				State.changed:Fire("geodes")
+				local companions = Net.invoke("GetCompanions")
+				if companions then
+					State.companions = companions
+					State.rollBanked = companions.rolls.banked
+					State.rollProgress = companions.rolls.progress
+					State.changed:Fire("companions")
+					State.changed:Fire("rolls")
+				end
+				local drones = Net.invoke("GetDrones")
+				if drones then
+					State.drones = drones
+					State.changed:Fire("drones")
 				end
 				local bag, used, capacity = Net.invoke("GetBag")
 				if bag then
