@@ -49,6 +49,14 @@ local Sounds: { [string]: Sound } = {
 	PRISM_GAIN = { takes = ids(9114597147), volume = 0.4 }, -- crystal chime
 	VAULT_ENTER = { takes = ids(9118588165), volume = 0.5 }, -- heavy door and a hum
 	VAULT_PLACE = { takes = ids(9125879362), volume = 0.5 }, -- rising whir, glass clink
+	-- Milestone 5. Placeholders, as above.
+	EVENT_START = { takes = ids(9116395089), volume = 0.6 }, -- event sting
+	GEM_RUSH = { takes = ids(9116394876), volume = 0.7 }, -- fast drumroll
+	METEOR_NODE = { takes = ids(9118588165), volume = 0.4 }, -- whistle and impact
+	BLOOM_NODE = { takes = ids(9114596112), volume = 0.4 }, -- soft chimes
+	BLOOD_NODE = { takes = ids(9113437465), volume = 0.35 }, -- low heartbeat
+	SECRET_FOUND = { takes = ids(9116394876), volume = 0.8 },
+	MUTATION = { takes = ids(9116394545), volume = 0.6 },
 }
 
 return {

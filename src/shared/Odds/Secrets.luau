@@ -1,0 +1,92 @@
+--!strict
+-- Secret gem checks (docs/gdd/07-secret-gems.md), pure so tests can drive them. After the normal
+-- roll, every secret whose condition is met rolls at 1 in `oneIn` x (1 + secret chance bonus);
+-- the first hit replaces the gem. Gem Luck never changes these chances.
+-- Conditions on cave mechanics, relics and perks that are not built yet stay false until then.
+local Shared = script.Parent.Parent
+local Secrets = require(Shared.Config.Secrets)
+
+local SecretOdds = {}
+
+export type SecretContext = {
+	cave: number,
+	layer: number,
+	event: string?,
+	node: string?,
+	now: number, -- os.time()
+	dailyBreaks: number, -- breaks so far today (UTC), counting this one
+	secondsInCave: number, -- time since the player entered this cave
+	pickaxeOrder: number, -- 1 Wooden ... 10 Starforged
+	rebirths: number,
+	breaksSinceRebirth: number?,
+	ascensions: number,
+	charms: { [string]: boolean }?,
+	fakesInARow: number?,
+}
+
+local IRON_ORDER = 4
+
+local RULES: { [string]: (SecretContext) -> boolean } = {
+	firstTenBreaksOfDay = function(c)
+		return c.dailyBreaks <= Secrets.dawnBreaks
+	end,
+	bloomNode = function(c)
+		return c.node == "bloom" and c.event == "CrystalBloom"
+	end,
+	thirtyMinutesInCave = function(c)
+		return c.secondsInCave >= Secrets.patienceSeconds
+	end,
+	firstTenBreaksAfterRebirth10 = function(c)
+		return c.rebirths >= 10 and (c.breaksSinceRebirth or math.huge) <= Secrets.dawnBreaks
+	end,
+	meteorNodeWithIronOrBetter = function(c)
+		return c.node == "meteor" and c.event == "MeteorShower" and c.pickaxeOrder >= IRON_ORDER
+	end,
+	bloodNode = function(c)
+		return c.node == "blood" and c.event == "BloodMoon"
+	end,
+	foolsEyeAfterThreeFakes = function(c)
+		return c.charms ~= nil and c.charms.FoolsEye == true and (c.fakesInARow or 0) >= 3
+	end,
+	ascensionOnLayer5 = function(c)
+		return c.ascensions >= 1 and c.layer >= 5
+	end,
+	launchWeek = function(c)
+		local week = Secrets.launchWeek
+		return week.from ~= nil and week.to ~= nil and c.now >= week.from and c.now <= week.to
+	end,
+}
+
+local function inPlace(secret: Secrets.Secret, cave: number): boolean
+	if secret.cave and secret.cave ~= cave then
+		return false
+	end
+	if secret.minCave and cave < secret.minCave then
+		return false
+	end
+	return true
+end
+
+-- The secrets whose condition this break meets.
+function SecretOdds.eligible(context: SecretContext): { Secrets.Secret }
+	local out = {}
+	for _, secret in Secrets.list do
+		local rule = RULES[secret.rule]
+		if rule and inPlace(secret, context.cave) and rule(context) then
+			table.insert(out, secret)
+		end
+	end
+	return out
+end
+
+-- Rolls every eligible secret; returns the first hit, or nil.
+function SecretOdds.roll(context: SecretContext, chanceBonus: number, rng: Random): Secrets.Secret?
+	for _, secret in SecretOdds.eligible(context) do
+		if rng:NextNumber() < math.min(1, (1 / secret.oneIn) * (1 + chanceBonus)) then
+			return secret
+		end
+	end
+	return nil
+end
+
+return SecretOdds

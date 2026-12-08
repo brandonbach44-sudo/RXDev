@@ -103,6 +103,57 @@ local function sparkles(body: BasePart)
 	emitter.Parent = attachment
 end
 
+-- Event nodes (docs/gdd/03-game-feel.md, METEOR_NODE / BLOOM_NODE / BLOOD_NODE), placeholder
+-- looks: a glow and particles in the event's colour; blood nodes pulse like a heartbeat.
+local KIND_LOOKS = {
+	meteor = { color = Color3.fromRGB(255, 150, 60), sound = "METEOR_NODE" },
+	bloom = { color = Color3.fromRGB(255, 160, 225), sound = "BLOOM_NODE" },
+	blood = { color = Color3.fromRGB(220, 30, 45), sound = "BLOOD_NODE" },
+}
+local KIND_MARK = "EventMark"
+
+local function setKind(rock: Rock, kind: string?, announce: boolean)
+	local old = rock.body:FindFirstChild(KIND_MARK)
+	if old then
+		old:Destroy()
+	end
+	local looks = kind and (KIND_LOOKS :: any)[kind]
+	if not looks then
+		return
+	end
+	local mark = Instance.new("Attachment")
+	mark.Name = KIND_MARK
+	mark.Parent = rock.body
+	local light = Instance.new("PointLight")
+	light.Color = looks.color
+	light.Range = 14
+	light.Brightness = 2.5
+	light.Parent = mark
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(looks.color)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new(0.6, 0)
+	emitter.Rate = 14
+	emitter.Lifetime = NumberRange.new(0.6, 1.2)
+	emitter.Speed = NumberRange.new(if kind == "meteor" then 6 else 1.5, if kind == "meteor" then 10 else 3)
+	emitter.SpreadAngle = Vector2.new(if kind == "meteor" then 15 else 180, if kind == "meteor" then 15 else 180)
+	emitter.Parent = mark
+	if kind == "blood" then
+		task.spawn(function()
+			while mark.Parent do
+				TweenService:Create(light, TweenInfo.new(0.25), { Brightness = 5 }):Play()
+				task.wait(0.3)
+				TweenService:Create(light, TweenInfo.new(0.5), { Brightness = 1.5 }):Play()
+				task.wait(0.9)
+			end
+		end)
+	end
+	if announce then
+		SoundController.play(looks.sound, { at = rock.body })
+	end
+end
+
 -- A burst of small particles at a point (sparks, dust).
 local function emitAt(position: Vector3, props: { [string]: any }, amount: number, lifetime: number)
 	local spot = Instance.new("Attachment")
@@ -202,6 +253,7 @@ local function spawnRock(data: any, animate: boolean)
 	if data.sparkle then
 		sparkles(body)
 	end
+	setKind(rock, data.kind, false)
 	RockController.rocks[data.id] = rock
 
 	-- The hollow this node regrows for fades away.
@@ -457,6 +509,14 @@ function RockController.start()
 		end
 	end)
 	Net.listen("NodeDamaged", onDamaged)
+	Net.listen("NodeKinds", function(changes: { [number]: any })
+		for id, kind in changes do
+			local rock = RockController.rocks[id]
+			if rock then
+				setKind(rock, if kind then kind else nil, kind ~= false)
+			end
+		end
+	end)
 	Net.listen("NodeBroken", onBroken)
 
 	-- In case the first NodesSpawned went out before we were listening.

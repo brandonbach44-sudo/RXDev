@@ -23,6 +23,8 @@ export type Info = {
 	slots: number,
 	prized: boolean,
 	fool: boolean,
+	secret: boolean, -- a secret gem: key "<secretId>:<cave>"
+	cave: number?, -- secrets: the cave where it was found
 }
 
 local GemInfo = {}
@@ -55,9 +57,17 @@ function GemInfo.describe(key: string): Info?
 
 	local gem = Config.Gems.byId[parts.gemId]
 	local fool = Config.Gems.foolsById[parts.gemId]
+	local secretId, secretCave = string.match(parts.gemId, "^(%w+):(%d+)$")
+	local secret = secretId and Config.Secrets.byId[secretId]
+	local caveId = secretCave and tonumber(secretCave)
 	local base, gemName, color, tier, disguise, prized
 	if gem then
 		base, gemName, color, tier, prized = gem.value, gem.name, gem.color, Config.Tiers.byId[gem.tier], gem.prized
+	elseif secret and caveId and Config.Caves.list[caveId] then
+		-- Sells like its value class tier x 3 in the cave where it was found.
+		tier = Config.Tiers.byId[secret.valueClass]
+		base = tier.baseValue * Config.Caves.list[caveId].valueMultiplier * Config.Secrets.valueClassMultiplier
+		gemName, color, prized = secret.name, secret.color, false
 	elseif fool then
 		base, gemName, color, prized = fool.value, fool.name, fool.color, false
 		tier, disguise = Config.Tiers.fool, Config.Tiers.byId[fool.disguise]
@@ -92,6 +102,8 @@ function GemInfo.describe(key: string): Info?
 		slots = size.backpackSlots,
 		prized = prized,
 		fool = fool ~= nil,
+		secret = secret ~= nil and caveId ~= nil,
+		cave = caveId,
 	}
 	cache[key] = info
 	return info

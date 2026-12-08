@@ -28,6 +28,7 @@ export type FindContext = { cave: number, layer: number, oneIn: number }
 -- What a find changed in the book, for the keep-best rules and the client's effects.
 export type Recorded = {
 	gemId: string,
+	newMutation: string?, -- the first find ever of this mutation
 	firstFind: boolean, -- the first copy of this gem ever
 	newRecord: boolean, -- more valuable than any copy found before
 	prisms: number, -- first-find Prisms paid
@@ -142,6 +143,26 @@ function BookService.recordFind(player: Player, key: string, context: FindContex
 			data.currency.prisms += result.prisms
 		end
 
+		-- The Mutation Book.
+		for _, mutationId in info.mutations do
+			entry.mutations = entry.mutations or {}
+			(entry.mutations :: any)[mutationId] = true
+			if not data.collection.mutations[mutationId] then
+				data.collection.mutations[mutationId] = os.time()
+				result.newMutation = mutationId
+				result.prisms += Collection.firstMutationPrisms
+				data.currency.prisms += Collection.firstMutationPrisms
+				data.rolls.banked.FirstMutation = (data.rolls.banked.FirstMutation or 0) + 1
+				local count = 0
+				for _ in data.collection.mutations do
+					count += 1
+				end
+				if count >= #Config.Mutations.list then
+					data.cosmetics.titles[Collection.allMutationsTitle] = true
+				end
+			end
+		end
+
 		local starsAfter, star = Collection.starsFor(entry.found)
 		if starsAfter > starsBefore and star then
 			result.star = star.id
@@ -182,8 +203,60 @@ function BookService.recordFind(player: Player, key: string, context: FindContex
 		masteryPoints = pointsGained,
 		key = key,
 		find = profile.finds[key],
+		newMutation = result.newMutation,
 	})
 	return result
+end
+
+-- Records a secret gem find: its page in the Secret book, and the rewards for secrets found
+-- (docs/gdd/07-secret-gems.md): 5 the Riddle Locket charm, 10 a title, every permanent secret
+-- the "Riddle Solver" aura. The 20-secret showcase pedestal arrives with Vault upgrades.
+function BookService.recordSecret(player: Player, secretId: string, key: string, context: FindContext)
+	local secret = Config.Secrets.byId[secretId]
+	if not secret then
+		return
+	end
+	local firstTime, count = false, 0
+	DataService.update(player, function(data)
+		if not data.secrets[secretId] then
+			data.secrets[secretId] = os.time()
+			firstTime = true
+		end
+		if not data.finds[key] then
+			data.finds[key] = { cave = context.cave, layer = context.layer, at = os.time(), oneIn = context.oneIn }
+		end
+		local permanent = 0
+		for id in data.secrets do
+			count += 1
+			local s = Config.Secrets.byId[id]
+			if s and s.permanent then
+				permanent += 1
+			end
+		end
+		local rewards = Config.Secrets.rewards
+		if count >= rewards.riddleLocketAt and not data.charms.owned.RiddleLocket then
+			data.charms.owned.RiddleLocket = 1
+		end
+		if count >= rewards.titleAt then
+			data.cosmetics.titles[rewards.title] = true
+		end
+		local allPermanent = 0
+		for _, s in Config.Secrets.list do
+			if s.permanent then
+				allPermanent += 1
+			end
+		end
+		if permanent >= allPermanent then
+			data.cosmetics.auras[rewards.allTitle] = true
+		end
+	end)
+	local profile = DataService.get(player)
+	Net.fire("SecretFound", player, secretId, {
+		count = count,
+		firstTime = firstTime,
+		key = key,
+		find = profile and profile.finds[key],
+	})
 end
 
 -- Marks a gem as seen (it shattered). A gem already found keeps its page.

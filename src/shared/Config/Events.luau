@@ -11,15 +11,29 @@ export type WorldEvent = {
 	qualityLuck: number?,
 	sizeLuck: number?,
 	mutationChance: number?,
-	node: string?,
+	node: string?, -- the event's own special node
+	banner: string, -- the one-line bonus shown on the banner
 }
 
 -- index = floor(os.time() / slotSeconds) % #loop + 1
 local loop: { WorldEvent } = {
-	{ id = "MeteorShower", name = "Meteor Shower", gemLuck = 2, node = "meteor" },
-	{ id = "MinersFrenzy", name = "Miner's Frenzy", swingSpeed = 2, xp = 2 },
-	{ id = "CrystalBloom", name = "Crystal Bloom", qualityLuck = 2, sizeLuck = 2, node = "bloom" },
-	{ id = "BloodMoon", name = "Blood Moon", mutationChance = 2, node = "blood" },
+	{
+		id = "MeteorShower",
+		name = "Meteor Shower",
+		gemLuck = 2,
+		node = "meteor",
+		banner = "x2 chance of Rare or better",
+	},
+	{ id = "MinersFrenzy", name = "Miner's Frenzy", swingSpeed = 2, xp = 2, banner = "x2 mining speed and XP" },
+	{
+		id = "CrystalBloom",
+		name = "Crystal Bloom",
+		qualityLuck = 2,
+		sizeLuck = 2,
+		node = "bloom",
+		banner = "x2 Quality and Size Luck",
+	},
+	{ id = "BloodMoon", name = "Blood Moon", mutationChance = 2, node = "blood", banner = "x2 Mutation Chance" },
 }
 
 return {
@@ -27,4 +41,7 @@ return {
 	slotSeconds = 15 * 60,
 	spotlightWeightMultiplier = 2,
 	gemRush = { gemLuck = 2, seconds = 3 * 60, averageGapSeconds = 60 * 60 },
+	-- How many of each player's rocks per cave layer are the event's special node while an
+	-- event with nodes runs. Placeholder: the design does not give a number yet.
+	eventNodesPerLayer = 3,
 }

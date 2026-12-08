@@ -20,6 +20,11 @@ local State = {
 	storageSize = 0,
 	vault = nil :: { [string]: any }?, -- pedestals, mode, signature, locked, keepBest, pedestalCount
 	inVaultOf = nil :: number?, -- owner user id while inside a Vault
+	-- What decides which mutations are possible: enchants, charms, perks, Ascensions.
+	loadout = { enchants = {}, charms = {}, perks = {}, ascensions = 0 } :: { [string]: any },
+	secrets = {} :: { [string]: number }, -- secret id -> time first found
+	mutationsFound = {} :: { [string]: number }, -- the Mutation Book
+	rushUntil = 0, -- Gem Rush end time (os.time), 0 when none
 	level = 1,
 	xp = 0,
 	perkPoints = 0,
@@ -31,7 +36,7 @@ local State = {
 	stats = {} :: { [string]: any },
 	pickaxe = nil :: string?, -- equipped pickaxe id (colours the hit sparks)
 	-- Fires with the part that changed: "cash", "dust", "prisms", "bag", "stats", "progress",
-	-- "xp", "book", "storage", "vault" or "where" (entered or left a Vault).
+	-- "xp", "book", "storage", "vault", "where" (entered or left a Vault), "event" or "secrets".
 	changed = Signal.new() :: Signal.Signal<string>,
 }
 
@@ -92,7 +97,21 @@ function State.start()
 		end
 	end)
 	Net.listen("ProgressChanged", applyProgress)
+	Net.listen("EventChanged", function(_index: number, rushUntil: number)
+		State.rushUntil = rushUntil
+		State.changed:Fire("event")
+	end)
+	Net.listen("SecretFound", function(secretId: string, info)
+		State.secrets[secretId] = State.secrets[secretId] or os.time()
+		if info and info.key and info.find then
+			State.finds[info.key] = info.find
+		end
+		State.changed:Fire("secrets")
+	end)
 	Net.listen("BookChanged", function(gemId: string, entry, flags)
+		if flags and flags.newMutation then
+			State.mutationsFound[flags.newMutation] = os.time()
+		end
 		State.book[gemId] = entry
 		if flags and flags.key and flags.find then
 			State.finds[flags.key] = flags.find
@@ -142,6 +161,22 @@ function State.start()
 				State.book = profile.book or {}
 				State.finds = profile.finds or {}
 				State.sets = (profile.collection and profile.collection.sets) or {}
+				State.mutationsFound = (profile.collection and profile.collection.mutations) or {}
+				State.secrets = profile.secrets or {}
+				local enchants, charms = {}, {}
+				for _, slot in profile.pickaxes.enchants or {} do
+					enchants[slot.id] = true
+				end
+				for _, id in profile.charms.equipped or {} do
+					charms[id] = true
+				end
+				State.loadout = {
+					enchants = enchants,
+					charms = charms,
+					perks = profile.perks or {},
+					ascensions = profile.ascensions or 0,
+				}
+				State.rushUntil = (game:GetService("ReplicatedStorage"):GetAttribute("GemRushUntil") :: number?) or 0
 				State.changed:Fire("cash")
 				State.changed:Fire("dust")
 				State.changed:Fire("prisms")

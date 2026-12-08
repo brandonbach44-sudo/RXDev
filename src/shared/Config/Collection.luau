@@ -35,6 +35,12 @@ local Collection = {
 		Celestial = 600,
 	} :: { [string]: number },
 
+	-- The Mutation Book (docs/gdd/06-variants-and-mutations.md): the first find of each mutation
+	-- pays Prisms (docs/gdd/02-numbers-and-balance.md: 50 per first mutation) and a companion roll
+	-- (banked until companions arrive in milestone 6); all 16 give a title.
+	firstMutationPrisms = 50,
+	allMutationsTitle = "Mutant Collector",
+
 	stars = stars,
 	starsPerPerkPoint = 25, -- every 25 stars across all gems gives 1 skill point
 	maxMasteryPerkPoints = 60,

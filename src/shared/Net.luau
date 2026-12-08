@@ -93,6 +93,9 @@ local DEFINITIONS: { [string]: Definition } = {
 	StorageChanged = { kind = "event", toServer = false }, -- ({ [gemKey] = count }, used, capacity)
 	VaultChanged = { kind = "event", toServer = false }, -- (vault view: pedestals, mode, signature, locked, keepBest)
 	VaultEntered = { kind = "event", toServer = false }, -- (ownerUserId, ownerName) or (nil) on leaving
+	EventChanged = { kind = "event", toServer = false }, -- (eventIndex, gemRushUntil)
+	NodeKinds = { kind = "event", toServer = false }, -- ({ [nodeId] = "meteor" | "bloom" | "blood" | false })
+	SecretFound = { kind = "event", toServer = false }, -- (secretId, { count, firstTime })
 	-- Other players mining near you (their rocks stay hidden; their swings and finds show).
 	OtherHit = { kind = "event", toServer = false }, -- (player, nodePosition, sparkle, swingSeconds, normal)
 	OtherFound = { kind = "event", toServer = false }, -- (player, nodePosition, { key, level, normal })

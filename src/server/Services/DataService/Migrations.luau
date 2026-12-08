@@ -38,9 +38,18 @@ local steps: { [number]: (data: { [string]: any }) -> () } = {
 			data.vault.mode = "manual"
 		end
 	end,
+	-- 3 -> 4 (milestone 5): daily break count and the Mutation Book.
+	[4] = function(data)
+		if type(data.daily) ~= "table" then
+			data.daily = { day = "", breaks = 0 }
+		end
+		if type(data.collection) == "table" and type(data.collection.mutations) ~= "table" then
+			data.collection.mutations = {}
+		end
+	end,
 }
 
-Migrations.currentVersion = 3
+Migrations.currentVersion = 4
 
 -- Upgrades data in place. Returns the version it started from.
 -- Errors on a profile newer than this server knows, so an old server never damages new data.

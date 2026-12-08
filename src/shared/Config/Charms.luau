@@ -24,6 +24,8 @@ local list: { Charm } = {
 	{ id = "PityStone", name = "Pity Stone", source = "achievement1000Rares", stat = "pityRate", value = 0.10 },
 	{ id = "FoolsEye", name = "Fool's Eye", source = "foolsCollection", stat = "foolSellMultiplier", value = 3 },
 	{ id = "Birthstone", name = "Birthstone", source = "birthstoneSet", stat = "xpBonus", value = 0.10 },
+	-- docs/gdd/07-secret-gems.md: the reward for finding 5 secrets.
+	{ id = "RiddleLocket", name = "Riddle Locket", source = "fiveSecrets", stat = "secretChance", value = 0.05 },
 }
 
 local byId: { [string]: Charm } = {}

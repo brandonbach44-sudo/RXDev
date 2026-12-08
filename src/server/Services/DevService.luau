@@ -12,6 +12,8 @@
 --   "rolls", userId, cave, layer, n -> runs n real break rolls (no rock) and returns
 --                                  { shattered, kept, dust, sample } (changes pity and Dust)
 --   "goto", userId, cave, layer? -> teleports to that cave's camp, or in front of a gate
+--   "gemRush", userId           -> starts a Gem Rush in this server now
+--   "event", userId             -> { event, endsIn, rush, spotlight = { [cave] = gemId } }
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,6 +28,7 @@ local LevelService = require(script.Parent.LevelService)
 local RollService = require(script.Parent.RollService)
 local TravelService = require(script.Parent.TravelService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local EventService = require(script.Parent.EventService)
 
 local DevService = {}
 
@@ -82,6 +85,23 @@ local commands: { [string]: (Player, ...any) -> any } = {
 			end
 		end
 		return out
+	end,
+	gemRush = function()
+		EventService.startGemRush()
+		return true
+	end,
+	event = function()
+		local now = EventService.now()
+		local spotlight = {}
+		for cave = 1, 3 do
+			spotlight[cave] = EventService.spotlight(cave)
+		end
+		return {
+			event = now.event.id,
+			endsIn = now.endsAt - os.time(),
+			rush = EventService.gemRushActive(),
+			spotlight = spotlight,
+		}
 	end,
 	["goto"] = function(player, cave: number, layer: number?)
 		local gate = TravelService.gate(cave, layer or 1)

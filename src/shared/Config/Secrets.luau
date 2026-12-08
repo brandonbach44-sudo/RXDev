@@ -1,7 +1,319 @@
 --!strict
--- The 26 secret gems: condition rule id, chance, value class, riddle.
--- Placeholder: filled in milestone 5 from docs/gdd/07-secret-gems.md.
+-- The 26 secret gems. Source: docs/gdd/07-secret-gems.md.
+-- A secret exists only when its condition is met (`rule`, checked by Odds/Secrets); then it
+-- rolls at 1 in `oneIn` and, on a hit, replaces the normal gem. Gem Luck never changes these
+-- chances. A secret sells and gives XP like its value class tier x 3 in the cave where it was
+-- found, so its gem key carries that cave: "<id>:<cave>" (see GemInfo).
+-- Rules for mechanics that do not exist yet (tides, mushrooms, Guardians' relics, perks) never
+-- pass until that milestone builds them.
+
+export type Secret = {
+	id: string,
+	name: string,
+	cave: number?, -- nil: any cave; a number: that cave only
+	minCave: number?, -- this cave and deeper
+	rule: string,
+	oneIn: number,
+	valueClass: string, -- tier id
+	riddle: string,
+	permanent: boolean, -- counts toward "all 25 permanent secrets"
+	color: Color3,
+}
+
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+local list: { Secret } = {
+	{
+		id = "Dawnstone",
+		name = "Dawnstone",
+		rule = "firstTenBreaksOfDay",
+		oneIn = 250,
+		valueClass = "Epic",
+		riddle = "The first swing of the day.",
+		permanent = true,
+		color = rgb(255, 200, 140),
+	},
+	{
+		id = "MidnightOpal",
+		name = "Midnight Opal",
+		rule = "bloomNode",
+		oneIn = 2_500,
+		valueClass = "Epic",
+		riddle = "A flower that never wilts.",
+		permanent = true,
+		color = rgb(60, 50, 120),
+	},
+	{
+		id = "PatiencePearl",
+		name = "Patience Pearl",
+		rule = "thirtyMinutesInCave",
+		oneIn = 1_000,
+		valueClass = "Legendary",
+		riddle = "Stay. Keep digging.",
+		permanent = true,
+		color = rgb(235, 230, 215),
+	},
+	{
+		id = "RebirthStone",
+		name = "Rebirth Stone",
+		rule = "firstTenBreaksAfterRebirth10",
+		oneIn = 100,
+		valueClass = "Mythic",
+		riddle = "Found only by those who start again.",
+		permanent = true,
+		color = rgb(255, 150, 60),
+	},
+	{
+		id = "PartyPrism",
+		name = "Party Prism",
+		rule = "fullPartyDuringGemRush",
+		oneIn = 20_000,
+		valueClass = "Mythic",
+		riddle = "Four hands, one prism.",
+		permanent = true,
+		color = rgb(255, 120, 220),
+	},
+	{
+		id = "SkystoneAgate",
+		name = "Skystone Agate",
+		rule = "meteorNodeWithIronOrBetter",
+		oneIn = 5_000,
+		valueClass = "Legendary",
+		riddle = "Metal calls the sky.",
+		permanent = true,
+		color = rgb(120, 160, 220),
+	},
+	{
+		id = "BloodmoonGarnet",
+		name = "Bloodmoon Garnet",
+		rule = "bloodNode",
+		oneIn = 3_000,
+		valueClass = "Mythic",
+		riddle = "Red sky, red stone.",
+		permanent = true,
+		color = rgb(170, 10, 30),
+	},
+	{
+		id = "FoolsCrown",
+		name = "Fool's Crown",
+		minCave = 2,
+		rule = "foolsEyeAfterThreeFakes",
+		oneIn = 500,
+		valueClass = "Legendary",
+		riddle = "Only a fool would keep looking.",
+		permanent = true,
+		color = rgb(230, 190, 60),
+	},
+	{
+		id = "EchoCrystal",
+		name = "Echo Crystal",
+		cave = 3,
+		rule = "prismChamberWithPrismPick",
+		oneIn = 1_000,
+		valueClass = "Mythic",
+		riddle = "Sing to the crystals.",
+		permanent = true,
+		color = rgb(190, 220, 255),
+	},
+	{
+		id = "ObsidianTear",
+		name = "Obsidian Tear",
+		cave = 4,
+		rule = "magmaFangFullHeat",
+		oneIn = 5_000,
+		valueClass = "Mythic",
+		riddle = "Born in the hottest moment.",
+		permanent = true,
+		color = rgb(40, 30, 40),
+	},
+	{
+		id = "Snowheart",
+		name = "Snowheart",
+		cave = 5,
+		rule = "yetiTuskOnLayer5",
+		oneIn = 10_000,
+		valueClass = "Mythic",
+		riddle = "Deep cold, warm heart.",
+		permanent = true,
+		color = rgb(230, 245, 255),
+	},
+	{
+		id = "AuroraShard",
+		name = "Aurora Shard",
+		cave = 5,
+		rule = "bloomNode",
+		oneIn = 20_000,
+		valueClass = "Mythic",
+		riddle = "Look up, then dig down.",
+		permanent = true,
+		color = rgb(120, 255, 200),
+	},
+	{
+		id = "RaindropDiamond",
+		name = "Raindrop Diamond",
+		cave = 6,
+		rule = "highTide",
+		oneIn = 10_000,
+		valueClass = "Legendary",
+		riddle = "When the water is highest.",
+		permanent = true,
+		color = rgb(170, 220, 255),
+	},
+	{
+		id = "SirensPearl",
+		name = "Siren's Pearl",
+		cave = 6,
+		rule = "clamNodeWithKrakenHook",
+		oneIn = 2_000,
+		valueClass = "Mythic",
+		riddle = "The arm of the deep opens shells.",
+		permanent = true,
+		color = rgb(200, 240, 250),
+	},
+	{
+		id = "LanternSoul",
+		name = "Lantern Soul",
+		cave = 7,
+		rule = "ghostlightDuringHauntedLanterns",
+		oneIn = 3_000,
+		valueClass = "Exotic",
+		riddle = "The ghosts are guarding something.",
+		permanent = true,
+		color = rgb(160, 255, 220),
+	},
+	{
+		id = "SporeRoyal",
+		name = "Spore Royal",
+		cave = 8,
+		rule = "fiveMushroomStacksWithSporecutter",
+		oneIn = 8_000,
+		valueClass = "Exotic",
+		riddle = "Crowned by the mushrooms.",
+		permanent = true,
+		color = rgb(200, 120, 255),
+	},
+	{
+		id = "HoardKingsRing",
+		name = "Hoard King's Ring",
+		cave = 9,
+		rule = "dragonVaultWithDragonScale",
+		oneIn = 100,
+		valueClass = "Exotic",
+		riddle = "Take only what he won't miss.",
+		permanent = true,
+		color = rgb(255, 210, 60),
+	},
+	{
+		id = "ParadoxGem",
+		name = "Paradox Gem",
+		cave = 10,
+		rule = "upsideDownWithGravityBoots",
+		oneIn = 25_000,
+		valueClass = "Divine",
+		riddle = "Down is up.",
+		permanent = true,
+		color = rgb(160, 60, 255),
+	},
+	{
+		id = "ConstellationStone",
+		name = "Constellation Stone",
+		cave = 11,
+		rule = "observatoryWithStarCompass",
+		oneIn = 50,
+		valueClass = "Divine",
+		riddle = "Align the stars, then ask them.",
+		permanent = true,
+		color = rgb(40, 50, 110),
+	},
+	{
+		id = "HeartbeatRuby",
+		name = "Heartbeat Ruby",
+		cave = 12,
+		rule = "fiftiethPerfectHeartbeat",
+		oneIn = 100,
+		valueClass = "Divine",
+		riddle = "Keep time with the world.",
+		permanent = true,
+		color = rgb(230, 30, 60),
+	},
+	{
+		id = "ShatteredStar",
+		name = "Shattered Star",
+		rule = "secondLookCommonReroll",
+		oneIn = 1_000,
+		valueClass = "Exotic",
+		riddle = "A second look reveals the sky.",
+		permanent = true,
+		color = rgb(255, 250, 200),
+	},
+	{
+		id = "FourLeafEmerald",
+		name = "Four-Leaf Emerald",
+		rule = "fullLuckyStreak",
+		oneIn = 200,
+		valueClass = "Legendary",
+		riddle = "Bad luck, then very good luck.",
+		permanent = true,
+		color = rgb(40, 200, 90),
+	},
+	{
+		id = "Twinflame",
+		name = "Twinflame",
+		rule = "doubleStrikeSameGem",
+		oneIn = 50,
+		valueClass = "Epic",
+		riddle = "Strike twice, see double.",
+		permanent = true,
+		color = rgb(255, 120, 40),
+	},
+	{
+		id = "GlitchInTheGem",
+		name = "Glitch in the Gem",
+		rule = "glitchTheoryCommonGlitched",
+		oneIn = 1,
+		valueClass = "Divine",
+		riddle = "The game made a mistake.",
+		permanent = true,
+		color = rgb(0, 255, 160),
+	},
+	{
+		id = "AscendantOpal",
+		name = "Ascendant Opal",
+		rule = "ascensionOnLayer5",
+		oneIn = 100_000,
+		valueClass = "Divine",
+		riddle = "Only the twice-born see it.",
+		permanent = true,
+		color = rgb(255, 245, 220),
+	},
+	{
+		id = "FoundersGem",
+		name = "Founder's Gem",
+		rule = "launchWeek",
+		oneIn = 1_000,
+		valueClass = "Legendary",
+		riddle = "You were here first.",
+		permanent = false,
+		color = rgb(255, 215, 120),
+	},
+}
+
+local byId: { [string]: Secret } = {}
+for _, secret in list do
+	byId[secret.id] = secret
+end
 
 return {
-	list = {} :: { any },
+	list = list,
+	byId = byId,
+	valueClassMultiplier = 3, -- sells and gives XP like its value class tier x 3
+	-- The Founder's Gem drops only in launch week: set these (os.time) when the launch date is
+	-- known. While nil, it never drops.
+	launchWeek = { from = nil :: number?, to = nil :: number? },
+	dawnBreaks = 10, -- Dawnstone: the first 10 breaks of each UTC day
+	patienceSeconds = 30 * 60, -- Patience Pearl: 30 minutes without leaving the cave
+	-- Rewards for secrets found (docs/gdd/07-secret-gems.md, Secret rewards).
+	rewards = { riddleLocketAt = 5, titleAt = 10, title = "Secret Keeper", showcaseAt = 20, allTitle = "Riddle Solver" },
 }

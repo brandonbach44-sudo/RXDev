@@ -88,6 +88,7 @@ export type BookEntry = {
 	seen: boolean?,
 	firstFoundAt: number?,
 	bestKey: string?,
+	mutations: { [string]: boolean }?, -- mutations found on this gem (the Mutation Book's spread goals)
 }
 
 -- Where and when a gem key (an exact gem, size, quality and mutation) was first found, and the
@@ -127,9 +128,11 @@ export type Profile = {
 	pedestals: { [string]: string }, -- pedestal slot (tostring) -> gem key on display
 	signatureGem: string?, -- gem key; nil means "my rarest find"
 	keep: { [string]: number }, -- backpack copies the keep-best rules send to the Vault on sale
+	daily: { day: string, breaks: number }, -- breaks so far on this UTC day (Dawnstone)
 	book: { [string]: BookEntry }, -- keyed by gem id
 	finds: { [string]: FindInfo }, -- keyed by gem key, first copy only
-	collection: { masteryPoints: number, sets: { [string]: number } }, -- set id -> time done
+	-- sets: set id -> time done; mutations: mutation id -> time first found (the Mutation Book)
+	collection: { masteryPoints: number, sets: { [string]: number }, mutations: { [string]: number } },
 	unlocks: { [string]: boolean }, -- one-time unlocks such as "autoSwing"
 	secrets: { [string]: number },
 	pity: { [string]: number },
@@ -171,6 +174,7 @@ export type Stats = {
 	backpackCapacity: number,
 	walkSpeedBonus: number,
 	light: number,
+	secretChance: number, -- bonus on every secret gem's chance (Riddle Locket, Prospect Echo, Secret Seeker)
 }
 
 -- Where a break happens, for the luck multipliers that depend on the spot.

@@ -33,6 +33,7 @@ local InventoryService = require(script.Parent.InventoryService)
 local LevelService = require(script.Parent.LevelService)
 local BookService = require(script.Parent.BookService)
 local Field = require(script.Field)
+local EventService = require(script.Parent.EventService)
 
 type Node = Field.Node
 
@@ -44,6 +45,7 @@ type PlayerState = {
 	fields: { [string]: { field: Field.Field, layer: Layer } },
 	owner: { [number]: string }, -- nodeId -> field key
 	nextId: number,
+	kinds: { [number]: string }, -- nodeId -> event node kind ("meteor", "bloom", "blood")
 	lastHit: number, -- os.clock, for the swing rate check
 	lastHitAt: number, -- os.time, for "active" checks
 }
@@ -85,7 +87,7 @@ local function loadLayers()
 end
 
 -- What the client needs to draw a node. `replaces` is the broken node this one regrows for.
-local function view(node: Node, layer: Layer, replaces: number?)
+local function view(node: Node, layer: Layer, replaces: number?, kind: string?)
 	return {
 		id = node.id,
 		position = node.position,
@@ -94,9 +96,42 @@ local function view(node: Node, layer: Layer, replaces: number?)
 		hp = node.hp,
 		maxHp = node.maxHp,
 		sparkle = node.sparkle,
+		kind = kind,
 		cave = layer.cave,
 		layer = layer.layer,
 	}
+end
+
+-- The current world event's node kind, or nil when the event has no special nodes.
+local function eventKind(): string?
+	return EventService.now().event.node
+end
+
+-- Makes up to eventNodesPerLayer of the player's rocks on each layer the current event's node
+-- kind. Returns { [nodeId] = kind } for the rocks it changed.
+local function topUpKinds(state: PlayerState): { [number]: string }
+	local kind = eventKind()
+	local changed = {}
+	if not kind then
+		return changed
+	end
+	for _, entry in state.fields do
+		local plain, count = {}, 0
+		for _, node in entry.field:list() do
+			if state.kinds[node.id] == kind then
+				count += 1
+			elseif not state.kinds[node.id] then
+				table.insert(plain, node)
+			end
+		end
+		while count < Config.Events.eventNodesPerLayer and #plain > 0 do
+			local node = table.remove(plain, rng:NextInteger(1, #plain)) :: Node
+			state.kinds[node.id] = kind
+			changed[node.id] = kind
+			count += 1
+		end
+	end
+	return changed
 end
 
 -- Creates the player's rocks on every layer they own that exists in the world and has no
@@ -108,7 +143,7 @@ function NodeService.refresh(player: Player)
 	end
 	local state = states[player]
 	if not state then
-		state = { fields = {}, owner = {}, nextId = 0, lastHit = 0, lastHitAt = 0 }
+		state = { fields = {}, owner = {}, nextId = 0, kinds = {}, lastHit = 0, lastHitAt = 0 }
 		states[player] = state
 	end
 	local spawned = {}
@@ -132,6 +167,10 @@ function NodeService.refresh(player: Player)
 			end
 		end
 	end
+	local kinds = topUpKinds(state)
+	for _, item in spawned do
+		item.kind = kinds[item.id]
+	end
 	if #spawned > 0 then
 		Net.fire("NodesSpawned", player, spawned)
 	end
@@ -150,7 +189,7 @@ function NodeService.nodesOf(player: Player): { any }
 	if state then
 		for _, entry in state.fields do
 			for _, node in entry.field:list() do
-				table.insert(out, view(node, entry.layer))
+				table.insert(out, view(node, entry.layer, nil, state.kinds[node.id]))
 			end
 		end
 	end
@@ -167,7 +206,12 @@ local function respawnLater(player: Player, key: string, avoidPoint: number, bro
 		local node = entry.field:spawnOne(avoidPoint)
 		if node then
 			state.owner[node.id] = key
-			Net.fire("NodesSpawned", player, { view(node, entry.layer, brokenId) })
+			local kinds = topUpKinds(state)
+			Net.fire("NodesSpawned", player, { view(node, entry.layer, brokenId, kinds[node.id]) })
+			kinds[node.id] = nil
+			if next(kinds) then
+				Net.fire("NodeKinds", player, kinds)
+			end
 		end
 	end)
 end
@@ -228,21 +272,28 @@ function NodeService.hit(player: Player, nodeId: number): string?
 	end
 
 	state.owner[nodeId] = nil
+	local kind = state.kinds[nodeId]
+	state.kinds[nodeId] = nil
 	Net.fire("NodeBroken", player, nodeId)
 	local find = RollService.rollBreak(player, {
 		cave = entry.layer.cave,
 		layer = entry.layer.layer,
 		sparkle = hitNode.sparkle,
+		node = if kind == eventKind() then kind else nil,
 	})
 	if find then
 		if find.shattered then
-			BookService.recordSeen(player, find.gemId)
+			if not find.secret then
+				BookService.recordSeen(player, find.gemId)
+			end
 		else
-			local recorded = BookService.recordFind(player, find.key, {
-				cave = entry.layer.cave,
-				layer = entry.layer.layer,
-				oneIn = find.oneIn,
-			})
+			local findContext = { cave = entry.layer.cave, layer = entry.layer.layer, oneIn = find.oneIn }
+			local recorded = nil
+			if find.secret then
+				BookService.recordSecret(player, find.secret, find.key, findContext)
+			else
+				recorded = BookService.recordFind(player, find.key, findContext)
+			end
 			local profile = DataService.get(player)
 			local info = GemInfo.describe(find.key) :: GemInfo.Info
 			local keep = profile ~= nil
@@ -283,6 +334,27 @@ function NodeService.start()
 		return NodeService.nodesOf(player)
 	end)
 	DataService.onLoaded(NodeService.refresh)
+	-- A new world event: the old event's nodes turn plain, the new event's nodes appear.
+	local lastIndex = EventService.now().index
+	EventService.onChanged(function(now)
+		if now.index == lastIndex then
+			return -- only Gem Rush changed
+		end
+		lastIndex = now.index
+		for player, state in states do
+			local changes: { [number]: any } = {}
+			for id in state.kinds do
+				changes[id] = false
+			end
+			state.kinds = {}
+			for id, kind in topUpKinds(state) do
+				changes[id] = kind
+			end
+			if next(changes) then
+				Net.fire("NodeKinds", player, changes)
+			end
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil
 	end)

@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GemInfo = require(ReplicatedStorage.Shared.GemInfo)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(script.Parent.DataService)
+local EventService = require(script.Parent.EventService)
 
 local LevelService = {}
 
@@ -22,7 +23,13 @@ function LevelService.xpFor(key: string, cave: number): number
 	end
 	local size = Config.Sizes.byId[info.size]
 	local quality = Config.Qualities.byId[info.quality]
-	local xp = info.tier.xp * (1 + Config.Levels.caveBonus * cave) * size.multiplier * quality.multiplier
+	-- A secret gives XP like its value class tier x 3.
+	local secretMultiplier = if info.secret then Config.Secrets.valueClassMultiplier else 1
+	local xp = info.tier.xp
+		* secretMultiplier
+		* (1 + Config.Levels.caveBonus * cave)
+		* size.multiplier
+		* quality.multiplier
 	return math.max(1, math.floor(xp))
 end
 
@@ -63,8 +70,9 @@ function LevelService.addXP(player: Player, amount: number)
 	end
 end
 
+-- XP for a break, doubled during Miner's Frenzy.
 function LevelService.onBreak(player: Player, key: string, cave: number)
-	LevelService.addXP(player, LevelService.xpFor(key, cave))
+	LevelService.addXP(player, LevelService.xpFor(key, cave) * EventService.multipliers().xp)
 end
 
 return LevelService

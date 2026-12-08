@@ -190,7 +190,7 @@ function InventoryService.keepBestRule(
 	if profile.settings.keepBest == false or info.fool then
 		return false
 	end
-	return firstFind or newRecord or info.prized or info.tier.rank >= KEEP_FROM_RANK
+	return firstFind or newRecord or info.prized or info.secret or info.tier.rank >= KEEP_FROM_RANK
 end
 
 ---------------------------------------------------------------- storage

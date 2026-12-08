@@ -25,6 +25,7 @@ type Stats = Types.Stats
 local StatService = {}
 
 local cache: { [Player]: Stats } = {}
+local worldSwingSpeed = 1 -- Miner's Frenzy doubles everyone's swing speed
 local boostsOf: { [Player]: { [string]: number } } = {} -- player -> source -> Gem Luck (B)
 
 -- Sum of enchant bonuses per stat, from the equipped pickaxe's enchant slots.
@@ -55,7 +56,7 @@ end
 
 -- Pure: the stats a profile has, plus any Gem Luck boosts (B) by source.
 -- Unknown item ids fall back to the starting gear.
-function StatService.compute(profile: Profile, boostSources: { [string]: number }?): Stats
+function StatService.compute(profile: Profile, boostSources: { [string]: number }?, worldSpeed: number?): Stats
 	local Pickaxes, Gear = Config.Pickaxes, Config.Gear
 	local pickaxe = Pickaxes.byId[profile.pickaxes.equipped] or Pickaxes.byId[Pickaxes.starting]
 	local pickLevel = if Pickaxes.canUpgrade(pickaxe.id)
@@ -101,7 +102,10 @@ function StatService.compute(profile: Profile, boostSources: { [string]: number 
 		qualityLuck = 1 + (enchants.qualityLuck or 0),
 		mutationChance = enchants.mutationChance or 0,
 		power = pickaxe.power * (1 + Pickaxes.upgrade.powerPerLevel * pickLevel) * (1 + (enchants.power or 0)),
-		swingSeconds = Config.Economy.swingSeconds / (1 + gloves.swingSpeed + (enchants.swingSpeed or 0)),
+		swingSeconds = Config.Economy.swingSeconds
+			/ (1 + gloves.swingSpeed + (enchants.swingSpeed or 0))
+			/ (worldSpeed or 1),
+		secretChance = (enchants.secretChance or 0) + (charms.secretChance or 0),
 		hardness = hardness,
 		sellBonus = (enchants.sellBonus or 0) + (charms.sellBonus or 0) + sets.sellBonus,
 		backpackCapacity = backpack.capacity,
@@ -115,7 +119,7 @@ function StatService.recompute(player: Player): Stats?
 	if not profile then
 		return nil
 	end
-	local stats = StatService.compute(profile, boostsOf[player])
+	local stats = StatService.compute(profile, boostsOf[player], worldSwingSpeed)
 	cache[player] = stats
 	Net.fire("StatsChanged", player, stats)
 	return stats
@@ -133,6 +137,17 @@ function StatService.gemLuck(player: Player, context: Types.LuckContext?): numbe
 		return 1
 	end
 	return stats.gemLuck * Luck.contextMultiplier(context)
+end
+
+-- Sets the world's swing speed multiplier (Miner's Frenzy) and recomputes everyone.
+function StatService.setWorldSwingSpeed(multiplier: number)
+	if multiplier == worldSwingSpeed then
+		return
+	end
+	worldSwingSpeed = multiplier
+	for player in cache do
+		StatService.recompute(player)
+	end
 end
 
 -- Sets one source of Gem Luck boost (B), e.g. "friends", and recomputes if it changed.

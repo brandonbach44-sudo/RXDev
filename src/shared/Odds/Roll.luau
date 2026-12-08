@@ -11,6 +11,8 @@ local Pickaxes = require(Shared.Config.Pickaxes)
 local Sizes = require(Shared.Config.Sizes)
 local Qualities = require(Shared.Config.Qualities)
 local Luck = require(Shared.Odds.Luck)
+local Events = require(Shared.Config.Events)
+local Secrets = require(Shared.Config.Secrets)
 local WeightedRandom = require(Shared.Util.WeightedRandom)
 
 local Roll = {}
@@ -74,8 +76,9 @@ function Roll.applyPity(
 end
 
 -- Which gem of a tier: the cave's own gems (weight 1, Prized 0.2) plus gems from the cave
--- above at a quarter of that weight, so older gems keep turning up.
-function Roll.gemCandidates(caveId: number, tierId: string): ({ string }, { number })
+-- above at a quarter of that weight, so older gems keep turning up. The world event's Spotlight
+-- gem, if given, is twice as likely within its tier.
+function Roll.gemCandidates(caveId: number, tierId: string, spotlight: string?): ({ string }, { number })
 	local ids, weights = {}, {}
 	local function add(fromCave: number, share: number)
 		local byTier = Gems.byCaveTier[fromCave]
@@ -83,7 +86,11 @@ function Roll.gemCandidates(caveId: number, tierId: string): ({ string }, { numb
 		if bucket then
 			for _, gem in bucket do
 				table.insert(ids, gem.id)
-				table.insert(weights, share * (if gem.prized then Gems.prizedWeight else 1))
+				local weight = share * (if gem.prized then Gems.prizedWeight else 1)
+				if gem.id == spotlight then
+					weight *= Events.spotlightWeightMultiplier
+				end
+				table.insert(weights, weight)
 			end
 		end
 	end
@@ -94,7 +101,7 @@ function Roll.gemCandidates(caveId: number, tierId: string): ({ string }, { numb
 	return ids, weights
 end
 
-function Roll.gem(caveId: number, tierId: string, rng: Random): string
+function Roll.gem(caveId: number, tierId: string, rng: Random, spotlight: string?): string
 	if tierId == "Fool" then
 		-- The Perfect Forgery has its own odds (RollService); the rest are equally likely.
 		local fools = {}
@@ -105,7 +112,7 @@ function Roll.gem(caveId: number, tierId: string, rng: Random): string
 		end
 		return fools[rng:NextInteger(1, #fools)]
 	end
-	local ids, weights = Roll.gemCandidates(caveId, tierId)
+	local ids, weights = Roll.gemCandidates(caveId, tierId, spotlight)
 	assert(#ids > 0, `no {tierId} gem can drop in cave {caveId}`)
 	return ids[WeightedRandom.pickIndex(weights, rng)]
 end
@@ -114,6 +121,11 @@ end
 -- the tier's chance x the gem's share of its tier. Fool's gems: 1 in 12 of the ladder misses,
 -- shared by the 12 ordinary fakes; the Perfect Forgery has its own odds.
 function Roll.gemChance(caveId: number, luck: number, gemId: string): number
+	local secretId = string.match(gemId, "^(%w+):%d+$")
+	local secret = secretId and Secrets.byId[secretId]
+	if secret then
+		return 1 / secret.oneIn -- once its condition is met; luck never changes it
+	end
 	local probs = Luck.tierProbabilities(caveId, luck)
 	local fool = Gems.foolsById[gemId]
 	if fool then
@@ -161,6 +173,12 @@ function Roll.hardness(gemId: string, breakCave: number): number
 	local gem = Gems.byId[gemId]
 	if gem then
 		return Pickaxes.gemHardness(gem.cave, gem.tier)
+	end
+	-- Secret gems use their value class, in the cave where they were found.
+	local secretId, secretCave = string.match(gemId, "^(%w+):(%d+)$")
+	local secret = secretId and Secrets.byId[secretId]
+	if secret then
+		return Pickaxes.gemHardness(tonumber(secretCave) or breakCave, secret.valueClass)
 	end
 	return Pickaxes.gemHardness(breakCave, "Fool")
 end

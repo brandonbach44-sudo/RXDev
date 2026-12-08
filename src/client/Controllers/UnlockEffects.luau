@@ -285,6 +285,16 @@ local function onBook(gemId: string, _entry, flags)
 			end)
 		end
 	end
+	if flags.newMutation then
+		local mutation = Config.Mutations.byId[flags.newMutation]
+		SoundController.play("MUTATION")
+		card(
+			`New mutation: {flags.newMutation}`,
+			`x{mutation and mutation.multiplier or "?"} value · +{Config.Collection.firstMutationPrisms} Prisms`,
+			Color3.fromRGB(200, 150, 255),
+			2
+		)
+	end
 	if flags.star and gem then
 		SoundController.play("STAR_GAIN")
 		popAbove(`★ {flags.star} star: {gem.name}`, GOLD, 22)
@@ -313,6 +323,21 @@ local function onBook(gemId: string, _entry, flags)
 				2.4
 			)
 		end
+	end
+end
+
+-- SECRET_FOUND: a title card, and the riddle reveals its answer.
+local function onSecret(secretId: string, info)
+	local secret = Config.Secrets.byId[secretId]
+	if not secret then
+		return
+	end
+	SoundController.play("SECRET_FOUND")
+	card("SECRET FOUND", `{secret.name}: "{secret.riddle}"`, Color3.fromRGB(200, 150, 255), 3)
+	if info and info.firstTime and (info.count or 0) > 0 then
+		task.delay(3.4, function()
+			popAbove(`Secrets found: {info.count}`, Color3.fromRGB(200, 150, 255), 20)
+		end)
 	end
 end
 
@@ -359,6 +384,7 @@ function UnlockEffects.start()
 	Net.listen("ReturnedToCamp", onReturned)
 	Net.listen("BookChanged", onBook)
 	Net.listen("VaultEntered", onVaultEntered)
+	Net.listen("SecretFound", onSecret)
 end
 
 return UnlockEffects

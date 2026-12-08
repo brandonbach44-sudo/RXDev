@@ -183,6 +183,128 @@ local function page(gem: any, order: number)
 	end)
 end
 
+-- How a mutation's condition reads in the book.
+local MUTATION_WHERE: { [string]: string } = {
+	always = "Anywhere",
+	cave5 = "Frostbite Depths, or the Frostbite enchant",
+	cave4or12 = "Magma Veins or Heartstone Core, or the Ember enchant",
+	cave6HighTide = "Sunken Grotto at high tide, or the Tidecaller enchant",
+	bloomNodeDuringCrystalBloom = "Bloom nodes during a Crystal Bloom",
+	meteorNodeDuringMeteorShowerOrCave11 = "Meteor nodes in a Meteor Shower; Skyfall Crater",
+	cave8ThreeMushroomStacks = "Fungal Hollow with 3+ mushroom stacks",
+	cave7HauntedLanterns = "Mineshaft haunted lanterns, or the Ghostlight charm",
+	layer5 = "Depth layer 5 (layer 3+ with Archaeologist)",
+	cave9WakeAbove75 = "Dragon's Hoard, wake meter above 75%",
+	cave10 = "Void Rift, or the Voidcall enchant",
+	perkDoubleStrike = "Double Strike capstone",
+	bloodNodeDuringBloodMoonWithDarkArts = "Blood nodes in a Blood Moon, with Dark Arts",
+	prismaticWithPrismPick = "Prismatic gems mined with the Prism Pick",
+	ascension1 = "Ascension 1 and up",
+	cave12TenPerfectHeartbeats = "Heartstone Core after 10 perfect heartbeats",
+}
+
+local function bookCard(order: number, color: Color3, outline: Color3, lines: { string }, onTap: (() -> ())?)
+	local button = Widgets.new("TextButton", {
+		Size = UDim2.fromOffset(CARD.X, CARD.Y),
+		BackgroundColor3 = Widgets.PANEL_LIGHT,
+		Text = "",
+		AutoButtonColor = onTap ~= nil,
+		LayoutOrder = order,
+	}, grid)
+	Widgets.round(button, 8)
+	Widgets.outline(button, outline, 2)
+	local swatch = Widgets.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.fromOffset(30, 30),
+		Rotation = 45,
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+	}, button)
+	Widgets.round(swatch, 4)
+	for i, line in lines do
+		Widgets.label(line, if i == 1 then 13 else 11, {
+			Position = UDim2.fromOffset(4, 46 + (i - 1) * 16),
+			Size = UDim2.new(1, -8, 0, 16),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextColor3 = if i == 1 then Widgets.TEXT else Widgets.MUTED,
+		}, button)
+	end
+	if onTap then
+		button.Activated:Connect(onTap)
+	end
+end
+
+local function showText(title: string, color: Color3, lines: { string })
+	for _, child in factCard:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	Widgets.list(factCard, 4)
+	Widgets.label(title, 24, { Size = UDim2.new(1, 0, 0, 30), TextColor3 = color, LayoutOrder = 1 }, factCard)
+	for i, line in lines do
+		Widgets.label(line, 16, {
+			Size = UDim2.new(1, 0, 0, 22),
+			TextWrapped = true,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 1 + i,
+		}, factCard)
+	end
+	local close = Widgets.button("Back", Widgets.PANEL_LIGHT, {
+		Size = UDim2.fromOffset(120, Widgets.MIN_TAP - 6),
+		TextColor3 = Widgets.TEXT,
+		LayoutOrder = 99,
+	}, factCard)
+	close.Activated:Connect(function()
+		factCard.Visible = false
+	end)
+	factCard.Visible = true
+	SoundController.play("BOOK_PAGE")
+end
+
+-- A Mutation Book page: found or not, multiplier, rarity and where it can happen.
+local function mutationPage(mutation: any, order: number)
+	local found = State.mutationsFound[mutation.id] ~= nil
+	local spread = 0
+	for _, entry in State.book do
+		if entry.mutations and entry.mutations[mutation.id] then
+			spread += 1
+		end
+	end
+	local color = if found then Color3.fromRGB(200, 150, 255) else SILHOUETTE
+	bookCard(order, color, if found then Color3.fromRGB(200, 150, 255) else Widgets.MUTED, {
+		mutation.id,
+		`x{mutation.multiplier} · {mutation.rarity}`,
+		if found then `on {spread} gem{if spread == 1 then "" else "s"}` else "not found",
+	}, function()
+		showText(mutation.id, color, {
+			`Value x{mutation.multiplier} · {mutation.rarity}`,
+			`Where: {MUTATION_WHERE[mutation.rule] or mutation.rule}`,
+			if found then `Found on {spread} gem{if spread == 1 then "" else "s"}.` else "Not found yet.",
+			`Socket bonus: {mutation.socketBonus.stat} +{mutation.socketBonus.value} (sockets come later)`,
+		})
+	end)
+end
+
+-- A secret page: a dark silhouette and its riddle until found, then the real condition.
+local function secretPage(secret: any, order: number)
+	local found = State.secrets[secret.id] ~= nil
+	local tier = Config.Tiers.byId[secret.valueClass]
+	bookCard(order, if found then secret.color else SILHOUETTE, if found then tier.color else Widgets.MUTED, {
+		if found then secret.name else "???",
+		if found then `{tier.name} class` else "Secret",
+		if found then "found" else "",
+	}, function()
+		showText(if found then secret.name else "???", if found then tier.color else Widgets.MUTED, {
+			`"{secret.riddle}"`,
+			if found then `Condition: {secret.rule}` else "Find it to learn how.",
+			if found then `Chance: 1 in {Format.commas(secret.oneIn)} when the condition is met` else "",
+		})
+	end)
+end
+
 local function refresh()
 	if not gui.Enabled then
 		return
@@ -197,8 +319,18 @@ local function refresh()
 		CellPadding = UDim2.fromOffset(8, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, grid)
-	for i, gem in gemsOf(cave) do
-		page(gem, i)
+	if cave == 0 then
+		for i, mutation in Config.Mutations.list do
+			mutationPage(mutation, i)
+		end
+	elseif cave == -1 then
+		for i, secret in Config.Secrets.list do
+			secretPage(secret, i)
+		end
+	else
+		for i, gem in gemsOf(cave) do
+			page(gem, i)
+		end
 	end
 	local total, foundCount, setCount = #Config.Gems.list, 0, 0
 	for _, gem in Config.Gems.list do
@@ -210,7 +342,18 @@ local function refresh()
 	for _ in State.sets do
 		setCount += 1
 	end
-	local caveDone = if caveSetDone(cave) then ' · <font color="#ffc83c">cave set done</font>' else ""
+	local mutationCount, secretCount = 0, 0
+	for _ in State.mutationsFound do
+		mutationCount += 1
+	end
+	for _ in State.secrets do
+		secretCount += 1
+	end
+	local caveDone = if cave == 0
+		then ` · {mutationCount}/{#Config.Mutations.list} mutations`
+		elseif cave == -1 then ` · {secretCount}/{#Config.Secrets.list} secrets`
+		elseif caveSetDone(cave) then ' · <font color="#ffc83c">cave set done</font>'
+		else ""
 	summary.Text = `{foundCount}/{total} gems · {setCount} sets done{caveDone}`
 	for id, button in caveTabs do
 		button.BackgroundColor3 = if id == cave then Widgets.GOLD else Widgets.PANEL_LIGHT
@@ -279,6 +422,18 @@ local function build()
 		end)
 		caveTabs[caveConfig.id] = button
 	end
+	for i, extra in { { id = 0, text = "Mutations" }, { id = -1, text = "Secrets" } } do
+		local button = Widgets.button(extra.text, Widgets.PANEL_LIGHT, {
+			Size = UDim2.fromOffset(104, Widgets.MIN_TAP - 6),
+			LayoutOrder = 100 + i,
+		}, tabs)
+		button.Activated:Connect(function()
+			cave = extra.id
+			SoundController.play("UI_CLICK")
+			refresh()
+		end)
+		caveTabs[extra.id] = button
+	end
 
 	grid = Widgets.new("ScrollingFrame", {
 		Position = UDim2.fromOffset(0, 56 + Widgets.MIN_TAP + 6),
@@ -304,7 +459,7 @@ end
 function BookScreen.start()
 	build()
 	State.changed:Connect(function(what)
-		if what == "book" or what == "stats" then
+		if what == "book" or what == "stats" or what == "secrets" then
 			refresh()
 		end
 	end)
