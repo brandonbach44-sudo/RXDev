@@ -23,6 +23,8 @@ luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json src
 selene src
 stylua src
 ```
+Shortcut: `bash tools/check.sh` runs all four (and fetches missing types/packages).
+
 `globalTypes.d.luau` is gitignored. If missing, download it:
 `curl -L -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau`
 

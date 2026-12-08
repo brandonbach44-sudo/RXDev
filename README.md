@@ -6,7 +6,11 @@ Full tool list, install steps for Windows/Mac, and how to start a new project wi
 
 ## Setting up a new machine (Mac or PC)
 
-1. Install **git**, **Roblox Studio**, and **Claude Code**. Connect the Roblox Studio MCP server to Claude Code.
+1. Install **git**, **Roblox Studio**, and **Claude Code**. Connect the Roblox Studio MCP server to Claude Code
+   (once per machine, then restart Claude Code; it is saved in your user config, not the repo):
+   - Windows: `claude mcp add --scope user roblox-studio -- cmd /c "%LOCALAPPDATA%\Roblox\mcp.bat"` (use the full expanded path)
+   - Mac: `claude mcp add --scope user roblox-studio -- "/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP"` (unverified path: ask Claude Code to find StudioMCP inside the app bundle on first Mac setup)
+   - Check: `claude mcp get roblox-studio` shows Connected while Studio is open.
 2. Install **Rokit**: download the latest release for your OS from https://github.com/rojo-rbx/rokit/releases,
    unzip, and run `./rokit self-install` (Mac) or `rokit.exe self-install` (Windows). Open a new terminal.
 3. Clone and install the tools:
