@@ -1,7 +1,7 @@
 --!strict
 -- The backpack list: every gem you carry with its tier badge, name, count and value, best first.
 -- Layout built in Studio: StarterGui.HUD.Backpack with Title, Close, Total, List and Empty;
--- List holds a hidden Row template (Badge, GemName, Count, Value).
+-- List holds a hidden Row template (Stripe and Badge in the tier colour, GemName, Count, Value).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -50,6 +50,10 @@ local function refresh()
 		local badge = (item :: any).Badge :: TextLabel
 		badge.Text = shown.badge
 		badge.BackgroundColor3 = shown.color
+		local stripe = item:FindFirstChild("Stripe") :: Frame?
+		if stripe then
+			stripe.BackgroundColor3 = shown.color
+		end
 		local name = (item :: any).GemName :: TextLabel
 		name.Text = `{row.info.name}  <font color="#{shown.color:ToHex()}">{shown.name}</font>`
 		name.RichText = true

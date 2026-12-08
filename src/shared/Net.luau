@@ -41,8 +41,8 @@ local DEFINITIONS: { [string]: Definition } = {
 	BagFull = { kind = "event", toServer = false }, -- ()
 	Sold = { kind = "event", toServer = false }, -- (cash, gemCount)
 	-- Other players mining near you (their rocks stay hidden; their swings and finds show).
-	OtherHit = { kind = "event", toServer = false }, -- (player, rockPosition, sparkle, swingSeconds)
-	OtherFound = { kind = "event", toServer = false }, -- (player, rockPosition, { key, level })
+	OtherHit = { kind = "event", toServer = false }, -- (player, nodePosition, sparkle, swingSeconds, normal)
+	OtherFound = { kind = "event", toServer = false }, -- (player, nodePosition, { key, level, normal })
 }
 
 local MAX_STRING_LENGTH = 200

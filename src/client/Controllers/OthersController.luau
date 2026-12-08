@@ -13,7 +13,7 @@ local RockController = require(script.Parent.RockController)
 
 local OthersController = {}
 
-local function onOtherHit(other: Player, position: Vector3, sparkle: boolean, swingSeconds: number)
+local function onOtherHit(other: Player, position: Vector3, sparkle: boolean, swingSeconds: number, normal: Vector3?)
 	if typeof(other) ~= "Instance" or not other:IsA("Player") or other == Players.LocalPlayer then
 		return
 	end
@@ -26,7 +26,12 @@ local function onOtherHit(other: Player, position: Vector3, sparkle: boolean, sw
 	-- so the chips are not far behind, with the strike at the end.
 	local seconds = math.clamp(swingSeconds or 0.5, 0.15, 1) * 0.8
 	local index = Swing.play(character, seconds, function()
-		RockController.otherHitEffect(position, sparkle == true, root.Position)
+		RockController.otherHitEffect(
+			position,
+			sparkle == true,
+			root.Position,
+			if typeof(normal) == "Vector3" then normal else nil
+		)
 	end)
 	SoundController.play("SWING", { at = root, pitch = 1 + (index - 2) * 0.05, volume = 0.7 })
 end

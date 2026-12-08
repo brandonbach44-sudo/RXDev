@@ -33,4 +33,5 @@ return {
 	Journal = require(script.Journal),
 	Economy = require(script.Economy),
 	Celebration = require(script.Celebration),
+	Looks = require(script.Looks),
 }

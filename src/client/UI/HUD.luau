@@ -29,16 +29,29 @@ local function cashLabel(): TextLabel
 	return (gui :: any).Cash.Amount
 end
 
-local function pulse(object: GuiObject)
+local FONT = Enum.Font.FredokaOne
+local STROKE_NORMAL = Color3.fromRGB(14, 12, 24)
+local STROKE_FULL = Color3.fromRGB(255, 80, 70)
+local STROKE_GOLD = Color3.fromRGB(255, 214, 90)
+local COIN_FLIGHT_SECONDS = 0.6 -- the counter starts counting as the first coins land
+local holdCountUntil = 0
+
+local function pulse(object: GuiObject, size: number?)
 	local scale = object:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 	scale.Parent = object
-	scale.Scale = 1.15
+	scale.Scale = size or 1.15
 	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 		:Play()
 end
 
--- Counts the shown cash up (or down) to the real value over 0.4 to 1.2 seconds.
+-- Counts the shown cash up (or down) to the real value over 0.4 to 1.2 seconds. After a
+-- sale it waits for the coins to reach the counter first.
 local function showCash()
+	local wait = holdCountUntil - os.clock()
+	if wait > 0 then
+		task.delay(wait, showCash)
+		return
+	end
 	local from, to = shownCash, State.cash
 	if countTween then
 		countTween:Cancel()
@@ -72,13 +85,30 @@ local function showBag()
 	}):Play()
 	bag.Count.Text = `{State.used}/{State.capacity}`
 	bag.Full.Visible = full
+	-- Red while full: frame outline and icon.
+	local stroke = bag:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		TweenService:Create(stroke, TweenInfo.new(0.2), { Color = if full then STROKE_FULL else STROKE_NORMAL }):Play()
+	end
+	local icon = bag:FindFirstChild("Icon")
+	if icon then
+		TweenService:Create(icon, TweenInfo.new(0.2), {
+			BackgroundColor3 = if full then STROKE_FULL else Color3.fromRGB(176, 120, 64),
+		}):Play()
+	end
 end
 
 -- BAG_FULL: bulge, red, one thunk.
 local function bagFull()
-	local bag = (gui :: any).Bag
+	local bag = (gui :: any).Bag :: GuiObject
 	showBag()
-	pulse(bag)
+	pulse(bag, 1.3)
+	-- A quick wiggle, as if the bag is bursting.
+	for i, angle in { -6, 5, -3, 0 } do
+		task.delay(i * 0.06, function()
+			bag.Rotation = angle
+		end)
+	end
 	SoundController.play("BAG_FULL")
 end
 
@@ -97,7 +127,7 @@ local function sellCoins(cash: number)
 		coin.Position = UDim2.fromOffset(start.X, start.Y)
 		coin.BackgroundColor3 = Color3.fromRGB(255, 205, 60)
 		coin.Text = "$"
-		coin.Font = Enum.Font.GothamBlack
+		coin.Font = FONT
 		coin.TextSize = 14
 		coin.TextColor3 = Color3.fromRGB(140, 90, 0)
 		coin.ZIndex = 10
@@ -118,12 +148,21 @@ local function sellCoins(cash: number)
 			fly:Play()
 			fly.Completed:Wait()
 			coin:Destroy()
+			if i == 1 then
+				local stroke = target:FindFirstChildOfClass("UIStroke")
+				if stroke then
+					stroke.Color = STROKE_GOLD
+					TweenService:Create(stroke, TweenInfo.new(0.8), { Color = STROKE_NORMAL }):Play()
+				end
+			end
+			pulse(target, 1.06 + math.min(i, 10) * 0.01)
 			if i == coins then
-				pulse(target)
+				pulse(target, 1.2)
 			end
 		end)
 	end
 	SoundController.play("SELL_COINS")
+	holdCountUntil = os.clock() + COIN_FLIGHT_SECONDS
 end
 
 function HUD.start(onBagPressed: () -> ())
@@ -134,7 +173,8 @@ function HUD.start(onBagPressed: () -> ())
 
 	State.changed:Connect(function(what)
 		if what == "cash" then
-			showCash()
+			-- A sale sends Sold right after the new cash; let it set the coin-flight hold first.
+			task.delay(0.05, showCash)
 		elseif what == "bag" then
 			showBag()
 		end

@@ -6,11 +6,13 @@ local TweenService = game:GetService("TweenService")
 
 local Swing = {}
 
--- Wind-up angle (radians forward-up) and sideways tilt for each of the 3 swings.
+-- The 3 swings: an overhead chop, a swing in from the right and one from the left.
+-- raise: how far the arm lifts (radians); tilt: arm swung sideways; twist: the upper body
+-- turns into the wind-up and back through the strike; lean: back on wind-up, forward on hit.
 local SWINGS = {
-	{ raise = 2.6, tilt = 0.0 },
-	{ raise = 2.2, tilt = 0.5 },
-	{ raise = 2.4, tilt = -0.4 },
+	{ raise = 2.9, tilt = 0.0, twist = 0.0, lean = 0.3 },
+	{ raise = 2.2, tilt = -0.75, twist = 0.45, lean = 0.2 },
+	{ raise = 2.4, tilt = 0.6, twist = -0.4, lean = 0.22 },
 }
 Swing.WIND_UP_SHARE = 0.45 -- of the swing time
 Swing.STRIKE_SHARE = 0.2 -- the hit lands at the end of the strike
@@ -18,6 +20,52 @@ Swing.STRIKE_SHARE = 0.2 -- the hit lands at the end of the strike
 local restC0: { [Motor6D]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
 local playing: { [Motor6D]: { Tween } } = setmetatable({}, { __mode = "k" }) :: any
 local turn: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- The R15 waist (absent on R6 characters, which then swing with the arm alone).
+local function waist(character: Model): Motor6D?
+	local torso = character:FindFirstChild("UpperTorso")
+	local joint = torso and torso:FindFirstChild("Waist")
+	return if joint and joint:IsA("Motor6D") then joint else nil
+end
+
+-- Tweens one joint through wind-up, strike and recover poses (relative to its rest pose).
+local function poseTweens(joint: Motor6D, seconds: number, upPose: CFrame, hitPose: CFrame): { Tween }
+	local previous = playing[joint]
+	if previous then
+		for _, tween in previous do
+			tween:Cancel()
+		end
+	end
+	local rest = restC0[joint]
+	if not rest then
+		rest = joint.C0
+		restC0[joint] = rest
+	end
+	local base = rest :: CFrame
+	local tweens = {
+		TweenService:Create(
+			joint,
+			TweenInfo.new(seconds * Swing.WIND_UP_SHARE, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ C0 = base * upPose }
+		),
+		TweenService:Create(
+			joint,
+			TweenInfo.new(seconds * Swing.STRIKE_SHARE, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ C0 = base * hitPose }
+		),
+		TweenService:Create(
+			joint,
+			TweenInfo.new(
+				seconds * (1 - Swing.WIND_UP_SHARE - Swing.STRIKE_SHARE),
+				Enum.EasingStyle.Quad,
+				Enum.EasingDirection.Out
+			),
+			{ C0 = base }
+		),
+	}
+	playing[joint] = tweens
+	return tweens
+end
 
 function Swing.shoulder(character: Model): Motor6D?
 	local arm = character:FindFirstChild("RightUpperArm")
@@ -42,51 +90,43 @@ function Swing.play(character: Model, seconds: number, onImpact: () -> ()): numb
 		return index
 	end
 
-	-- Stop a swing still playing; remember the resting pose the first time.
-	local previous = playing[joint]
-	if previous then
-		for _, tween in previous do
-			tween:Cancel()
-		end
-	end
-	local rest = restC0[joint]
-	if not rest then
-		rest = joint.C0
-		restC0[joint] = rest
-	end
-	local base = rest :: CFrame
-
-	local windUp = TweenService:Create(
+	local arm = poseTweens(
 		joint,
-		TweenInfo.new(seconds * Swing.WIND_UP_SHARE, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ C0 = base * CFrame.Angles(swing.raise, 0, swing.tilt) }
+		seconds,
+		CFrame.Angles(swing.raise, 0, swing.tilt),
+		CFrame.Angles(-0.35, 0, -swing.tilt * 0.4)
 	)
-	local strike = TweenService:Create(
-		joint,
-		TweenInfo.new(seconds * Swing.STRIKE_SHARE, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ C0 = base * CFrame.Angles(-0.3, 0, swing.tilt * 0.3) }
-	)
-	local recover = TweenService:Create(
-		joint,
-		TweenInfo.new(
-			seconds * (1 - Swing.WIND_UP_SHARE - Swing.STRIKE_SHARE),
-			Enum.EasingStyle.Quad,
-			Enum.EasingDirection.Out
-		),
-		{ C0 = base }
-	)
-	playing[joint] = { windUp, strike, recover }
+	local windUp, strike, recover = arm[1], arm[2], arm[3]
+	local body = waist(character)
+	local torso = if body
+		then poseTweens(
+			body,
+			seconds,
+			-- +X tips the upper body back (its top moves toward +Z, behind the character).
+			CFrame.Angles(swing.lean, swing.twist, 0),
+			CFrame.Angles(-swing.lean, -swing.twist * 0.6, 0)
+		)
+		else nil
 	windUp.Completed:Once(function(state)
 		if state == Enum.PlaybackState.Completed then
 			strike:Play()
+			if torso then
+				torso[2]:Play()
+			end
 		end
 	end)
 	strike.Completed:Once(function(state)
 		if state == Enum.PlaybackState.Completed then
 			onImpact()
 			recover:Play()
+			if torso then
+				torso[3]:Play()
+			end
 		end
 	end)
+	if torso then
+		torso[1]:Play()
+	end
 	windUp:Play()
 	return index
 end

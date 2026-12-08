@@ -1,21 +1,34 @@
 --!strict
--- Draws this player's personal rocks. They live only on this device, in workspace.MyRocks;
--- the server holds the real state and tells us when rocks spawn, take damage and break.
+-- Draws this player's personal nodes: ore outcrops and crystal clusters set into the cave's
+-- walls and floor. They live only on this device, in workspace.MyRocks; the server holds the
+-- real state and tells us when nodes spawn, take damage and break. Models per cave come from
+-- Config.Looks through NodeModels, so every cave uses this code unchanged.
 --
--- Effects: HIT_ROCK (chips, shake), ROCK_HEALTH (bar), ROCK_CRACK (75/50/25%), ROCK_BREAK
--- (chunks and dust), ROCK_RESPAWN (rises from the floor), SPARKLE_ROCK (twinkles).
+-- Effects (docs/gdd/03-game-feel.md): HIT_ROCK (chips, sparks, shake, pitch-varied crack),
+-- ROCK_HEALTH (bar), ROCK_CRACK (crack lines at 75/50/25%), ROCK_BREAK (the outcrop crumbles
+-- out with dust and leaves a dark hollow), ROCK_RESPAWN (a node regrows out of a hollow),
+-- SPARKLE_ROCK (twinkles).
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local NodeModels = require(script.Parent.NodeModels)
 local SoundController = require(script.Parent.SoundController)
+local State = require(script.Parent.State)
+
+type Look = typeof(Config.Looks.node(1))
 
 export type Rock = {
 	id: number,
-	part: BasePart,
-	position: Vector3, -- floor point the server uses for range checks
+	model: Model,
+	body: BasePart,
+	look: Look,
+	position: Vector3, -- surface point the server uses for range checks
+	normal: Vector3, -- out of the wall or floor
+	frame: CFrame,
 	hp: number,
 	maxHp: number,
 	sparkle: boolean,
@@ -28,46 +41,57 @@ local RockController = {
 	broken = Signal.new() :: Signal.Signal<number, Vector3>,
 }
 
-local ROCK_COLOR = Color3.fromRGB(122, 112, 100)
-local SPARKLE_COLOR = Color3.fromRGB(150, 160, 185)
 local BAR_HIDE_SECONDS = 2
+local HOLLOW_MAX_SECONDS = 15 -- a hollow fades by then even if its regrow message is lost
+local CRACK_COLOR = Color3.fromRGB(28, 22, 18)
 
 local folder: Folder
+local hollows: { [number]: Model } = {}
 local rng = Random.new()
 
-local function healthBar(part: BasePart): BillboardGui
+local function healthBar(rock: Rock)
+	local radius = rock.body.Size.X / 2
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Health"
-	gui.Size = UDim2.fromOffset(70, 8)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, part.Size.Y / 2 + 1.5, 0)
+	gui.Adornee = rock.body
+	gui.Size = UDim2.fromOffset(78, 12)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, radius + 1.4, 0) + rock.normal * 0.6
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 60
 	gui.Enabled = false
 	local back = Instance.new("Frame")
 	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+	back.BackgroundColor3 = Color3.fromRGB(20, 18, 24)
 	back.BorderSizePixel = 0
 	back.Parent = gui
 	Instance.new("UICorner", back).CornerRadius = UDim.new(1, 0)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255, 255, 255)
+	stroke.Transparency = 0.6
+	stroke.Thickness = 1.5
+	stroke.Parent = back
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(110, 220, 110)
+	fill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	fill.BorderSizePixel = 0
 	fill.Parent = back
 	Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
-	gui.Parent = part
-	return gui
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(Color3.fromRGB(120, 235, 120), Color3.fromRGB(60, 190, 90))
+	gradient.Rotation = 90
+	gradient.Parent = fill
+	gui.Parent = rock.body
 end
 
-local function sparkles(part: BasePart)
+local function sparkles(body: BasePart)
 	local attachment = Instance.new("Attachment")
-	attachment.Parent = part
+	attachment.Parent = body
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Color = ColorSequence.new(Color3.fromRGB(200, 230, 255))
-	emitter.Size = NumberSequence.new(0.4, 0)
-	emitter.Rate = 6
+	emitter.Color = ColorSequence.new(Color3.fromRGB(210, 235, 255))
+	emitter.Size = NumberSequence.new(0.45, 0)
+	emitter.Rate = 7
 	emitter.Lifetime = NumberRange.new(0.8, 1.4)
 	emitter.Speed = NumberRange.new(1, 2)
 	emitter.SpreadAngle = Vector2.new(180, 180)
@@ -75,113 +99,150 @@ local function sparkles(part: BasePart)
 	emitter.Parent = attachment
 end
 
-local function makePart(id: number, position: Vector3, sparkle: boolean): BasePart
-	local size = rng:NextNumber(3.6, 5)
-	local part = Instance.new("Part")
-	part.Name = `Rock{id}`
-	part.Shape = Enum.PartType.Ball
-	part.Size = Vector3.one * size -- balls are always round; sunk 10% into the floor below
-	part.Material = Enum.Material.Slate
-	part.Color = if sparkle then SPARKLE_COLOR else ROCK_COLOR
-	part.Anchored = true
-	part.CanCollide = true
-	part.CastShadow = true
-	part.CFrame = CFrame.new(position + Vector3.new(0, size * 0.4, 0))
-		* CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
-	part:SetAttribute("NodeId", id)
-	healthBar(part)
-	if sparkle then
-		sparkles(part)
+-- A burst of small particles at a point (sparks, dust).
+local function emitAt(position: Vector3, props: { [string]: any }, amount: number, lifetime: number)
+	local spot = Instance.new("Attachment")
+	spot.WorldPosition = position
+	spot.Parent = workspace.Terrain
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	local target = emitter :: any
+	for key, value in props do
+		target[key] = value
 	end
-	return part
+	emitter.Parent = spot
+	emitter:Emit(amount)
+	Debris:AddItem(spot, lifetime)
+	return spot
+end
+
+local function sparks(position: Vector3, color: Color3, out: Vector3)
+	local spot = emitAt(position, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(color),
+		LightEmission = 1,
+		Size = NumberSequence.new(0.35, 0),
+		Lifetime = NumberRange.new(0.15, 0.3),
+		Speed = NumberRange.new(10, 18),
+		SpreadAngle = Vector2.new(60, 60),
+	}, 9, 2)
+	spot.WorldCFrame = CFrame.lookAt(position, position + out) * CFrame.Angles(-math.pi / 2, 0, 0)
+	return spot
+end
+
+local function dust(position: Vector3, color: Color3, amount: number)
+	emitAt(position, {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35)),
+		Transparency = NumberSequence.new(0.35, 1),
+		Size = NumberSequence.new(1.5, 4.5),
+		Lifetime = NumberRange.new(0.5, 1),
+		Speed = NumberRange.new(4, 9),
+		SpreadAngle = Vector2.new(180, 180),
+		Drag = 3,
+	}, amount, 1.5)
+end
+
+-- Rock chips thrown out along `out`, falling and fading.
+local function chips(position: Vector3, color: Color3, out: Vector3, count: number, speed: number, size: number)
+	for _ = 1, count do
+		local chip = Instance.new("Part")
+		chip.Size = Vector3.new(rng:NextNumber(0.6, 1), rng:NextNumber(0.5, 0.9), rng:NextNumber(0.6, 1)) * size
+		chip.Color = color:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.2))
+		chip.Material = Enum.Material.Rock
+		chip.CanCollide = false
+		chip.CanQuery = false
+		chip.CanTouch = false
+		chip.CFrame = CFrame.new(position) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
+		local scatter = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(0.2, 1), rng:NextNumber(-1, 1))
+		chip.AssemblyLinearVelocity = (out * 1.2 + scatter).Unit * speed * rng:NextNumber(0.7, 1.1)
+		chip.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), 0)
+		chip.Parent = workspace
+		TweenService:Create(chip, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(chip, 0.7)
+	end
 end
 
 local function spawnRock(data: any, animate: boolean)
 	if RockController.rocks[data.id] then
 		return
 	end
-	local part = makePart(data.id, data.position, data.sparkle)
+	local look = Config.Looks.node(data.cave)
+	local seeded = Random.new(data.id * 7919 + data.cave)
+	local normal: Vector3 = if typeof(data.normal) == "Vector3" then data.normal else Vector3.yAxis
+	local frame = NodeModels.surfaceFrame(data.position, normal, seeded:NextNumber(0, math.pi * 2))
+	local model, body = NodeModels.build(NodeModels.pick(look, seeded), look, seeded, frame)
+	model.Name = `Node{data.id}`
+	model:SetAttribute("NodeId", data.id)
 	local rock: Rock = {
 		id = data.id,
-		part = part,
+		model = model,
+		body = body,
+		look = look,
 		position = data.position,
+		normal = normal,
+		frame = frame,
 		hp = data.hp,
 		maxHp = data.maxHp,
 		sparkle = data.sparkle,
 		crackStage = 0,
 		lastHit = 0,
 	}
+	healthBar(rock)
+	if data.sparkle then
+		sparkles(body)
+	end
 	RockController.rocks[data.id] = rock
+
+	-- The hollow this node regrows for fades away.
+	local old = data.replaces and hollows[data.replaces]
+	if old then
+		hollows[data.replaces] = nil
+		for _, p in old:GetChildren() do
+			TweenService:Create(p, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+		end
+		Debris:AddItem(old, 0.7)
+	end
+
 	if animate then
-		-- ROCK_RESPAWN: rise out of the floor with a dust ring.
-		local target = part.CFrame
-		part.CFrame = target - Vector3.new(0, part.Size.Y, 0)
-		part.Parent = folder
-		TweenService
-			:Create(part, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CFrame = target })
-			:Play()
-		SoundController.play("ROCK_RESPAWN", { at = part })
+		-- ROCK_RESPAWN: the node regrows out of the surface with a puff of dust.
+		model:ScaleTo(0.05)
+		model.Parent = folder
+		local scale = Instance.new("NumberValue")
+		scale.Value = 0.05
+		scale.Changed:Connect(function(value)
+			if model.Parent then
+				model:ScaleTo(math.max(value, 0.05))
+			end
+		end)
+		local grow = TweenService:Create(
+			scale,
+			TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Value = 1 }
+		)
+		grow:Play()
+		grow.Completed:Once(function()
+			scale:Destroy()
+		end)
+		dust(data.position + normal * 0.5, look.rock, 6)
+		SoundController.play("ROCK_RESPAWN", { at = body })
 	else
-		part.Parent = folder
+		model.Parent = folder
 	end
-end
-
-local function chips(position: Vector3, color: Color3, count: number, speed: number, size: number)
-	for _ = 1, count do
-		local chip = Instance.new("Part")
-		chip.Size = Vector3.one * rng:NextNumber(size * 0.6, size)
-		chip.Color = color
-		chip.Material = Enum.Material.Slate
-		chip.CanCollide = false
-		chip.CanQuery = false
-		chip.CanTouch = false
-		chip.CFrame = CFrame.new(position) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
-		chip.AssemblyLinearVelocity = Vector3.new(
-			rng:NextNumber(-1, 1),
-			rng:NextNumber(0.8, 1.5),
-			rng:NextNumber(-1, 1)
-		) * speed
-		chip.Parent = workspace
-		TweenService:Create(chip, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Transparency = 1,
-			Size = chip.Size * 0.3,
-		}):Play()
-		Debris:AddItem(chip, 0.6)
-	end
-end
-
-local function dust(position: Vector3, amount: number)
-	local holder = Instance.new("Part")
-	holder.Transparency = 1
-	holder.Anchored = true
-	holder.CanCollide = false
-	holder.CanQuery = false
-	holder.Size = Vector3.one
-	holder.Position = position
-	holder.Parent = workspace
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	emitter.Color = ColorSequence.new(Color3.fromRGB(190, 180, 165))
-	emitter.Transparency = NumberSequence.new(0.4, 1)
-	emitter.Size = NumberSequence.new(1.5, 4)
-	emitter.Lifetime = NumberRange.new(0.5, 0.9)
-	emitter.Speed = NumberRange.new(4, 8)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Enabled = false
-	emitter.Parent = holder
-	emitter:Emit(amount)
-	Debris:AddItem(holder, 1.2)
 end
 
 local function setBar(rock: Rock)
-	local gui = rock.part:FindFirstChild("Health") :: BillboardGui?
+	local gui = rock.body:FindFirstChild("Health") :: BillboardGui?
 	if not gui then
 		return
 	end
 	gui.Enabled = true
 	local fill = gui:FindFirstChild("Fill", true) :: Frame
-	TweenService:Create(fill, TweenInfo.new(0.15), { Size = UDim2.fromScale(math.max(rock.hp / rock.maxHp, 0), 1) })
-		:Play()
+	TweenService:Create(fill, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
+		Size = UDim2.fromScale(math.max(rock.hp / rock.maxHp, 0), 1),
+	}):Play()
 	local stamp = os.clock()
 	rock.lastHit = stamp
 	task.delay(BAR_HIDE_SECONDS, function()
@@ -191,42 +252,62 @@ local function setBar(rock: Rock)
 	end)
 end
 
--- A quick spray of sparks where the pickaxe struck.
-local function sparks(position: Vector3)
-	local spot = Instance.new("Attachment")
-	spot.WorldPosition = position
-	spot.Parent = workspace.Terrain
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 225, 150))
-	emitter.LightEmission = 1
-	emitter.Size = NumberSequence.new(0.3, 0)
-	emitter.Lifetime = NumberRange.new(0.15, 0.3)
-	emitter.Speed = NumberRange.new(10, 18)
-	emitter.SpreadAngle = Vector2.new(70, 70)
-	emitter.Enabled = false
-	emitter.Parent = spot
-	emitter:Emit(8)
-	Debris:AddItem(spot, 2) -- long enough for a hit sound played here to finish
+-- ROCK_CRACK: dark crack lines across the node's face; each stage adds more and longer ones.
+local function addCracks(rock: Rock, stage: number)
+	local body = rock.body
+	local radius = body.Size.X / 2
+	for _ = 1, stage do
+		local dir = (rock.normal * 1.2 + Vector3.new(
+			rng:NextNumber(-1, 1),
+			rng:NextNumber(-1, 1),
+			rng:NextNumber(-1, 1)
+		)).Unit
+		local at = body.Position + dir * radius * 0.97
+		local length = radius * (0.45 + stage * 0.15)
+		local angle = rng:NextNumber(0, math.pi)
+		-- Two segments with a kink read as a crack rather than a stick.
+		for segment = 0, 1 do
+			local crack = Instance.new("Part")
+			crack.Name = "Crack"
+			crack.Anchored = true
+			crack.CanCollide = false
+			crack.CanQuery = false
+			crack.CanTouch = false
+			crack.CastShadow = false
+			crack.Material = Enum.Material.SmoothPlastic
+			crack.Color = CRACK_COLOR
+			crack.Size = Vector3.new(length / 2, 0.13, 0.3)
+			local kink = if segment == 0
+				then 0
+				else rng:NextNumber(0.4, 0.8) * (if rng:NextNumber() < 0.5 then -1 else 1)
+			crack.CFrame = CFrame.lookAt(at, at + dir)
+				* CFrame.Angles(0, 0, angle + kink)
+				* CFrame.new((segment - 0.5) * length / 2, 0, 0)
+			crack.Parent = rock.model
+		end
+	end
+	body.Color = rock.look.rock:Lerp(Color3.new(0, 0, 0), stage * 0.1)
 end
 
--- The point on a rock's surface facing `from`.
-local function strikePoint(center: Vector3, radius: number, from: Vector3): Vector3
-	local toward = (from - center) * Vector3.new(1, 0, 1)
-	return center + (if toward.Magnitude > 0 then toward.Unit else Vector3.zero) * radius
+-- Throws chips and sparks off a node's face toward `from`; `sparkColor` from the pickaxe.
+local function strike(
+	center: Vector3,
+	radius: number,
+	normal: Vector3,
+	from: Vector3,
+	rockColor: Color3,
+	sparkColor: Color3
+)
+	local toward = from - center
+	local out = (normal + (if toward.Magnitude > 0 then toward.Unit else normal)).Unit
+	local face = center + out * radius * 0.9
+	chips(face, rockColor, out, 4, 14, 0.45)
+	sparks(face, sparkColor, out)
+	return face
 end
 
--- HIT_ROCK seen on someone else's rock: their rock is not drawn here, so the chips, sparks
--- and crack sound play in the air where it sits. `position` is the rock's floor point.
-function RockController.otherHitEffect(position: Vector3, sparkle: boolean, from: Vector3)
-	local face = strikePoint(position + Vector3.new(0, 2, 0), 2, from)
-	chips(face, if sparkle then SPARKLE_COLOR else ROCK_COLOR, 4, 14, 0.5)
-	sparks(face)
-	local spot = Instance.new("Attachment")
-	spot.WorldPosition = face
-	spot.Parent = workspace.Terrain
-	Debris:AddItem(spot, 2)
-	SoundController.play("HIT_ROCK", { at = spot, volume = 0.7 })
+local function mySparkColor(): Color3
+	return Config.Looks.pickaxe(State.pickaxe or Config.Pickaxes.starting).hitSparks
 end
 
 -- HIT_ROCK: played the moment the pickaxe lands, before the server answers.
@@ -235,22 +316,37 @@ function RockController.hitEffect(id: number, from: Vector3)
 	if not rock then
 		return
 	end
-	local part = rock.part
-	local face = strikePoint(part.Position, part.Size.X * 0.45, from)
-	chips(face, part.Color, 4, 14, 0.5)
-	sparks(face)
-	SoundController.play("HIT_ROCK", { at = part })
-	local base = part.CFrame
-	local shake =
-		TweenService:Create(part, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 1, true), {
-			CFrame = base * CFrame.new(rng:NextNumber(-0.25, 0.25), 0, rng:NextNumber(-0.25, 0.25)),
-		})
-	shake:Play()
-	shake.Completed:Once(function()
-		if part.Parent then
-			part.CFrame = base
+	local body = rock.body
+	strike(body.Position, body.Size.X / 2, rock.normal, from, body.Color, mySparkColor())
+	SoundController.play("HIT_ROCK", { at = body, pitch = rng:NextNumber(0.9, 1.1) + rock.crackStage * 0.05 })
+	-- A short shake.
+	local model = rock.model
+	local offset = (Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * 0.2)
+	model:PivotTo(rock.frame + offset)
+	task.delay(0.05, function()
+		if model.Parent then
+			model:PivotTo(rock.frame - offset * 0.5)
+			task.delay(0.04, function()
+				if model.Parent then
+					model:PivotTo(rock.frame)
+				end
+			end)
 		end
 	end)
+end
+
+-- HIT_ROCK seen on someone else's node: it is not drawn here, so the chips, sparks and crack
+-- sound play in the air where it sits.
+function RockController.otherHitEffect(position: Vector3, sparkle: boolean, from: Vector3, normal: Vector3?)
+	local n = normal or Vector3.yAxis
+	local look = Config.Looks.node(1)
+	local color = if sparkle then look.crystal else look.rock
+	local face = strike(position + n * 1.2, 1.4, n, from, color, Config.Looks.pickaxe("").hitSparks)
+	local spot = Instance.new("Attachment")
+	spot.WorldPosition = face
+	spot.Parent = workspace.Terrain
+	Debris:AddItem(spot, 2)
+	SoundController.play("HIT_ROCK", { at = spot, volume = 0.7, pitch = rng:NextNumber(0.9, 1.1) })
 end
 
 local function onDamaged(id: number, hp: number, maxHp: number)
@@ -260,14 +356,11 @@ local function onDamaged(id: number, hp: number, maxHp: number)
 	end
 	rock.hp, rock.maxHp = hp, maxHp
 	setBar(rock)
-	-- ROCK_CRACK: one stage at 75%, 50% and 25%, darker and a little smaller each time.
 	local stage = if hp <= maxHp * 0.25 then 3 elseif hp <= maxHp * 0.5 then 2 elseif hp <= maxHp * 0.75 then 1 else 0
 	if stage > rock.crackStage then
+		addCracks(rock, stage - rock.crackStage)
 		rock.crackStage = stage
-		local base = if rock.sparkle then SPARKLE_COLOR else ROCK_COLOR
-		rock.part.Color = base:Lerp(Color3.new(0.1, 0.09, 0.08), stage * 0.18)
-		rock.part.Material = if stage >= 2 then Enum.Material.Cobblestone else Enum.Material.Slate
-		SoundController.play("ROCK_CRACK", { at = rock.part, pitch = 1 + stage * 0.08 })
+		SoundController.play("ROCK_CRACK", { at = rock.body, pitch = 1 + stage * 0.08 })
 	end
 end
 
@@ -277,28 +370,40 @@ local function onBroken(id: number)
 		return
 	end
 	RockController.rocks[id] = nil
-	local part = rock.part
-	local position = part.Position
-	-- ROCK_BREAK: chunks fly out and fade, dust puffs.
-	chips(position, part.Color, 7, 22, 1.4)
-	dust(position, 14)
-	SoundController.play("ROCK_BREAK", { at = part })
-	part.Transparency = 1
-	part.CanCollide = false
-	part.CanQuery = false
-	for _, child in part:GetChildren() do
-		if not child:IsA("Sound") then
-			child:Destroy()
+	local body = rock.body
+	local center = body.Position
+	local size = body.Size.X
+	-- ROCK_BREAK: the outcrop crumbles out of the surface in chunks, with a dust puff.
+	chips(center, rock.look.rock, rock.normal, 9, 20, 1.1)
+	dust(center, rock.look.rock, 16)
+	local sound = Instance.new("Attachment")
+	sound.WorldPosition = center
+	sound.Parent = workspace.Terrain
+	Debris:AddItem(sound, 3)
+	SoundController.play("ROCK_BREAK", { at = sound, pitch = rng:NextNumber(0.92, 1.08) })
+	rock.model:Destroy()
+
+	-- The dark hollow stays until this node's replacement regrows (somewhere in the layer).
+	local hollow = NodeModels.hollow(rock.look, rock.frame, size)
+	hollow.Parent = folder
+	hollows[id] = hollow
+	task.delay(HOLLOW_MAX_SECONDS, function()
+		if hollows[id] == hollow then
+			hollows[id] = nil
+			hollow:Destroy()
 		end
-	end
-	Debris:AddItem(part, 2)
-	RockController.broken:Fire(id, position)
+	end)
+	RockController.broken:Fire(id, center)
 end
 
--- The rock under a raycast hit, if it is one of ours.
+-- The node under a raycast hit, if it is one of ours.
 function RockController.fromPart(part: Instance?): Rock?
-	if part and part.Parent == folder then
-		local id = part:GetAttribute("NodeId")
+	local current = part
+	while current and current.Parent ~= folder do
+		current = current.Parent
+	end
+	if current then
+		local id = current:GetAttribute("NodeId")
 		return if type(id) == "number" then RockController.rocks[id] else nil
 	end
 	return nil
@@ -315,6 +420,17 @@ function RockController.nearest(position: Vector3, maxDistance: number): Rock?
 	return best
 end
 
+-- Where to stand to mine a node: in front of a wall node, or beside a floor node on the
+-- side you are coming from.
+function RockController.standPoint(rock: Rock, from: Vector3): Vector3
+	local flat = rock.normal * Vector3.new(1, 0, 1)
+	if flat.Magnitude > 0.5 then
+		return rock.position + flat.Unit * 3.5
+	end
+	local away = (from - rock.position) * Vector3.new(1, 0, 1)
+	return rock.position + (if away.Magnitude > 0 then away.Unit * 4.5 else Vector3.zero)
+end
+
 function RockController.folder(): Folder
 	return folder
 end
@@ -325,7 +441,7 @@ function RockController.start()
 	folder.Parent = workspace
 
 	Net.listen("NodesSpawned", function(list)
-		-- Rocks sent at join appear in place; respawns rise out of the floor.
+		-- Nodes sent at join appear in place; respawns regrow out of the surface.
 		local animate = next(RockController.rocks) ~= nil
 		for _, data in list do
 			spawnRock(data, animate)

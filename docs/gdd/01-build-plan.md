@@ -270,7 +270,7 @@ Gem Rush and Guardian wake-ups are per server, decided by that server.
 - **Server size:** 12 players (Max Players 12), private servers too. Guardian wake meters, friend luck and party sizes assume this.
 - **Rocks are per player.** NodeService keeps each player's rocks as data on the server (id, spawn point, HP, tier rolled at break, respawn time) and sends each player only their own list. The client builds and removes those rock models; other players' rocks are never drawn on your screen.
 - **Seeing others:** you see other players, their swing animation and sound, the chips and sparks where they hit, and their gem reveals, just not their rocks.
-- **Spawn points:** each layer has a fixed set of spawn points shared by everyone; each player's rocks are drawn from it independently, so players spread across the layer.
+- **Spawn points:** each layer has a fixed set of spawn points on its wall and floor surfaces, shared by everyone (a marker's position is the surface point and its up direction points out of the surface); each player's nodes are drawn from it independently, so players spread across the layer. Node models are chosen per cave from config, so a new cave needs only its map and its node models.
 - **Checks:** the server accepts a hit only on the player's own rock, within 12 studs of it, and within the swing rate limit.
 - **Performance:** StreamingEnabled on, so a phone only loads the area around the player. Budget: at most 60 of your own rocks loaded, and 60 FPS on a mid-range phone with 12 players in one cave.
 
@@ -321,7 +321,7 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 ### 2. Core mining loop
 
-- Placeholder Sunlit Quarry: open pit, about 40 personal rocks per player, 5 to 10 second respawns. Rocks exist only on their owner's client (Servers and personal rocks).
+- Placeholder Sunlit Quarry: a sunlit quarry face with ledges, pillars and shallow tunnels; about 40 personal nodes per player set into the walls and floor as ore outcrops and crystal clusters, 5 to 10 second respawns. Rocks exist only on their owner's client (Servers and personal rocks).
 - InputController: hold to mine on all devices, tap to move on mobile.
 - NodeService and RollService: break, tier roll with pity, gem roll; size, quality and mutation return defaults for now.
 - Backpack, sell cart and Appraiser selling; HUD with cash and backpack bar; gem pop-out with tier colour; Epic-and-up glow.

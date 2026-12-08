@@ -3,8 +3,8 @@
 > Exported from the design doc as plain text (tables are column-aligned).
 
 ```text
-Mining is luck first. Every rock looks like an ordinary rock, and what is inside is rolled only
-when it breaks, so nobody can tell where the best gem is. Players never have to clear a
+Mining is luck first. Every rock in a cave looks like an ordinary rock, and what is inside is
+rolled only when it breaks, so nobody can tell where the best gem is. Players never have to clear a
 cave: rocks respawn endlessly, and progress comes from earning cash and buying the
 next cave. The player's choices are about improving their chances: finding lucky spots,
 picking gear and perks, and playing the right events.
@@ -39,6 +39,25 @@ new tier with your current luck.
 Players at any depth share the mine, so a new player and a friend deep in Cave 8 can
 mine near each other; each gate is open or sealed per player. Each Roblox friend playing
 in your server, in any cave, adds +3% luck (up to 3 friends).
+
+Mining the cave walls
+Players mine the cave itself, not boulders sitting in the open. Every node is set into a
+wall or the floor: an ore outcrop bulging out of the rock face, or a crystal cluster
+growing out of it. Walls and floors carry most nodes; pillars and tunnel sides carry
+the rest, so walking along a wall is the natural way to mine.
+    Every cave works the same way. Each layer's map marks spawn points on its wall and
+    floor surfaces, and each cave names its own node models (outcrops, crystal
+    clusters, ice, magma and so on). A new cave needs only its map and its node
+    models; the mining rules never change.
+    The model is only a look. An outcrop and a crystal cluster in the same cave roll
+    the same way, so nobody can read what a node holds from its shape.
+    When a node breaks, the outcrop crumbles out of the surface in chunks with a puff
+    of dust and leaves a dark hollow. Its replacement regrows out of the surface
+    somewhere else in the layer 5 to 10 seconds later, and the old hollow fades as it
+    does.
+    You stand in front of a wall node, or beside a floor node, to mine it. Holding on a
+    node walks you there; holding on the ground near nodes mines the nearest one.
+    Other players see your swings, chips and finds, never your nodes.
 
 Places worth choosing
 

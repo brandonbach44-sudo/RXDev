@@ -7,7 +7,10 @@
 -- a swing's worth of time has passed since your last hit, and your backpack is not full.
 -- Broken rocks respawn on another free spawn point after 5 to 10 seconds.
 --
--- Spawn points: workspace.World.Caves.Cave<N>.Layer<L>.RockSpawns (parts built in Studio).
+-- Spawn points: workspace.World.Caves.Cave<N>.Layer<L>.NodeSpawns, thin invisible parts built
+-- in Studio flush with a wall or floor. A marker's position is the surface point and its
+-- UpVector the outward surface normal, so nodes sit in walls and floors alike. Every cave
+-- uses the same code; it only needs its own map, markers and node looks (Config.Looks).
 --
 -- Accepted hits and finds are relayed to other players within othersSeeStuds, so they see
 -- you swing and see your gem reveals (never your rocks).
@@ -29,7 +32,7 @@ type Node = Field.Node
 -- Lets a hit through slightly early, so network jitter never eats a fair swing.
 local SWING_TOLERANCE = 0.75
 
-type Layer = { cave: number, layer: number, points: { Vector3 } }
+type Layer = { cave: number, layer: number, points: { Vector3 }, normals: { Vector3 } }
 type PlayerState = {
 	fields: { [string]: { field: Field.Field, layer: Layer } },
 	owner: { [number]: string }, -- nodeId -> field key
@@ -58,26 +61,28 @@ local function loadLayers()
 		end
 		for _, layerFolder in caveFolder:GetChildren() do
 			local layer = tonumber(string.match(layerFolder.Name, "^Layer(%d+)$"))
-			local spawns = layerFolder:FindFirstChild("RockSpawns")
+			local spawns = layerFolder:FindFirstChild("NodeSpawns")
 			if layer and spawns then
-				local points = {}
+				local points, normals = {}, {}
 				for _, marker in spawns:GetChildren() do
 					if marker:IsA("BasePart") then
-						-- Rocks sit on the floor: the marker is 1 stud tall and centred 0.5 up.
-						table.insert(points, marker.Position - Vector3.new(0, marker.Size.Y / 2, 0))
+						table.insert(points, marker.Position)
+						table.insert(normals, marker.CFrame.UpVector)
 					end
 				end
-				layers[layerKey(cave, layer)] = { cave = cave, layer = layer, points = points }
+				layers[layerKey(cave, layer)] = { cave = cave, layer = layer, points = points, normals = normals }
 			end
 		end
 	end
 end
 
--- What the client needs to draw a rock.
-local function view(node: Node, layer: Layer)
+-- What the client needs to draw a node. `replaces` is the broken node this one regrows for.
+local function view(node: Node, layer: Layer, replaces: number?)
 	return {
 		id = node.id,
 		position = node.position,
+		normal = layer.normals[node.point],
+		replaces = replaces,
 		hp = node.hp,
 		maxHp = node.maxHp,
 		sparkle = node.sparkle,
@@ -131,7 +136,7 @@ function NodeService.nodesOf(player: Player): { any }
 	return out
 end
 
-local function respawnLater(player: Player, key: string, avoidPoint: number)
+local function respawnLater(player: Player, key: string, avoidPoint: number, brokenId: number)
 	task.delay(rng:NextNumber(Config.Economy.rockRespawnSeconds.min, Config.Economy.rockRespawnSeconds.max), function()
 		local state = states[player]
 		local entry = state and state.fields[key]
@@ -141,7 +146,7 @@ local function respawnLater(player: Player, key: string, avoidPoint: number)
 		local node = entry.field:spawnOne(avoidPoint)
 		if node then
 			state.owner[node.id] = key
-			Net.fire("NodesSpawned", player, { view(node, entry.layer) })
+			Net.fire("NodesSpawned", player, { view(node, entry.layer, brokenId) })
 		end
 	end)
 end
@@ -193,7 +198,8 @@ function NodeService.hit(player: Player, nodeId: number): string?
 	state.lastHit = now
 	local damaged, broke = entry.field:damage(nodeId, StatService.get(player, "power") or 1)
 	local hitNode = damaged :: Node
-	showOthers("OtherHit", player, hitNode.position, hitNode.sparkle, swing)
+	local normal = entry.layer.normals[hitNode.point]
+	showOthers("OtherHit", player, hitNode.position, hitNode.sparkle, swing, normal)
 	if not broke then
 		Net.fire("NodeDamaged", player, nodeId, hitNode.hp, hitNode.maxHp)
 		return nil
@@ -211,10 +217,11 @@ function NodeService.hit(player: Player, nodeId: number): string?
 		local message = table.clone(find) :: any
 		message.nodeId = nodeId
 		message.position = hitNode.position
+		message.normal = normal
 		Net.fire("GemFound", player, message)
-		showOthers("OtherFound", player, hitNode.position, { key = find.key, level = find.level })
+		showOthers("OtherFound", player, hitNode.position, { key = find.key, level = find.level, normal = normal })
 	end
-	respawnLater(player, key, hitNode.point)
+	respawnLater(player, key, hitNode.point, nodeId)
 	return nil
 end
 

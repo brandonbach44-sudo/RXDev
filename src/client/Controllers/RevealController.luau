@@ -50,7 +50,7 @@ local function label(gem: BasePart, tier: any, name: string, level: number, find
 	badge.Size = UDim2.fromOffset(22, 22)
 	badge.BackgroundColor3 = tier.color
 	badge.Text = tier.badge
-	badge.Font = Enum.Font.GothamBlack
+	badge.Font = Enum.Font.FredokaOne
 	badge.TextSize = 15
 	badge.TextColor3 = Color3.new(0.08, 0.08, 0.08)
 	badge.Parent = row
@@ -61,7 +61,7 @@ local function label(gem: BasePart, tier: any, name: string, level: number, find
 	text.Size = UDim2.fromOffset(0, 24)
 	text.BackgroundTransparency = 1
 	text.Text = if finder then `{finder}: {tier.name} · {name}` else `{tier.name} · {name}`
-	text.Font = Enum.Font.GothamBold
+	text.Font = Enum.Font.FredokaOne
 	text.TextSize = if level >= 2 then 18 else 15
 	text.TextColor3 = tier.color
 	text.TextStrokeTransparency = 0.3
@@ -81,7 +81,7 @@ local function popText(at: BasePart, text: string, color: Color3, size: number, 
 	textLabel.Size = UDim2.fromScale(1, 1)
 	textLabel.BackgroundTransparency = 1
 	textLabel.Text = text
-	textLabel.Font = Enum.Font.GothamBlack
+	textLabel.Font = Enum.Font.FredokaOne
 	textLabel.TextSize = size
 	textLabel.TextColor3 = color
 	textLabel.TextStrokeTransparency = 0.2
@@ -164,7 +164,10 @@ local function reveal(find: any, owner: Player?)
 	end
 	local shown = info.disguise or info.tier -- a Fool's gem pretends until it cracks
 	local level = math.clamp(find.level or 0, 0, 6)
-	local origin = find.position + Vector3.new(0, 2, 0)
+	local normal: Vector3 = if typeof(find.normal) == "Vector3" then find.normal else Vector3.yAxis
+	local outward = normal * Vector3.new(1, 0, 1) -- wall nodes throw the gem out into the room
+	outward = if outward.Magnitude > 0.3 then outward.Unit else Vector3.zero
+	local origin = find.position + normal * 1.5 + Vector3.new(0, 0.5, 0)
 
 	local gem = Instance.new("Part")
 	gem.Name = "FoundGem"
@@ -229,9 +232,17 @@ local function reveal(find: any, owner: Player?)
 
 	-- GEM_POP: arc out and land beside the rock, then bob.
 	local side = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
-	local landing = find.position
-		+ (if side.Magnitude > 0 then side.Unit * 2.5 else Vector3.zero)
-		+ Vector3.new(0, 1.2, 0)
+	side = if side.Magnitude > 0 then side.Unit else Vector3.xAxis
+	local throw = if outward.Magnitude > 0 then (outward * 3.2 + side * 1.2) else side * 2.8
+	-- Land on the floor in front of a wall node, or beside a floor node.
+	local above = Vector3.new(find.position.X + throw.X, find.position.Y + 3, find.position.Z + throw.Z)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances =
+		{ gem, workspace:FindFirstChild("MyRocks") :: Instance, player.Character :: Instance }
+	local ground = workspace:Raycast(above, Vector3.new(0, -14, 0), params)
+	local floorY = if ground then ground.Position.Y else find.position.Y
+	local landing = Vector3.new(above.X, floorY + 1.2, above.Z)
 	local arc = TweenService:Create(gem, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		CFrame = CFrame.new(landing + Vector3.new(0, 1.5, 0)),
 	})
@@ -278,7 +289,7 @@ function RevealController.start()
 	end)
 	Net.listen("OtherFound", function(owner: Player, position: Vector3, find)
 		if typeof(owner) == "Instance" and owner:IsA("Player") then
-			task.spawn(reveal, { key = find.key, level = find.level, position = position }, owner)
+			task.spawn(reveal, { key = find.key, level = find.level, position = position, normal = find.normal }, owner)
 		end
 	end)
 end

@@ -88,11 +88,7 @@ local function step()
 	if humanoid and root and os.clock() - lastMoveOrder > MOVE_REFRESH_SECONDS then
 		lastMoveOrder = os.clock()
 		walkingToRock = true
-		-- Stop just short of the rock, on the side we are coming from.
-		local offset = root.Position - rock.position
-		offset = Vector3.new(offset.X, 0, offset.Z)
-		local stand = rock.position + (if offset.Magnitude > 0 then offset.Unit * 5 else Vector3.zero)
-		humanoid:MoveTo(stand)
+		humanoid:MoveTo(RockController.standPoint(rock, root.Position))
 	end
 end
 

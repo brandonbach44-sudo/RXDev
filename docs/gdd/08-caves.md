@@ -23,6 +23,8 @@ Players move to a new cave by buying it with cash, nothing else. A weaker pickax
 
 ## World layout and travel
 
+Every cave is mined at its walls: rock faces, ledges, pillars and tunnels, with nodes set into the walls and floor rather than standing in the open. Each layer's map carries spawn points on its wall and floor surfaces, and each cave has its own node models (Mining tab).
+
 The mine is one linear journey downward. The mine entrance in Gem Plaza leads into Cave 1, and the far end of every cave holds a sealed **cave gate**. Paying the gate's price opens a tunnel down into the next cave, and that tunnel stays open forever. Players can always walk back up through every cave they have opened.
 
 ```
@@ -59,7 +61,7 @@ Each tier has a base chance per break, shown as "1 in X" at luck x1. Luck shrink
 
 | Cave | Look | Mechanic | Special node | Secret | Guardian |
 | --- | --- | --- | --- | --- | --- |
-| 1 Sunlit Quarry | Open-air pit, sunlight, scaffolding | Tutorial; arrows guide the first sell and upgrade | Shiny node: guaranteed Uncommon or better | Room behind the waterfall with a free daily chest | Rock Crab, a slow tutorial boss |
+| 1 Sunlit Quarry | Sunlit quarry face cut in stepped ledges, rock pillars, shallow timbered tunnels, scaffolding | Tutorial; arrows guide the first sell and upgrade | Shiny node: guaranteed Uncommon or better | Room behind the waterfall with a free daily chest | Rock Crab, a slow tutorial boss |
 | 2 Mossy Tunnels | Green moss, roots, dripping water | Fool's gems start; the Appraiser opens a stall at the entrance | Mossy node: double XP | Talking mushroom asks riddles; right answers give luck potions | Moss Golem |
 | 3 Crystal Caverns | Glowing crystals, echoing chimes | Geode nodes give 3 rolls in one break | Geode | Hit five singing crystals in the right note order to open the Prism Chamber | Crystal Spider Queen |
 | 4 Magma Veins | Lava rivers, red light, ash | Heat meter slows you; cool pools reset it | Lava node: x2 value, burns gloves without heat gear | Minecart track over the lava to a hidden obsidian altar | Magma Worm |
@@ -74,7 +76,7 @@ Each tier has a base chance per break, shown as "1 in X" at luck x1. Luck shrink
 
 ## Size and exploration
 
-Caves are big, hand-built places that take hours to know well, but players never need to clear them. Rocks are spread through every tunnel and respawn endlessly, and the odds are the same everywhere apart from veins, sparkle rocks and pockets. So the reason to explore is not better rocks: it is discoveries, secrets, story and rewards.
+Caves are big, hand-built places that take hours to know well, but players never need to clear them. Nodes are set into the walls and floors of every tunnel (Mining tab, "Mining the cave walls") and respawn endlessly, and the odds are the same everywhere apart from veins, sparkle rocks and pockets. So the reason to explore is not better rocks: it is discoveries, secrets, story and rewards.
 
 ### Size targets
 

@@ -13,6 +13,7 @@ local State = {
 	used = 0,
 	capacity = 0,
 	stats = {} :: { [string]: any },
+	pickaxe = nil :: string?, -- equipped pickaxe id (colours the hit sparks)
 	-- Fires with the part that changed: "cash", "bag" or "stats".
 	changed = Signal.new() :: Signal.Signal<string>,
 }
@@ -54,6 +55,7 @@ function State.start()
 			local profile = Net.invoke("GetProfile")
 			if profile then
 				State.cash = profile.currency.cash
+				State.pickaxe = profile.pickaxes.equipped
 				State.changed:Fire("cash")
 				local bag, used, capacity = Net.invoke("GetBag")
 				if bag then
