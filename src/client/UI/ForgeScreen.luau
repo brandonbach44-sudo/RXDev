@@ -167,9 +167,15 @@ local function drawPickaxes(progress: { [string]: any })
 	local maxLevel = Config.Pickaxes.upgrade.maxLevel
 
 	-- Upgrade card for the equipped pickaxe: level, power now and after, cost.
-	local card, info = row(1, `{equipped.name}  ·  Level {level}/{maxLevel}`, "", 74)
+	local cardTitle = if Config.Pickaxes.canUpgrade(equipped.id)
+		then `{equipped.name}  ·  Level {level}/{maxLevel}`
+		else equipped.name
+	local card, info = row(1, cardTitle, "", 74)
 	card.BackgroundColor3 = Color3.fromRGB(60, 48, 30)
-	if level < maxLevel then
+	if not Config.Pickaxes.canUpgrade(equipped.id) then
+		info.Text = `{pickaxeStats(equipped, 0)} · Buy a Stone Pickaxe to start upgrading`
+		info.TextColor3 = Widgets.GOLD
+	elseif level < maxLevel then
 		local nowPower = equipped.power * (1 + Config.Pickaxes.upgrade.powerPerLevel * level)
 		local nextPower = equipped.power * (1 + Config.Pickaxes.upgrade.powerPerLevel * (level + 1))
 		local maxNote = if level + 1 == maxLevel then " · +1 Hardness at MAX" else ""

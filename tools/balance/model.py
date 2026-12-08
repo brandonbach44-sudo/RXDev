@@ -41,6 +41,19 @@ PICKS = [
     ("Dragonbone", 750, 1.75), ("Voidsteel", 2000, 3.0), ("Starforged", 5000, 5.0),
 ]
 REC_PICK = [0, 1, 2, 3, 4, 4, 5, 5, 6, 7, 8, 9]  # recommended pickaxe index per cave
+# Pickaxe upgrades: +10% power per level, level n costs 2% of the pickaxe's price times n,
+# +1 hardness at level 10. The Wooden pickaxe (index 0) cannot be upgraded: it is free, so its
+# upgrades would cost nothing, and a level-10 Wooden would match Stone's hardness.
+UPGRADE_MAX_LEVEL = 10
+UPGRADE_COST_SHARE = 0.02
+UPGRADABLE_FROM = 1  # first pickaxe index that has upgrade levels (Stone)
+
+
+def upgrade_cost(pick_price, pick_idx, level):
+    """Cash for upgrade level `level` (1-10), or None if this pickaxe has no upgrades."""
+    if pick_idx < UPGRADABLE_FROM:
+        return None
+    return pick_price * UPGRADE_COST_SHARE * level
 # Rock HP on layer 1: 4 hits for the recommended pickaxe at level 0
 CAVE_HP = [4 * PICKS[REC_PICK[c]][1] for c in range(12)]
 

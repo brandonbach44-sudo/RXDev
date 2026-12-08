@@ -175,7 +175,7 @@ Quality base chances: Cracked 10%, Flawed 15%, Standard 55.48%, Polished 13%, Ra
 - One swing every 0.5 seconds, faster with gloves and Miner perks; Miner's Frenzy doubles it.
 - A layer 1 rock has 4 times the power of the cave's recommended pickaxe: 4 hits (2 seconds) at level 0, 3 hits at level 5, 2 hits (1 second) at level 10. Deeper layers double rock health per layer.
 - One pickaxe tier too weak takes about 2.5 times as many hits, so it is possible but slow.
-- Pickaxe upgrades: +10% power per level; level n costs 2% of the pickaxe's price times n.
+- Pickaxe upgrades: +10% power per level; level n costs 2% of the pickaxe's price times n. The free Wooden pickaxe cannot be upgraded, so upgrading starts with Stone.
 
 | Cave | Rock health | Recommended pickaxe (power) |
 | --- | --- | --- |

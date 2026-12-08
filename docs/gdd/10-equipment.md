@@ -4,7 +4,7 @@ A player wears seven kinds of gear: pickaxe, helmet, backpack, gloves, boots, ch
 
 ## Pickaxes
 
-The ten main pickaxes match the main tab's table. From Steel on, each one needs gems from the caves before it, so moving forward means collecting and not just selling. Each pickaxe has 10 upgrade levels at +10% power each; level n costs 2% of the pickaxe's price times n (all 10 levels cost about 1.1 times the pickaxe).
+The ten main pickaxes match the main tab's table. From Steel on, each one needs gems from the caves before it, so moving forward means collecting and not just selling. Each pickaxe from Stone on has 10 upgrade levels at +10% power each; level n costs 2% of the pickaxe's price times n (all 10 levels cost about 1.1 times the pickaxe). The free Wooden pickaxe cannot be upgraded.
 
 | Pickaxe | Cash | Forge gems | Recommended for |
 | --- | --- | --- | --- |

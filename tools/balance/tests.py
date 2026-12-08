@@ -132,6 +132,14 @@ for c in range(12):
         check(gem_hardness(c, t) <= REC_PICK[c] + 1, f"cave {c+1} {t} shatters with the recommended pickaxe")
     check(gem_hardness(c, "Celestial") <= 12 if c == 11 else True, "Celestial hardness beyond max")
 
+# Pickaxe upgrades: Wooden has none (a free level-10 Wooden would match Stone's hardness), and
+# every level of every other pickaxe costs something.
+from model import upgrade_cost, UPGRADABLE_FROM, UPGRADE_MAX_LEVEL
+check(UPGRADABLE_FROM == 1, "only the Wooden pickaxe should lack upgrades")
+check(upgrade_cost(0, 0, 1) is None, "the Wooden pickaxe must not be upgradable")
+check(all(upgrade_cost(100, i, lv) > 0 for i in range(UPGRADABLE_FROM, len(PICKS)) for lv in range(1, UPGRADE_MAX_LEVEL + 1)),
+      "an upgradable pickaxe has a free upgrade level")
+
 print("FAILURES:" if fails else "ALL CHECKS PASSED")
 for f in fails:
     print(" -", f)

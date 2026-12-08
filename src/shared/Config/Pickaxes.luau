@@ -138,10 +138,17 @@ end
 
 local upgrade = {
 	maxLevel = 10,
+	-- The Wooden pickaxe has no upgrades: it is free, so its levels would cost nothing, and a
+	-- level-10 Wooden would match Stone's hardness (tools/balance/model.py UPGRADABLE_FROM).
+	notUpgradable = { Wooden = true } :: { [string]: boolean },
 	powerPerLevel = 0.10, -- +10% power per level
 	costShare = 0.02, -- level n costs 2% of the pickaxe's price times n
 	hardnessBonusAtMax = 1, -- +1 hardness at level 10
 }
+
+local function canUpgrade(pickaxeId: string): boolean
+	return byId[pickaxeId] ~= nil and not upgrade.notUpgradable[pickaxeId]
+end
 
 local function upgradeCost(pickaxeId: string, level: number): number
 	return byId[pickaxeId].price * upgrade.costShare * level
@@ -176,6 +183,7 @@ return {
 	starting = "Wooden",
 	upgrade = upgrade,
 	upgradeCost = upgradeCost,
+	canUpgrade = canUpgrade,
 	gemHardness = gemHardness,
 	keeperFor = keeperFor,
 	awakening = { hardnessBonus = 1, extraEnchantSlots = 1, dust = 50_000, requiresAscensions = 1 },

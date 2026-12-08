@@ -219,6 +219,9 @@ function ProgressionService.upgradePickaxe(player: Player): (boolean, string?)
 	end
 	local id = profile.pickaxes.equipped
 	local level = profile.pickaxes.levels[id] or 0
+	if not Config.Pickaxes.canUpgrade(id) then
+		return false, "locked" -- the Wooden pickaxe has no upgrades
+	end
 	if level >= Config.Pickaxes.upgrade.maxLevel then
 		return false, "max"
 	end

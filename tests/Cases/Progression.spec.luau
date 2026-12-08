@@ -70,6 +70,12 @@ return function(t: RunTests.T)
 		expect.equal(Config.Pickaxes.keeperFor(12), nil)
 	end)
 
+	t.test("the Wooden pickaxe has no upgrades; Stone's first level costs 2% of its price", function()
+		expect.falsy(Config.Pickaxes.canUpgrade("Wooden"))
+		expect.truthy(Config.Pickaxes.canUpgrade("Stone"))
+		expect.equal(Config.Pickaxes.upgradeCost("Stone", 1), 40)
+	end)
+
 	t.test("shattered gems pay the tier's Dust times size and quality", function()
 		expect.equal(RollService.dustFor(key("Topaz")), 10)
 		expect.equal(RollService.dustFor(key("Topaz", "Huge", "Polished")), 60)

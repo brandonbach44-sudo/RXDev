@@ -357,6 +357,8 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 **Done when:** the odds test covers sizes, qualities and mutations; the mutation panel matches each cave and event; every server shows the same event at the same time.
 
+**Pacing check (from milestone 3):** re-run the pacing check once sizes and qualities roll. In milestone 3, a player was estimated to reach Cave 3 in about 84 minutes against the target of about an hour, because every gem was Normal and Standard; size and quality multipliers (about x1.57 at luck 1) should bring it to about 53 minutes. Retune with `tools/balance` only if it still misses.
+
 ### 6. Companions and automation
 
 - Roll bar and milestone rolls, roll odds, pity, auto-hatch, Hatchery screen.

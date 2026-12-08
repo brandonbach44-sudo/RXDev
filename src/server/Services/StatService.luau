@@ -57,7 +57,9 @@ end
 function StatService.compute(profile: Profile, boostSources: { [string]: number }?): Stats
 	local Pickaxes, Gear = Config.Pickaxes, Config.Gear
 	local pickaxe = Pickaxes.byId[profile.pickaxes.equipped] or Pickaxes.byId[Pickaxes.starting]
-	local pickLevel = math.clamp(profile.pickaxes.levels[pickaxe.id] or 0, 0, Pickaxes.upgrade.maxLevel)
+	local pickLevel = if Pickaxes.canUpgrade(pickaxe.id)
+		then math.clamp(profile.pickaxes.levels[pickaxe.id] or 0, 0, Pickaxes.upgrade.maxLevel)
+		else 0
 	local helmet = Gear.helmetsById[profile.gear.helmet] or Gear.helmetsById[Gear.starting.helmet]
 	local backpack = Gear.backpacksById[profile.gear.backpack] or Gear.backpacksById[Gear.starting.backpack]
 	local gloves = Gear.glovesById[profile.gear.gloves] or Gear.glovesById[Gear.starting.gloves]
