@@ -8,14 +8,16 @@
 --
 -- World layout (built in Studio; see docs/gdd/08-caves.md):
 --   workspace.World.Caves.Cave<N>
---     Camp       BasePart   where players arrive and are returned to (stand on top of it)
+--     Camp       Folder     the miner's camp: sell cart, lift rope, sign; its part named
+--                           "Arrival" is where players arrive and are returned to
+--                           (a Camp that is itself a BasePart also works)
 --     Gate       BasePart   the door into Cave N, at the end of Cave N - 1 (N >= 2)
 --     Area       BaseParts  invisible boxes covering the cave's entrance layer (any number)
 --     Layer<L>
 --       Gate     BasePart   the door down into layer L (L >= 2)
 --       Area     BaseParts  invisible boxes covering layer L
---   workspace.World.Surface  BasePart  the top of the mine (Gem Plaza from milestone 10);
---                                      Cave 1's camp until it exists
+--   workspace.World.Surface  BasePart  the top of the mine; if missing, Gem Plaza's
+--                                      SpawnLocation, then Cave 1's camp
 --   Parts tagged "LiftRope" with a ProximityPrompt: one-way lift to the surface.
 --
 -- API: TravelService.gate(cave, layer), TravelService.near(player, part),
@@ -61,8 +63,14 @@ local function loadWorld()
 			continue
 		end
 		local camp = caveFolder:FindFirstChild("Camp")
-		if camp and camp:IsA("BasePart") then
-			camps[cave] = camp
+		local arrival = if camp and camp:IsA("BasePart")
+			then camp
+			elseif camp then camp:FindFirstChild("Arrival")
+			else nil
+		if arrival and arrival:IsA("BasePart") then
+			camps[cave] = arrival
+		elseif camp then
+			warn(`[TravelService] {caveFolder.Name}.Camp has no Arrival part`)
 		end
 		local gate = caveFolder:FindFirstChild("Gate")
 		if gate and gate:IsA("BasePart") then
@@ -124,7 +132,9 @@ function TravelService.toCamp(player: Player, cave: number)
 end
 
 function TravelService.toSurface(player: Player)
-	local surface = workspace:FindFirstChild("World") and (workspace :: any).World:FindFirstChild("Surface")
+	local world = workspace:FindFirstChild("World")
+	local plaza = world and world:FindFirstChild("GemPlaza")
+	local surface = (world and world:FindFirstChild("Surface")) or (plaza and plaza:FindFirstChild("SpawnLocation"))
 	if surface and surface:IsA("BasePart") then
 		moveTo(player, surface)
 	else

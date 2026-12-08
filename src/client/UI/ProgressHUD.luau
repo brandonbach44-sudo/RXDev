@@ -79,6 +79,7 @@ end
 local function fitToScreen()
 	local phone = workspace.CurrentCamera.ViewportSize.Y <= PHONE_MAX_HEIGHT
 	local scale = strip:FindFirstChildOfClass("UIScale") or Widgets.new("UIScale", {}, strip)
+	-- Scale from the top-right corner so the strip stays in its corner.
 	local base = if phone then 0.75 else 1
 	scale:SetAttribute("Base", base)
 	scale.Scale = base
@@ -91,10 +92,10 @@ local function build()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, player:WaitForChild("PlayerGui"))
 
-	-- Top centre: level badge, XP bar, Dust.
+	-- Top right, clear of the HUD's bag (top left) and cash (top centre): level, XP bar, Dust.
 	strip = Widgets.new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 6),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 12),
 		Size = UDim2.fromOffset(360, 40),
 		BackgroundTransparency = 1,
 	}, gui)
