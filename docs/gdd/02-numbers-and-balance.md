@@ -103,7 +103,7 @@ p_{tier} = \min\left(\text{cap}_{tier},\ \frac{1}{X_{tier}} \cdot L^{\,e_{tier}}
 | Divine | 0.95 | 15% |
 | Celestial | 1.00 | 10% |
 
-The game checks Celestial first, then Divine, down to Uncommon; the first success wins. If none succeed, the gem is a Fool's gem (1 in 12, from Cave 2) or a Common. Commons never fall below about 12% of breaks, which keeps drone fuel, requests and early collection pages possible forever. (Without the maximums, very high luck made Commons impossible; the test suite caught this.)
+The game checks Celestial first, then Divine, down to Uncommon; the first success wins. If none succeed, the gem is a Fool's gem (1 in 12, from Cave 2) or a Common. Fool's gems sell for a flat 10 in every cave; the Perfect Forgery is the one exception (1 in 1,000,000, worth 1,000,000). Commons never fall below about 8% of breaks (the floor in Cave 12, where every tier sits at its maximum chance), which keeps drone fuel, requests and early collection pages possible forever. (Without the maximums, very high luck made Commons impossible; the test suite caught this.)
 
 ### Base odds by cave ("1 in X" at luck x1)
 

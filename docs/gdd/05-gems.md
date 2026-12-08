@@ -78,13 +78,13 @@ Cave multipliers run C1 x1, C2 x3, C3 x10, C4 x30, C5 x100, C6 x300, C7 x1K, C8 
 | --- | --- | --- | --- | --- |
 | Quartz | Common | 1 Sunlit Quarry | 5 | Clear white point |
 | Calcite | Common | 1 Sunlit Quarry | 5 | Pale orange chunk |
-| Agate | Common | 1 Sunlit Quarry | 6 | Tan bands |
-| Tiger's Eye | Common | 1 Sunlit Quarry | 7 | Gold stripes |
+| Agate | Common | 1 Sunlit Quarry | 5 | Tan bands |
+| Tiger's Eye | Common | 1 Sunlit Quarry | 5 | Gold stripes |
 | Amethyst | Uncommon | 1 Sunlit Quarry | 25 | Purple cluster |
 | Citrine | Uncommon | 1 Sunlit Quarry | 25 | Honey yellow |
 | Topaz | Rare | 1 Sunlit Quarry | 150 | Sky blue cut |
 | Jasper | Common | 2 Mossy Tunnels | 15 | Brick red |
-| Hematite | Common | 2 Mossy Tunnels | 18 | Mirror grey |
+| Hematite | Common | 2 Mossy Tunnels | 15 | Mirror grey |
 | Peridot | Uncommon | 2 Mossy Tunnels | 75 | Lime green |
 | Malachite | Uncommon | 2 Mossy Tunnels | 75 | Swirled green |
 | Moonstone | Rare | 2 Mossy Tunnels | 450 | Milky blue glow |
