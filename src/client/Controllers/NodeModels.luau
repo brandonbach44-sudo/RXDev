@@ -112,7 +112,7 @@ function bases.Boulder(look: Look, rng: Random): (Model, BasePart)
 	setShape(body, Enum.PartType.Ball)
 	for _ = 1, rng:NextInteger(2, 3) do
 		local lump = size * rng:NextNumber(0.5, 0.7)
-		local dir = outward(rng, -0.1) * Vector3.new(1, 0.4, 1)
+		local dir = outward(rng, -0.1) * Vector3.new(1, 0, 1) - Vector3.yAxis * 0.25 -- low, never ears
 		local p = part(
 			model,
 			"Part",
@@ -246,7 +246,22 @@ local function makeBase(name: string, look: Look, rng: Random): (Model, BasePart
 		model:Destroy()
 	end
 	local builder = bases[name] or bases.Boulder
-	return builder(look, rng)
+	local built, body = builder(look, rng)
+	-- A buried root: a wide, flat stone reaching below the surface, so a placeholder always
+	-- meets a bumpy wall or floor instead of touching it at one point.
+	local extents = body.Size
+	local width = math.max(extents.X, extents.Z) * 1.05
+	local root = part(
+		built,
+		"Part",
+		Vector3.new(width, width * 0.55, width),
+		CFrame.new(0, -width * 0.12, 0),
+		look.rock:Lerp(Color3.new(0, 0, 0), 0.06),
+		look.rockMaterial
+	)
+	setShape(root, Enum.PartType.Ball)
+	root.Name = "Root"
+	return built, body
 end
 
 local function makeCrystal(name: string, rng: Random): Model
