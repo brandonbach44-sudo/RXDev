@@ -97,6 +97,9 @@ Firefly         Uncommon    Booster   +5% XP and +5 light
 
 Pick Beetle     Uncommon    Worker    Mines at 12% of your speed
 
+Olly            Uncommon    Booster   +8% backpack capacity and +0.01
+                                      Gem Luck
+
 Lava            Rare        Booster   +5% damage in Magma Veins and
 Salamander                            Heartstone Core
 
@@ -136,9 +139,25 @@ Sprite
  Prism Phoenix     Secret         Worker and        Mines at 25% of your speed; +0.25
                                   Booster           Quality Luck
 
+ Earl              Unique         Booster           +0.20 Gem Luck and +10% cash
+
 Some companions also drop from Guardians (Crystal Spiderling, Ghost Lantern, Baby
 Dragon, Void Cat, Heartstone Sprite), and finishing the Golden Duck hunt in the Explorer's
 Journal gives a Golden Duck.
+
+Olly and Earl
+   Two cats from the same family, built from the same face and markings so players can
+   tell they are related. Olly is short and round, blondish orange and white. Earl is his
+   bigger brother: orange with a white chest, taller, and just as fat.
+   Olly is an Uncommon Booster, so most players meet him in their first 15 minutes from
+   a Stone or Iron Roll. He is cheap to level and stays useful as a backpack booster.
+   Earl is the only Unique companion and the best one in the game. He never comes from
+   a roll: he joins when a player has found every other companion in the list, as the
+   last page of the companion index. He levels only by eating gems (there are no
+   duplicates of him) and has no shiny or Rainbow form.
+   Family Bond: with Olly and Earl both equipped, both of their bonuses are 25% stronger.
+   Simulated, a maxed Earl with the Family Bond adds under 2% to late-game income, so
+   the best companion is a trophy and a boost, not a requirement.
 
 Levelling, shinies and fusing
    Duplicates level you up. A duplicate merges into the one you have, and feeding it

@@ -81,7 +81,7 @@ Each file returns a plain table. Every design number lives in exactly one of the
 | Enchants, Charms, Sockets | Effects, weights, levels, sources |
 | Perks | 5 branches, 64 perks: tier, ranks, cost, effect type and value, key unlock id |
 | Rebirth | Costs, luck formula constants, token shop |
-| Companions, Rolls | 21 companions: type and bonus; roll tiers, milestones, odds, pity |
+| Companions, Rolls | 23 companions (including Olly and Earl): type and bonus; roll tiers, milestones, odds, pity |
 | Expeditions | Lengths, reward tables |
 | Events | The 4-event loop, Spotlight rules, Gem Rush |
 | Guardians | 12 Guardians: health, plates, attacks, difficulty tier, loot, shards |
