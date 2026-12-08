@@ -30,3 +30,4 @@ Plan: Build Plan tab, "Art sourcing" section of the design doc.
 | crystal_c | Double-terminated hexagonal shard, tilted, pale near-white (Gemini) | done | to make |
 | crystal_d | Cluster of two shards (tall + short leaning) on a pale broken base; base can be sunk into the rock (Gemini) | done | to make |
 | crystal_e | Medium hexagonal shard, chipped uneven tip, crack down one face, pale near-white (Gemini) | done | to make |
+| crystal_f | Tiny squat nub, short faceted point, pale near-white (Gemini) | done | to make |
