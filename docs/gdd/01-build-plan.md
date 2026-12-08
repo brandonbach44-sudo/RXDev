@@ -321,7 +321,7 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 ### 2. Core mining loop
 
-- Placeholder Sunlit Quarry: a sunlit quarry face with ledges, pillars and shallow tunnels; about 40 personal nodes per player set into the walls and floor as ore outcrops and crystal clusters, 5 to 10 second respawns. Rocks exist only on their owner's client (Servers and personal rocks).
+- Placeholder Sunlit Quarry: a sunlit quarry face with ledges, pillars and shallow tunnels; about 40 personal nodes per player set into the walls and floor, each a rock base with 2 to 6 crystals, 5 to 10 second respawns. Rocks exist only on their owner's client (Servers and personal rocks).
 - InputController: hold to mine on all devices, tap to move on mobile.
 - NodeService and RollService: break, tier roll with pity, gem roll; size, quality and mutation return defaults for now.
 - Backpack, sell cart and Appraiser selling; HUD with cash and backpack bar; gem pop-out with tier colour; Epic-and-up glow.

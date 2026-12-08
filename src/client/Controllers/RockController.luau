@@ -1,11 +1,11 @@
 --!strict
--- Draws this player's personal nodes: ore outcrops and crystal clusters set into the cave's
+-- Draws this player's personal nodes: rock bases studded with crystals, set into the cave's
 -- walls and floor. They live only on this device, in workspace.MyRocks; the server holds the
 -- real state and tells us when nodes spawn, take damage and break. Models per cave come from
 -- Config.Looks through NodeModels, so every cave uses this code unchanged.
 --
 -- Effects (docs/gdd/03-game-feel.md): HIT_ROCK (chips, sparks, shake, pitch-varied crack),
--- ROCK_HEALTH (bar), ROCK_CRACK (crack lines at 75/50/25%), ROCK_BREAK (the outcrop crumbles
+-- ROCK_HEALTH (bar), ROCK_CRACK (crack lines at 75/50/25%), ROCK_BREAK (the node crumbles
 -- out with dust and leaves a dark hollow), ROCK_RESPAWN (a node regrows out of a hollow),
 -- SPARKLE_ROCK (twinkles).
 local Debris = game:GetService("Debris")
@@ -28,7 +28,10 @@ export type Rock = {
 	look: Look,
 	position: Vector3, -- surface point the server uses for range checks
 	normal: Vector3, -- out of the wall or floor
-	frame: CFrame,
+	frame: CFrame, -- the surface frame (the hollow goes here)
+	pivot: CFrame, -- where the model sits, sunk into the surface
+	scale: number,
+	color: Color3, -- the body's own colour, before cracks darken it
 	hp: number,
 	maxHp: number,
 	sparkle: boolean,
@@ -50,7 +53,8 @@ local hollows: { [number]: Model } = {}
 local rng = Random.new()
 
 local function healthBar(rock: Rock)
-	local radius = rock.body.Size.X / 2
+	local size = rock.body.Size
+	local radius = math.max(size.X, size.Y, size.Z) / 2
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Health"
 	gui.Adornee = rock.body
@@ -173,7 +177,8 @@ local function spawnRock(data: any, animate: boolean)
 	local seeded = Random.new(data.id * 7919 + data.cave)
 	local normal: Vector3 = if typeof(data.normal) == "Vector3" then data.normal else Vector3.yAxis
 	local frame = NodeModels.surfaceFrame(data.position, normal, seeded:NextNumber(0, math.pi * 2))
-	local model, body = NodeModels.build(NodeModels.pick(look, seeded), look, seeded, frame)
+	local built = NodeModels.build(look, seeded, frame)
+	local model, body = built.model, built.body
 	model.Name = `Node{data.id}`
 	model:SetAttribute("NodeId", data.id)
 	local rock: Rock = {
@@ -184,6 +189,9 @@ local function spawnRock(data: any, animate: boolean)
 		position = data.position,
 		normal = normal,
 		frame = frame,
+		pivot = built.pivot,
+		scale = built.scale,
+		color = body.Color,
 		hp = data.hp,
 		maxHp = data.maxHp,
 		sparkle = data.sparkle,
@@ -208,19 +216,20 @@ local function spawnRock(data: any, animate: boolean)
 
 	if animate then
 		-- ROCK_RESPAWN: the node regrows out of the surface with a puff of dust.
-		model:ScaleTo(0.05)
+		local small = built.scale * 0.05
+		model:ScaleTo(small)
 		model.Parent = folder
 		local scale = Instance.new("NumberValue")
-		scale.Value = 0.05
+		scale.Value = small
 		scale.Changed:Connect(function(value)
 			if model.Parent then
-				model:ScaleTo(math.max(value, 0.05))
+				model:ScaleTo(math.max(value, small))
 			end
 		end)
 		local grow = TweenService:Create(
 			scale,
 			TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-			{ Value = 1 }
+			{ Value = built.scale }
 		)
 		grow:Play()
 		grow.Completed:Once(function()
@@ -286,7 +295,7 @@ local function addCracks(rock: Rock, stage: number)
 			crack.Parent = rock.model
 		end
 	end
-	body.Color = rock.look.rock:Lerp(Color3.new(0, 0, 0), stage * 0.1)
+	body.Color = rock.color:Lerp(Color3.new(0, 0, 0), stage * 0.1)
 end
 
 -- Throws chips and sparks off a node's face toward `from`; `sparkColor` from the pickaxe.
@@ -322,13 +331,13 @@ function RockController.hitEffect(id: number, from: Vector3)
 	-- A short shake.
 	local model = rock.model
 	local offset = (Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * 0.2)
-	model:PivotTo(rock.frame + offset)
+	model:PivotTo(rock.pivot + offset)
 	task.delay(0.05, function()
 		if model.Parent then
-			model:PivotTo(rock.frame - offset * 0.5)
+			model:PivotTo(rock.pivot - offset * 0.5)
 			task.delay(0.04, function()
 				if model.Parent then
-					model:PivotTo(rock.frame)
+					model:PivotTo(rock.pivot)
 				end
 			end)
 		end
@@ -340,7 +349,7 @@ end
 function RockController.otherHitEffect(position: Vector3, sparkle: boolean, from: Vector3, normal: Vector3?)
 	local n = normal or Vector3.yAxis
 	local look = Config.Looks.node(1)
-	local color = if sparkle then look.crystal else look.rock
+	local color = if sparkle then look.sparkle else look.rock
 	local face = strike(position + n * 1.2, 1.4, n, from, color, Config.Looks.pickaxe("").hitSparks)
 	local spot = Instance.new("Attachment")
 	spot.WorldPosition = face
@@ -373,9 +382,9 @@ local function onBroken(id: number)
 	local body = rock.body
 	local center = body.Position
 	local size = body.Size.X
-	-- ROCK_BREAK: the outcrop crumbles out of the surface in chunks, with a dust puff.
-	chips(center, rock.look.rock, rock.normal, 9, 20, 1.1)
-	dust(center, rock.look.rock, 16)
+	-- ROCK_BREAK: the node crumbles out of the surface in chunks, with a dust puff.
+	chips(center, rock.color, rock.normal, 9, 20, 1.1)
+	dust(center, rock.color, 16)
 	local sound = Instance.new("Attachment")
 	sound.WorldPosition = center
 	sound.Parent = workspace.Terrain

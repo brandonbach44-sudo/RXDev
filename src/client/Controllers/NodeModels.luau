@@ -1,16 +1,30 @@
 --!strict
--- Builds node models for any cave. A node is set into a wall or floor: its model is made in a
--- frame whose origin is the surface point and whose +Y points out of the surface.
+-- Builds node models for any cave. A node is set into a wall or floor: it is made in a frame
+-- whose origin is the surface point and whose +Y points out of the surface.
 --
--- Which model a cave uses comes from Config.Looks.nodes. A model authored in Studio at
--- ReplicatedStorage.NodeModels.<name> wins (same convention: pivot on the surface, +Y out,
--- one part named "Body"); otherwise a placeholder builder below makes it.
+-- Every node is assembled from parts (Config.Looks.nodes, docs/gdd/04 "Mining the cave walls"):
+--   * one rock base, picked by weight from the cave's `bases`;
+--   * 2 to 6 crystal pieces, picked from the cave's `crystals`, placed on the base's outer
+--     side at random angles and sizes, tinted by one gem tier's colour;
+--   * a random spin, a 80-120% scale, a random depth into the surface, and a slight colour
+--     shift, so no two nodes look alike.
+-- All of it is seeded per node, so a node always looks the same on this device.
+--
+-- Art: a model authored in Studio wins over the placeholder builder of the same name.
+--   ReplicatedStorage.NodeModels.Bases.<name>     rock base: pivot on the surface, +Y out of it;
+--       one part named "Body" (hit target and health bar). Optional Attachments named
+--       "CrystalSocket" mark where crystals may grow (their +Y is the growth direction);
+--       without them crystals are spread over Body's outer side.
+--   ReplicatedStorage.NodeModels.Crystals.<name>  crystal piece: pivot at its foot, grows
+--       along +Y, about 2 studs tall. Every part is tinted except those with the attribute
+--       KeepColor = true.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
 type Look = typeof(Config.Looks.node(1))
-type Builder = (look: Look, rng: Random) -> (Model, BasePart)
+type BaseBuilder = (look: Look, rng: Random) -> (Model, BasePart)
+type CrystalBuilder = (rng: Random) -> Model
 
 local NodeModels = {}
 
@@ -40,7 +54,7 @@ local function setShape(p: BasePart, shape: Enum.PartType)
 	(p :: Part).Shape = shape
 end
 
--- A random direction on the outer half of a ball (y >= minY).
+-- A random direction on the outer part of a ball (y >= minY).
 local function outward(rng: Random, minY: number): Vector3
 	for _ = 1, 20 do
 		local v = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(minY, 1), rng:NextNumber(-1, 1))
@@ -51,18 +65,51 @@ local function outward(rng: Random, minY: number): Vector3
 	return Vector3.yAxis
 end
 
-local builders: { [string]: Builder } = {}
+local function between(rng: Random, range: { number }): number
+	return rng:NextNumber(range[1], range[2])
+end
 
--- A lumpy stone outcrop bulging out of the surface, flecked with ore.
-function builders.Outcrop(look: Look, rng: Random): (Model, BasePart)
+-- A slight shift in hue, saturation and brightness.
+local function vary(color: Color3, rng: Random, amount: number): Color3
+	local h, s, v = color:ToHSV()
+	h = (h + rng:NextNumber(-amount, amount) * 0.25) % 1
+	s = math.clamp(s * (1 + rng:NextNumber(-amount, amount)), 0, 1)
+	v = math.clamp(v * (1 + rng:NextNumber(-amount, amount)), 0, 1)
+	return Color3.fromHSV(h, s, v)
+end
+
+-- Picks a name from a { name = weight } table; names are sorted so a seed always picks the same.
+local function pickWeighted<T>(weights: { [T]: number }, rng: Random): T
+	local names = {}
+	local total = 0
+	for name, weight in weights do
+		table.insert(names, name)
+		total += weight
+	end
+	table.sort(names :: { any }, function(a, b)
+		return tostring(a) < tostring(b)
+	end)
+	local roll = rng:NextNumber(0, total)
+	for _, name in names do
+		roll -= weights[name]
+		if roll <= 0 then
+			return name
+		end
+	end
+	return names[1]
+end
+
+-- Placeholder rock bases ---------------------------------------------------------------------
+
+local bases: { [string]: BaseBuilder } = {}
+
+-- A rounded boulder with a couple of lumps.
+function bases.Boulder(look: Look, rng: Random): (Model, BasePart)
 	local model = Instance.new("Model")
-	local size = rng:NextNumber(2.8, 3.4)
-	local radius = size / 2
-	local center = Vector3.new(0, radius * 0.45, 0) -- a little over half of it stands proud
+	local size = rng:NextNumber(2.8, 3.3)
+	local center = Vector3.new(0, size * 0.4, 0)
 	local body = part(model, "Part", Vector3.one * size, CFrame.new(center), look.rock, look.rockMaterial)
 	setShape(body, Enum.PartType.Ball)
-	body.Name = "Body"
-	body.CanCollide = true
 	for _ = 1, rng:NextInteger(2, 3) do
 		local lump = size * rng:NextNumber(0.5, 0.7)
 		local dir = outward(rng, -0.1) * Vector3.new(1, 0.4, 1)
@@ -70,116 +117,237 @@ function builders.Outcrop(look: Look, rng: Random): (Model, BasePart)
 			model,
 			"Part",
 			Vector3.one * lump,
-			CFrame.new(center + dir * radius * 0.7),
+			CFrame.new(center + dir * size * 0.35),
 			look.rock:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.12)),
 			look.rockMaterial
 		)
 		setShape(p, Enum.PartType.Ball)
 	end
-	for _ = 1, rng:NextInteger(3, 5) do
-		local dir = outward(rng, 0.15)
-		local s = rng:NextNumber(0.35, 0.6)
+	return model, body
+end
+
+-- A tilted, blocky slab breaking out of the surface.
+function bases.Slab(look: Look, rng: Random): (Model, BasePart)
+	local model = Instance.new("Model")
+	local w, h, d = rng:NextNumber(3, 3.6), rng:NextNumber(1.6, 2.1), rng:NextNumber(2.4, 3)
+	local tilt = CFrame.Angles(rng:NextNumber(-0.25, 0.25), 0, rng:NextNumber(-0.3, 0.3))
+	local body =
+		part(model, "Part", Vector3.new(w, h, d), CFrame.new(0, h * 0.5, 0) * tilt, look.rock, look.rockMaterial)
+	-- A wedge leaning on one side breaks up the box outline.
+	part(
+		model,
+		"WedgePart",
+		Vector3.new(w * 0.7, h * 0.9, d * 0.5),
+		body.CFrame * CFrame.new(rng:NextNumber(-0.3, 0.3) * w, h * 0.25, d * 0.6),
+		look.rock:Lerp(Color3.new(0, 0, 0), 0.08),
+		look.rockMaterial
+	)
+	return model, body
+end
+
+-- A low, wide mound of a few flattened stones.
+function bases.Mound(look: Look, rng: Random): (Model, BasePart)
+	local model = Instance.new("Model")
+	local size = rng:NextNumber(3, 3.5)
+	local body = part(
+		model,
+		"Part",
+		Vector3.new(size, size * 0.65, size),
+		CFrame.new(0, size * 0.25, 0),
+		look.rock,
+		look.rockMaterial
+	)
+	setShape(body, Enum.PartType.Ball)
+	for i = 1, 3 do
+		local turn = i * math.pi * 2 / 3 + rng:NextNumber(-0.5, 0.5)
+		local s = size * rng:NextNumber(0.45, 0.6)
+		local p = part(
+			model,
+			"Part",
+			Vector3.new(s, s * 0.6, s),
+			CFrame.new(math.cos(turn) * size * 0.38, size * 0.12, math.sin(turn) * size * 0.38),
+			look.rock:Lerp(Color3.new(1, 1, 1), rng:NextNumber(0, 0.08)),
+			look.rockMaterial
+		)
+		setShape(p, Enum.PartType.Ball)
+	end
+	return model, body
+end
+
+-- Placeholder crystal pieces (foot at the origin, about 2 studs along +Y) ------------------
+
+local crystals: { [string]: CrystalBuilder } = {}
+
+local function shard(model: Model, length: number, width: number, at: CFrame)
+	local shaft = part(
+		model,
+		"Part",
+		Vector3.new(width, length, width),
+		at * CFrame.new(0, length / 2, 0),
+		Color3.new(1, 1, 1),
+		Enum.Material.Glass
+	)
+	-- A pointed cap: two wedges back to back make a ridge.
+	local capHeight = width * 1.1
+	for _, flip in { 0, math.pi } do
 		part(
 			model,
-			"Part",
-			Vector3.new(s, s * rng:NextNumber(0.6, 1), s),
-			CFrame.new(center + dir * radius * 0.93)
-				* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)),
-			look.ore,
-			Enum.Material.Metal
-		)
-	end
-	return model, body
-end
-
--- A low stone base with crystal points growing out of it.
-function builders.CrystalCluster(look: Look, rng: Random): (Model, BasePart)
-	local model = Instance.new("Model")
-	local size = rng:NextNumber(2.4, 2.8)
-	local center = Vector3.new(0, size * 0.15, 0)
-	local body = part(model, "Part", Vector3.one * size, CFrame.new(center), look.rock, look.rockMaterial)
-	setShape(body, Enum.PartType.Ball)
-	body.Name = "Body"
-	body.CanCollide = true
-	local count = rng:NextInteger(4, 6)
-	for i = 1, count do
-		local length = if i == 1 then rng:NextNumber(2.6, 3.2) else rng:NextNumber(1.3, 2.4)
-		local width = length * rng:NextNumber(0.24, 0.32)
-		local spread = if i == 1 then 0 else rng:NextNumber(0.25, 0.65)
-		local turn = (i / count) * math.pi * 2 + rng:NextNumber(-0.4, 0.4)
-		local base = CFrame.new(
-			center + Vector3.new(math.cos(turn), 0, math.sin(turn)) * size * 0.18 * (if i == 1 then 0 else 1)
-		) * CFrame.Angles(0, -turn, 0) * CFrame.Angles(0, 0, -spread)
-		local shaft = part(
-			model,
-			"Part",
-			Vector3.new(width, length, width),
-			base * CFrame.new(0, length / 2 + size * 0.2, 0),
-			look.crystal,
+			"WedgePart",
+			Vector3.new(width, capHeight, width / 2),
+			shaft.CFrame
+				* CFrame.new(0, length / 2 + capHeight / 2, 0)
+				* CFrame.Angles(0, flip, 0)
+				* CFrame.new(0, 0, -width / 4),
+			Color3.new(1, 1, 1),
 			Enum.Material.Glass
 		)
-		shaft.Transparency = 0.15
-		shaft.Reflectance = 0.15
-		-- A pointed cap: two wedges back to back make a ridge.
-		local capHeight = width * 1.1
-		for _, flip in { 0, math.pi } do
-			local cap = part(
-				model,
-				"WedgePart",
-				Vector3.new(width, capHeight, width / 2),
-				shaft.CFrame
-					* CFrame.new(0, length / 2 + capHeight / 2, 0)
-					* CFrame.Angles(0, flip, 0)
-					* CFrame.new(0, 0, -width / 4),
-				look.crystal,
-				Enum.Material.Glass
-			)
-			cap.Transparency = 0.15
-		end
 	end
-	return model, body
 end
 
--- Builds the named model at `frame` (surface point, +Y out of the surface).
-function NodeModels.build(name: string, look: Look, rng: Random, frame: CFrame): (Model, BasePart)
-	local folder = ReplicatedStorage:FindFirstChild("NodeModels")
-	local authored = folder and folder:FindFirstChild(name)
-	local model, body
-	if authored and authored:IsA("Model") then
-		model = authored:Clone()
+-- One hexagon-ish point.
+function crystals.Shard(rng: Random): Model
+	local model = Instance.new("Model")
+	shard(model, rng:NextNumber(1.5, 1.9), rng:NextNumber(0.45, 0.55), CFrame.identity)
+	return model
+end
+
+-- A tall thin point with a small one leaning off its foot.
+function crystals.Spire(rng: Random): Model
+	local model = Instance.new("Model")
+	shard(model, rng:NextNumber(2, 2.4), rng:NextNumber(0.35, 0.42), CFrame.identity)
+	shard(model, rng:NextNumber(0.8, 1.1), 0.3, CFrame.new(0.2, 0, 0) * CFrame.Angles(0, 0, -0.5))
+	return model
+end
+
+-- Assembly -------------------------------------------------------------------------------------
+
+local function authored(kind: string, name: string): Model?
+	local root = ReplicatedStorage:FindFirstChild("NodeModels")
+	local group = root and root:FindFirstChild(kind)
+	local found = group and group:FindFirstChild(name)
+	if found and found:IsA("Model") then
+		local model = found:Clone()
+		model:PivotTo(CFrame.identity)
+		return model
+	end
+	return nil
+end
+
+local function makeBase(name: string, look: Look, rng: Random): (Model, BasePart)
+	local model = authored("Bases", name)
+	if model then
 		local found = model:FindFirstChild("Body", true)
-		body = if found and found:IsA("BasePart")
+		local body = if found and found:IsA("BasePart")
 			then found
 			else model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
-		model:PivotTo(CFrame.identity)
-	else
-		local builder = builders[name] or builders.Outcrop
-		model, body = builder(look, rng)
+		if body then
+			return model, body
+		end
+		model:Destroy()
 	end
-	model.WorldPivot = CFrame.identity
-	model:PivotTo(frame)
-	return model, body :: BasePart
+	local builder = bases[name] or bases.Boulder
+	return builder(look, rng)
 end
 
--- Picks a model name for a cave by weight; seeded per node so it never changes for that node.
-function NodeModels.pick(look: Look, rng: Random): string
-	local total = 0
-	for _, weight in look.models do
-		total += weight
-	end
-	local roll = rng:NextNumber(0, total)
-	local names = {}
-	for name in look.models do
-		table.insert(names, name)
-	end
-	table.sort(names) -- stable order so the same seed picks the same model
-	for _, name in names do
-		roll -= look.models[name]
-		if roll <= 0 then
-			return name
+local function makeCrystal(name: string, rng: Random): Model
+	local model = authored("Crystals", name) or (crystals[name] or crystals.Shard)(rng)
+	model.WorldPivot = CFrame.identity -- the foot, so placing and scaling work from there
+	return model
+end
+
+-- Where crystals may grow on a base, in the node's frame: authored sockets, or else points
+-- spread over the outer side of Body (treated as an ellipsoid).
+local function sockets(model: Model, body: BasePart, rng: Random, count: number): { CFrame }
+	local list = {}
+	for _, item in model:GetDescendants() do
+		if item:IsA("Attachment") and item.Name == "CrystalSocket" then
+			table.insert(list, item.WorldCFrame)
 		end
 	end
-	return names[1]
+	if #list > 0 then
+		local picked = {}
+		for _ = 1, count do
+			table.insert(picked, list[rng:NextInteger(1, #list)])
+		end
+		return picked
+	end
+	local half = body.Size / 2
+	for _ = 1, count do
+		local dir = outward(rng, 0.45) -- toward the open side, never into the wall
+		local localDir = body.CFrame:VectorToObjectSpace(dir)
+		local onSurface = body.CFrame:PointToWorldSpace(localDir * half * 0.8)
+		local up = (dir + Vector3.yAxis * 0.6).Unit
+		local helper = if math.abs(up.Y) > 0.9 then Vector3.xAxis else Vector3.yAxis
+		local right = helper:Cross(up).Unit
+		table.insert(list, CFrame.fromMatrix(onSurface, right, up, right:Cross(up)))
+	end
+	return list
+end
+
+local function tint(model: Model, color: Color3, rng: Random)
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") and not item:GetAttribute("KeepColor") then
+			item.Color = vary(color, rng, 0.06)
+			item.Transparency = math.max(item.Transparency, 0.12)
+			item.Reflectance = math.max(item.Reflectance, 0.15)
+			item.CanCollide = false
+			item.CanTouch = false
+			item.Anchored = true
+		end
+	end
+end
+
+export type Built = {
+	model: Model,
+	body: BasePart,
+	pivot: CFrame, -- where the model sits (below the surface frame by its depth)
+	scale: number,
+	tier: string, -- the tier whose colour tints its crystals (cosmetic)
+}
+
+-- Assembles a node at `frame` (surface point, +Y out of the surface). `rng` is seeded per node.
+function NodeModels.build(look: Look, rng: Random, frame: CFrame): Built
+	local model, body = makeBase(pickWeighted(look.bases, rng), look, rng)
+	body.Name = "Body"
+	body.CanCollide = true
+
+	-- Slight colour shift for the whole base, kept relative to each part's own colour.
+	local shift = rng:NextNumber(-look.colorJitter, look.colorJitter)
+	local hueShift = rng:NextNumber(-look.colorJitter, look.colorJitter) * 0.25
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			local h, s, v = item.Color:ToHSV()
+			item.Color = Color3.fromHSV((h + hueShift) % 1, s, math.clamp(v * (1 + shift), 0, 1))
+			item.Anchored = true
+			item.CanTouch = false
+		end
+	end
+
+	-- 2 to 6 crystal pieces, all one tier's colour.
+	local tier = pickWeighted(look.crystalTiers, rng)
+	local tierInfo = Config.Tiers.byId[tier]
+	local color = if tierInfo then tierInfo.color else Color3.new(1, 1, 1)
+	local count = rng:NextInteger(look.crystalCount[1], look.crystalCount[2])
+	for _, socket in sockets(model, body, rng, count) do
+		local piece = makeCrystal(pickWeighted(look.crystals, rng), rng)
+		tint(piece, color, rng)
+		local lean = CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, math.pi * 2), rng:NextNumber(-0.3, 0.3))
+		piece:PivotTo(socket * lean * CFrame.new(0, -0.25, 0)) -- foot sunk a little into the rock
+		piece:ScaleTo(between(rng, look.crystalScale))
+		for _, item in piece:GetChildren() do
+			item.Parent = model
+		end
+		piece:Destroy()
+	end
+
+	-- Size and depth: the whole node sinks part-way into the wall or floor.
+	local scale = between(rng, look.scale)
+	local depth = between(rng, look.depth)
+	model.WorldPivot = CFrame.identity
+	model:ScaleTo(scale)
+	local pivot = frame * CFrame.new(0, -depth * scale, 0)
+	model:PivotTo(pivot)
+	return { model = model, body = body, pivot = pivot, scale = scale, tier = tier }
 end
 
 -- The dark hollow a broken node leaves in the surface.

@@ -42,16 +42,21 @@ in your server, in any cave, adds +3% luck (up to 3 friends).
 
 Mining the cave walls
 Players mine the cave itself, not boulders sitting in the open. Every node is set into a
-wall or the floor: an ore outcrop bulging out of the rock face, or a crystal cluster
-growing out of it. Walls and floors carry most nodes; pillars and tunnel sides carry
-the rest, so walking along a wall is the natural way to mine.
+wall or the floor: a rock outcrop bulging out of the rock face with crystals growing
+out of it. Walls and floors carry most nodes; pillars and tunnel sides carry the rest,
+so walking along a wall is the natural way to mine.
     Every cave works the same way. Each layer's map marks spawn points on its wall and
-    floor surfaces, and each cave names its own node models (outcrops, crystal
-    clusters, ice, magma and so on). A new cave needs only its map and its node
-    models; the mining rules never change.
-    The model is only a look. An outcrop and a crystal cluster in the same cave roll
-    the same way, so nobody can read what a node holds from its shape.
-    When a node breaks, the outcrop crumbles out of the surface in chunks with a puff
+    floor surfaces, and each cave names its own rock bases and crystal pieces (stone,
+    ice, magma and so on). A new cave needs only its map and its node art; the mining
+    rules never change.
+    Each node is put together from parts, so no two look alike: one of the cave's
+    several rock bases, plus 2 to 6 crystal pieces placed, angled and sized at random
+    and tinted in a gem tier's colour. The whole node gets a random turn, a size of
+    80 to 120%, a random depth into the surface and a slight colour shift.
+    The model is only a look. The shape and the crystal colour are picked from the
+    node's id, and the gem is rolled when it breaks, so nobody can read what a node
+    holds from how it looks.
+    When a node breaks, it crumbles out of the surface in chunks with a puff
     of dust and leaves a dark hollow. Its replacement regrows out of the surface
     somewhere else in the layer 5 to 10 seconds later, and the old hollow fades as it
     does.
