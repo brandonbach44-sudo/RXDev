@@ -83,6 +83,16 @@ local function stopWalking()
 	walkingToRock = false
 end
 
+-- A hidden pocket's cracked wall under the pointer, if it is still closed for us.
+local function pocketUnderPointer(): BasePart?
+	local result = castAt(pointer)
+	local part = result and result.Instance
+	if part and part:IsA("BasePart") and part.Name == "Wall" and part:GetAttribute("Pocket") and part.CanCollide then
+		return part
+	end
+	return nil
+end
+
 local function pickTarget(): RockController.Rock?
 	local hit = castAt(pointer)
 	local underPointer = hit and RockController.fromPart(hit.Instance)
@@ -116,7 +126,8 @@ local function minerTarget(root: BasePart): RockController.Rock?
 	local now = os.clock()
 	for id, rock in RockController.rocks do
 		local distance = (rock.position - root.Position).Magnitude
-		if distance > MINER_SEARCH_STUDS or (unreachable[id] or 0) > now then
+		-- It cannot chase running Mimics.
+		if distance > MINER_SEARCH_STUDS or (unreachable[id] or 0) > now or rock.mimic then
 			continue
 		end
 		if
@@ -129,6 +140,10 @@ local function minerTarget(root: BasePart): RockController.Rock?
 		local score = distance
 		if autoMiner == "SparkleFirst" and not rock.sparkle then
 			score += MINER_SEARCH_STUDS * 2 -- any sparkle rock in range comes first
+		end
+		-- Glimmer Chaser: glimmers come before anything else while they last.
+		if rock.glimmerUntil and rock.glimmerUntil > now and State.stats.keys and State.stats.keys.GlimmerChaser then
+			score -= MINER_SEARCH_STUDS * 4
 		end
 		if score < bestScore then
 			best, bestScore = rock, score
@@ -232,6 +247,26 @@ local function step()
 			minerStep()
 		elseif autoSwing then
 			autoStep()
+		end
+		return
+	end
+	local hit = castAt(pointer)
+	local wall = if hit and not RockController.fromPart(hit.Instance) then pocketUnderPointer() else nil
+	if wall then
+		target = nil
+		if MiningController.inPocketRange(wall) then
+			stopWalking()
+			MiningController.swingAtPocket(wall)
+			return
+		end
+		local humanoid, root = humanoidAndRoot()
+		if humanoid and root and os.clock() - lastMoveOrder > MOVE_REFRESH_SECONDS then
+			lastMoveOrder = os.clock()
+			walkingToRock = true
+			local toward = (root.Position - wall.Position) * Vector3.new(1, 0, 1)
+			humanoid:MoveTo(
+				wall.Position + (if toward.Magnitude > 0 then toward.Unit else Vector3.zero) * (wall.Size.Z / 2 + 4)
+			)
 		end
 		return
 	end

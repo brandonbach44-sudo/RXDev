@@ -1,8 +1,8 @@
 --!strict
 -- The 12 caves. Odds, prices, multipliers and rock health come from
 -- docs/gdd/02-numbers-and-balance.md; looks and mechanics from docs/gdd/08-caves.md.
--- Caves 1 to 3 are complete. Caves 4 to 12 have their final numbers; their zones are
--- filled in at milestone 8.
+-- `zones` are layer 1's; the full Journal list (15 zones a cave) is Config.Journal. Special node
+-- and mechanic numbers are in Config.Exploration.
 local Types = require(script.Parent.Parent.Types)
 
 type Cave = Types.Cave
@@ -68,7 +68,7 @@ local list: { Cave } = {
 		requiresRebirths = 0,
 		mechanic = "heat",
 		specialNode = "lava",
-		zones = {},
+		zones = { "Lava Falls", "Forge Ruins", "Obsidian Altar" },
 		gateTheme = "cooledLava",
 	},
 	{
@@ -84,7 +84,7 @@ local list: { Cave } = {
 		requiresRebirths = 0,
 		mechanic = "cold",
 		specialNode = "frozen",
-		zones = {},
+		zones = { "Ice Slide", "Frozen Lake", "Yeti Den" },
 		gateTheme = "iceWall",
 	},
 	{
@@ -100,7 +100,7 @@ local list: { Cave } = {
 		requiresRebirths = 0,
 		mechanic = "tides",
 		specialNode = "clam",
-		zones = {},
+		zones = { "Coral Reef", "Shipwreck", "Siren's Cove" },
 		gateTheme = "floodedGate",
 	},
 	{
@@ -116,7 +116,7 @@ local list: { Cave } = {
 		requiresRebirths = 0,
 		mechanic = "minecarts",
 		specialNode = "treasureChest",
-		zones = {},
+		zones = { "Rail Junction", "Foreman's Office", "Collapsed Shaft" },
 		gateTheme = "brokenTrack",
 	},
 	{
@@ -132,7 +132,7 @@ local list: { Cave } = {
 		requiresRebirths = 0,
 		mechanic = "luckMushrooms",
 		specialNode = "spore",
-		zones = {},
+		zones = { "Canopy", "Spore Marsh", "Glow Garden" },
 		gateTheme = "fungusWall",
 	},
 	{
@@ -148,7 +148,7 @@ local list: { Cave } = {
 		requiresRebirths = 0,
 		mechanic = "wakeMeter",
 		specialNode = "goldPile",
-		zones = {},
+		zones = { "Gold Hall", "Bone Bridge", "Dragon's Bed" },
 		gateTheme = "chainedBoulder",
 	},
 	{
@@ -164,7 +164,7 @@ local list: { Cave } = {
 		requiresRebirths = 0,
 		mechanic = "gravityFlip",
 		specialNode = "rift",
-		zones = {},
+		zones = { "Floating Isles", "Mirror Hall", "Gravity Well" },
 		gateTheme = "voidSeal",
 	},
 	{
@@ -188,7 +188,7 @@ local list: { Cave } = {
 		requiresRebirths = 0,
 		mechanic = "meteors",
 		specialNode = "meteor",
-		zones = {},
+		zones = { "Impact Basin", "Observatory", "Star Garden" },
 		gateTheme = "meteorRubble",
 	},
 	{
@@ -213,7 +213,7 @@ local list: { Cave } = {
 		requiresRebirths = 10,
 		mechanic = "heartbeat",
 		specialNode = "heart",
-		zones = {},
+		zones = { "Vein Arteries", "Pulse Chamber", "The Heart" },
 		gateTheme = "runeDoor",
 	},
 }

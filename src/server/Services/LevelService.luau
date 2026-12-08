@@ -4,7 +4,7 @@
 -- Each level gives a perk point, up to the level cap; spending them arrives in milestone 7.
 --
 -- API: LevelService.xpFor(key, cave), LevelService.addXP(player, amount),
---      LevelService.onBreak(player, key, cave)
+--      LevelService.onBreak(player, key, cave, multiplier?) (Mossy nodes double XP)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -73,9 +73,12 @@ function LevelService.addXP(player: Player, amount: number)
 end
 
 -- XP for a break, doubled during Miner's Frenzy, plus companion XP bonuses (Firefly).
-function LevelService.onBreak(player: Player, key: string, cave: number)
+function LevelService.onBreak(player: Player, key: string, cave: number, multiplier: number?)
 	local bonus = 1 + (StatService.get(player, "xpBonus") or 0)
-	LevelService.addXP(player, math.floor(LevelService.xpFor(key, cave) * EventService.multipliers().xp * bonus))
+	LevelService.addXP(
+		player,
+		math.floor(LevelService.xpFor(key, cave) * EventService.multipliers().xp * bonus * (multiplier or 1))
+	)
 end
 
 return LevelService

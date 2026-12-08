@@ -311,7 +311,7 @@ local list: { Perk } = {
 		"Ping Master",
 		3,
 		2,
-		{ pingCooldown = 5, pingRange = 0.20 },
+		{ pingCooldown = 5, pingRange = 20 },
 		"Ping cooldown 5 seconds shorter and range +20 studs"
 	),
 	perk(E, 3, "LongNap", "Long Nap", 4, 3, { offlineHours = 2 }, "+2 offline hours"),

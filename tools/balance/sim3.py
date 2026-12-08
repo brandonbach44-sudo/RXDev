@@ -49,7 +49,7 @@ def social_luck(friends=0, perk_ranks=0, party=0):
 def progress_state(run):
     """Bonuses a typical player has during run `run` (1-based)."""
     r = run
-    s = {}
+    s = {"run": r}
     s["S"] = min(1.10, 0.10 + 0.05 * (r - 1))                 # Prospector perk Gem Luck
     s["sell"] = min(0.55, 0.03 * r)                          # Merchant perks
     s["power"] = min(0.50, 0.025 * r)                        # Miner perks
@@ -285,11 +285,14 @@ def potion_avg(days_played):
     return min(1.0, mins / (PLAY_H_PER_DAY * 60))
 
 
-def offline_income(cave, pick, n, A, s):
+def offline_income(cave, pick, n, A, s, hours):
+    """Drone cash from one stretch away of `hours` (already capped at the offline cap): offline
+    runs at 50% efficiency and stops when the drone's vault is full (exploration.py)."""
+    from exploration import drone_offline_rolls
     base_L = gem_luck(pick, n, A, s, 0)
     ph = pick + 1 + s["hard_bonus"]
     ev = ev_break(cave, base_L * 0.5, s["Q"], s["Z"], s["mut"], ph, top_cap=True)
-    return s["drones"] * 360 * ev * 0.5  # offline runs at 50% efficiency
+    return s["drones"] * ev * drone_offline_rolls(cave, hours, s.get("run", 1))
 
 
 OFFLINE_H_PER_DAY = 24 - PLAY_H_PER_DAY
@@ -301,7 +304,7 @@ def offline_parts(cave, pick, level, n, A, s, days, act=None):
         act = active_income(cave, pick, level, n, A, s, potion_avg(days))
     hours = min(s["offline_h"], OFFLINE_H_PER_DAY)
     mining = act * s["offline_rate"] * hours / PLAY_H_PER_DAY
-    drones = offline_income(cave, pick, n, A, s) * hours / PLAY_H_PER_DAY
+    drones = offline_income(cave, pick, n, A, s, hours) / PLAY_H_PER_DAY
     return mining, drones
 
 

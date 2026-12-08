@@ -137,6 +137,24 @@ local function addCopy(data: Profile, id: string, shiny: boolean): { [string]: a
 	return { isNew = isNew, level = owned.level, spare = spare, shinyNow = owned.shiny }
 end
 
+-- Gives a player one copy of a companion outside the rolls (the Journal's Golden Duck), and
+-- sends the new snapshot. Returns what happened, or nil for an unknown id.
+function CompanionService.give(player: Player, id: string): { [string]: any }?
+	if not Companions.byId[id] then
+		return nil
+	end
+	local result
+	DataService.update(player, function(data)
+		result = addCopy(data, id, false)
+	end)
+	local profile = DataService.get(player)
+	if profile then
+		Net.fire("CompanionsChanged", player, CompanionService.snapshot(profile))
+		StatService.recompute(player)
+	end
+	return result
+end
+
 -- Opens one banked roll. Answers (ok, reason?, result).
 function CompanionService.hatch(player: Player, kind: string): (boolean, string?, { [string]: any }?)
 	local profile = DataService.get(player)

@@ -331,6 +331,83 @@ The design tabs leave these numbers open; milestone 6 set them in `tools/balance
 
 Geodes add under 7% to a cave's active income, and expeditions under 8%, so derived prices moved at most 2.97% and the config prices stand. Cave 12 still opens at about 79 hours. `player_sim.py 300` medians: Cave 2 at 12 minutes, Cave 3 at 45, Cave 5 at 165, and the first rebirth at 284.
 
+## Caves and exploration
+
+The Mining and Caves tabs name these systems but leave most numbers open; milestone 8 set them in `tools/balance/exploration.py`, which checks them in `tests.py`. Config: `src/shared/Config/Exploration.luau` and `Journal.luau`.
+
+### Places worth choosing
+
+| Feature | Value |
+| --- | --- |
+| Vein | 1 per layer: a crack along 5 to 8 wall spawn points (the nearest within 14 studs), x1.25 Gem Luck; it moves every 20 minutes |
+| Glimmer | About every 15 minutes you mine (Rock Reader +10% a rank), one of your rocks within 40 studs glimmers for 10 seconds, x3 Gem Luck |
+| Hidden pocket | 1 per layer; the cracked wall has 15 rocks' worth of its layer's health; 10 rocks at x1.5 Gem Luck that do not respawn; it closes and refills an hour after it opened |
+| Spots stack | A sparkle rock on a vein that glimmers rolls with x2 x1.25 x3 |
+| Mimic | 1 rock in 500; 15 seconds to catch; it hops up to 10 studs every 1.5 s, 0.5 s slower per hit; Epic or better (or the cave's top tier); on layers 4 and 5, 1 Mimic in 20 is Golden (Legendary or better); 1 Mimic Shard (2 for Golden); 25 shards make the Mimic companion |
+| Prospector's Ping | 30 s cooldown, 60 studs, 10 seconds; Ping Master -5 s and +20 studs a rank (15 s and 120 studs at 3 ranks) |
+
+Veins, glimmers and pockets together add 1.0% to 1.7% to a break's value across the journey, so derived prices move under 2% and the config prices stand. Mimics add 0.2% to 6% (the most in Caves 3 and 4, where an Epic is a jackpot); they are a reward for playing actively, not income.
+
+### Special nodes
+
+| Cave | Node | 1 rock in | Effect |
+| --- | --- | --- | --- |
+| 1 | Shiny | 50 | Uncommon or better |
+| 2 | Mossy | 40 | Double XP |
+| 3 | Geode | 75 | Drops a closed geode (Companions, automation, geodes and expeditions) |
+| 4 | Lava | 40 | Pays its find's value again in cash (x2 value); a hit adds 10% heat |
+| 5 | Frozen | 50 | 3 hits thaw it first; the tier steps up once at 30% |
+| 6 | Clam | 80 | 5% chance the find is the Abyss Pearl |
+| 7 | Treasure chest | 250 | 5 rolls |
+| 8 | Spore | 80 | Bursts into 4 small rocks at a quarter health |
+| 9 | Gold pile | 40 | Pays its find's value again in cash |
+| 10 | Rift | 40 | A Common rerolls once |
+| 11 | Meteor | 100 | The tier steps up to twice, each at 10% |
+| 12 | Heart | 500 | 10 rolls; 4 times a rock's health |
+
+Geologist makes every special node 10% more common a rank; Treasure Nose makes chests, clams and gold piles 15% more common a rank. Each node adds under 4% to its cave's income, for a player who has just opened the cave and for a late player.
+
+### Cave mechanics
+
+| Cave | Mechanic | Value |
+| --- | --- | --- |
+| 4 | Heat | Fills in 90 s in the cave; slows walking and swings by up to 30% (Hazard Ward 20% less a rank); a cool pool empties it in 2 s; Ember Heart: no heat |
+| 5 | Cold | Fills in 120 s; slows by up to 30%; a campfire empties it in 2 s; Snowglobe: no cold |
+| 6 | Tides | High and low tide swap every 2 minutes (shared clock); veins are open at low tide |
+| 7 | Minecarts, haunted lanterns | A ride takes 4 s; lanterns haunt for 1 minute in every 10 (every 5 with Ghostlight) |
+| 8 | Luck mushrooms | +10% Gem Luck (B) for 60 s a stack, up to 5 (6 with Mushroom Cap); each regrows for you in 45 s. Keeping 3 stacks adds about 4.5% income in the cave |
+| 9 | Wake meter | Server-wide: +0.15% per hit in the cave, -0.4% a second; full, the dragon roars (its Guardian is milestone 9). Dragon Scale halves your share. A full meter needs a busy cave |
+| 10 | Gravity flips | Gravity-flip rooms at 35% gravity; Glitched x3 in the cave (Variants tab) |
+| 11 | Meteor showers | Every 10 minutes (7 with Star Compass), 5 extra rocks fall in your layer and fade after 2 minutes |
+| 12 | Heartbeat | A beat every 1.2 s; a hit within 0.18 s before or 0.25 s after it deals double damage and counts toward perfect beats in a row. 20 rocks a layer, drawn 1.8 times as big |
+
+### Explorer's Journal
+
+| Discovery | Per cave | Reward |
+| --- | --- | --- |
+| Zones | 15 (3 a layer) | 25 Prisms and a teleport shrine (Waystone with Fast Travel) |
+| Hidden areas | 2 (layer 1 and layer 3) | A chest: 3 rolls at x1.25 Gem Luck; the first hidden area of Caves 4 to 11 also holds the cave's charm |
+| Lost Miner's Notes | 5 (one a layer) | 10 Prisms; all 60: the Lore Keeper title and the Miner's Lantern |
+| Golden Duck | 1 | A duck trophy; all 12: the Duck Hunter title and the Golden Duck companion |
+| Easter egg | 1 | An achievement |
+| Challenge | 1 | A title; 90 seconds to finish; the best time is kept |
+
+25 discoveries a cave; fully discovering one gives +1% Gem Luck (G), permanently.
+
+### Drone vaults
+
+A drone stops rolling when its vault is full, so offline drone income is capped by the vault, not only by the offline hours. Hours away until full, offline at 50%:
+
+| Drone | Vault | Full after | With 3 Bigger Drone Vault levels |
+| --- | --- | --- | --- |
+| Rusty | 100 | 0.6 h | 1.4 h |
+| Drill | 300 | 1.3 h | 3.3 h |
+| Crystal | 1,000 | 3.3 h | 8.3 h |
+| Dragon | 3,000 | 8.3 h | 20.8 h |
+| Void | 10,000 | 22.2 h | 55.6 h |
+
+The economy model now caps offline drone rolls at the vault (`sim3.offline_parts`). Offline earnings stay 12% of income in run 5 and 27% to 33% late, as before; derived rebirth costs moved at most 2.4%, so the config prices and vault sizes stand.
+
 ## Test suite
 
 The balance scripts include a test suite that runs before any number changes. It currently passes every check:
@@ -343,6 +420,7 @@ The balance scripts include a test suite that runs before any number changes. It
 - Every pickaxe and cave price is higher than the one before, and rebirth costs never drop.
 - Every run is 1.5 to 7 hours long, every climb back is under 3.5 hours, and Rebirth 10, Cave 12 and Ascension 1 land inside their target windows.
 - The luck cap applies, and the recommended pickaxe never shatters Common to Epic gems in its cave.
+- Veins, glimmers and pockets add under 2% to a break, Mimics under 7%, each special node under 4% of its cave's income, mushrooms under 20%, heat and cold under 10%; Ping Master reaches 15 s and 120 studs; every drone vault fills in 0.5 to 24 hours away, later ones slower; offline earnings stay under 34% of income; 25 Journal discoveries a cave.
 - Companion roll tables match the per-companion shares above, the worker and companion-luck caps match the income model, geodes add under 7% and expeditions under 8% of active income, drone fuel use is sane, and the first-mutation Gold Rolls are a real roll kind worth under 5% of the Gold Rolls from breaks.
 
 ## Tuning knobs

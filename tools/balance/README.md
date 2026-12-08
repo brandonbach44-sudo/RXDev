@@ -16,6 +16,7 @@ python3 completion2.py         # hours to finish each cave's gem page
 python3 currencies.py          # earn rates and prices for the non-coin currencies
 python3 celebration.py --luau  # reveal-level cash cutoffs, as a Luau config module
 python3 rebirth_costs.py --luau # after-Ascension rebirth costs and the respec price, as Luau
+python3 exploration.py         # exploration numbers: spot, special node and Mimic shares, drone vault hours
 ```
 
 ## Files
@@ -34,6 +35,7 @@ python3 rebirth_costs.py --luau # after-Ascension rebirth costs and the respec p
 | `completion2.py` | Coupon-collector time to complete each cave, with prized gems |
 | `currencies.py` | Prisms, Gem Dust, Rebirth Tokens, Mutation Essence and Guardian Shards: earn rates on the simulated journey, prices and timing checks |
 | `celebration.py` | Celebration (reveal) level cutoffs by cave and luck |
+| `exploration.py` | Milestone 8: veins, glimmers, pockets, Mimics, Ping, special nodes, cave mechanics, Journal rewards, and the drone vault cap used by `sim3.offline_parts` |
 | `rebirth_costs.py` | Rebirth costs after each Ascension (from `journey3`), growth past Ascension 10, and the perk respec price |
 | `tests.py` | Validation suite: odds sum to 1, Monte Carlo matches the formula, prices rise, pacing lands in its windows |
 

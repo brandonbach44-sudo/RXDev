@@ -50,6 +50,11 @@ function Luck.contextMultiplier(context: Types.LuckContext?): number
 	if context.spot then
 		c *= Economy.spotMultipliers[context.spot]
 	end
+	if context.spots then
+		for _, spot in context.spots do
+			c *= (Economy.spotMultipliers :: any)[spot] or 1
+		end
+	end
 	return c * (context.eventMultiplier or 1)
 end
 

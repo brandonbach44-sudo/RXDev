@@ -16,8 +16,10 @@
 --   it (east of the hall for Caves 2+; for Cave 1 behind the quarry, off the junction).
 --   Each flight falls LAYER_STEP / 2; each layer's gate is at the top of its first flight.
 -- * Cave n (n >= 2): hall floor at y = -14 - CAVE_DROP * (n - 1); south face at
---   z = FIRST_HALL_Z + (n - 2) * (HALL_Z + 2 * T + RAMP_RUN). Caves 5 to 12 continue the
---   same line: raise BUILT_CAVES and give them a palette.
+--   z = FIRST_HALL_Z + (n - 2) * (HALL_Z + 2 * T + RAMP_RUN). All 12 caves are built
+--   (milestone 8); each has a palette and its gate a themed blocker (THEMES).
+-- Run tools/studio/build_exploration.luau afterwards for zones, Journal items, hidden pockets
+-- and each cave's mechanic props.
 --
 -- Builds, in workspace.World (conventions: src/server/Services/TravelService.luau and
 -- src/server/Services/NodeService/init.luau):
@@ -36,7 +38,7 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local BUILD_TAG = "M3Build"
-local BUILT_CAVES = 4
+local BUILT_CAVES = 12
 local T = 4 -- wall thickness
 local CORRIDOR_W, CORRIDOR_H = 12, 12
 local ROOM_ALONG, ROOM_ACROSS, ROOM_H = 60, 44, 18 -- layer rooms: along the stairwell, across it
@@ -77,23 +79,72 @@ local PALETTES = {
 		roof = Color3.fromRGB(36, 28, 28), light = Color3.fromRGB(255, 150, 90),
 		accent = Color3.fromRGB(255, 110, 40), accentMat = Enum.Material.Neon,
 	},
+	[5] = { -- Frostbite Depths: ice caves, snow, blue light
+		wall = Color3.fromRGB(150, 180, 205), wallMat = Enum.Material.Glacier,
+		floor = Color3.fromRGB(225, 235, 245), floorMat = Enum.Material.Snow,
+		roof = Color3.fromRGB(110, 140, 170), light = Color3.fromRGB(170, 210, 255),
+		accent = Color3.fromRGB(190, 230, 255), accentMat = Enum.Material.Ice,
+	},
+	[6] = { -- Sunken Grotto: underwater caves, coral
+		wall = Color3.fromRGB(50, 90, 110), wallMat = Enum.Material.Slate,
+		floor = Color3.fromRGB(190, 175, 130), floorMat = Enum.Material.Sand,
+		roof = Color3.fromRGB(30, 60, 80), light = Color3.fromRGB(110, 220, 255),
+		accent = Color3.fromRGB(255, 120, 140), accentMat = Enum.Material.Neon,
+	},
+	[7] = { -- Abandoned Mineshaft: old timber, rails, lanterns
+		wall = Color3.fromRGB(90, 74, 60), wallMat = Enum.Material.Slate,
+		floor = Color3.fromRGB(100, 80, 60), floorMat = Enum.Material.Ground,
+		roof = Color3.fromRGB(110, 80, 50), light = Color3.fromRGB(255, 190, 110),
+		accent = Color3.fromRGB(130, 96, 60), accentMat = Enum.Material.WoodPlanks,
+	},
+	[8] = { -- Fungal Hollow: giant glowing mushrooms, spores
+		wall = Color3.fromRGB(70, 50, 80), wallMat = Enum.Material.Slate,
+		floor = Color3.fromRGB(80, 60, 70), floorMat = Enum.Material.Mud,
+		roof = Color3.fromRGB(46, 32, 56), light = Color3.fromRGB(150, 255, 200),
+		accent = Color3.fromRGB(120, 255, 180), accentMat = Enum.Material.Neon,
+	},
+	[9] = { -- Dragon's Hoard: gold piles, bones
+		wall = Color3.fromRGB(100, 80, 60), wallMat = Enum.Material.Sandstone,
+		floor = Color3.fromRGB(200, 160, 60), floorMat = Enum.Material.Pebble,
+		roof = Color3.fromRGB(70, 56, 44), light = Color3.fromRGB(255, 210, 120),
+		accent = Color3.fromRGB(255, 205, 60), accentMat = Enum.Material.Foil,
+	},
+	[10] = { -- Void Rift: floating rock, purple sky, glitching edges
+		wall = Color3.fromRGB(50, 36, 70), wallMat = Enum.Material.Basalt,
+		floor = Color3.fromRGB(60, 44, 84), floorMat = Enum.Material.Slate,
+		roof = Color3.fromRGB(26, 16, 40), light = Color3.fromRGB(190, 120, 255),
+		accent = Color3.fromRGB(170, 80, 255), accentMat = Enum.Material.Neon,
+	},
+	[11] = { -- Skyfall Crater: night sky, craters, falling stars
+		wall = Color3.fromRGB(50, 50, 66), wallMat = Enum.Material.Basalt,
+		floor = Color3.fromRGB(70, 66, 80), floorMat = Enum.Material.Asphalt,
+		roof = Color3.fromRGB(18, 20, 40), light = Color3.fromRGB(200, 210, 255),
+		accent = Color3.fromRGB(255, 220, 140), accentMat = Enum.Material.Neon,
+	},
+	[12] = { -- Heartstone Core: pulsing red-gold chamber
+		wall = Color3.fromRGB(110, 36, 40), wallMat = Enum.Material.Rock,
+		floor = Color3.fromRGB(130, 60, 40), floorMat = Enum.Material.CrackedLava,
+		roof = Color3.fromRGB(70, 20, 26), light = Color3.fromRGB(255, 120, 90),
+		accent = Color3.fromRGB(255, 190, 80), accentMat = Enum.Material.Neon,
+	},
 }
 
 -- Placeholder looks for each blocker theme (Config.Caves gateTheme); the art pass replaces
 -- them with models. style: heap (rubble), spikes (a wall of shards), boulder (a chained
--- stone), planks (a broken track and boards).
+-- stone), planks (a broken track and boards), grate (iron bars over water), caps (a wall of
+-- mushroom stalks), rift (a torn, glowing seal), door (a low rune-carved slab).
 local THEMES = {
 	caveInRubble = { style = "heap", color = Color3.fromRGB(120, 108, 96), material = Enum.Material.Slate },
 	crystalWall = { style = "spikes", color = Color3.fromRGB(150, 190, 255), material = Enum.Material.Glass, glow = true },
 	cooledLava = { style = "heap", color = Color3.fromRGB(52, 42, 40), material = Enum.Material.Basalt, accent = Color3.fromRGB(255, 110, 40) },
 	iceWall = { style = "spikes", color = Color3.fromRGB(185, 225, 255), material = Enum.Material.Ice },
-	floodedGate = { style = "planks", color = Color3.fromRGB(70, 90, 100), material = Enum.Material.Metal },
+	floodedGate = { style = "grate", color = Color3.fromRGB(70, 90, 100), material = Enum.Material.Metal, accent = Color3.fromRGB(60, 150, 200) },
 	brokenTrack = { style = "planks", color = Color3.fromRGB(120, 84, 50), material = Enum.Material.WoodPlanks },
-	fungusWall = { style = "heap", color = Color3.fromRGB(150, 90, 160), material = Enum.Material.Mud, accent = Color3.fromRGB(120, 255, 180) },
+	fungusWall = { style = "caps", color = Color3.fromRGB(150, 90, 160), material = Enum.Material.SmoothPlastic, accent = Color3.fromRGB(120, 255, 180) },
 	chainedBoulder = { style = "boulder", color = Color3.fromRGB(110, 96, 80), material = Enum.Material.Rock },
-	voidSeal = { style = "spikes", color = Color3.fromRGB(60, 30, 90), material = Enum.Material.Glass, glow = true },
+	voidSeal = { style = "rift", color = Color3.fromRGB(150, 70, 255), material = Enum.Material.Neon, glow = true },
 	meteorRubble = { style = "heap", color = Color3.fromRGB(80, 70, 70), material = Enum.Material.Basalt, accent = Color3.fromRGB(255, 200, 120) },
-	runeDoor = { style = "boulder", color = Color3.fromRGB(150, 60, 70), material = Enum.Material.Marble },
+	runeDoor = { style = "door", color = Color3.fromRGB(150, 60, 70), material = Enum.Material.Marble, accent = Color3.fromRGB(255, 200, 90) },
 }
 
 ---------------------------------------------------------------- helpers
@@ -418,6 +469,57 @@ local function blocker(gatePart, themeId, height)
 			piece(Vector3.new(w * 0.95, 0.5, 0.5), base * CFrame.new(0, d * 0.55, -d / 2 - 0.3) * CFrame.Angles(0, 0, s * 0.35),
 				Color3.fromRGB(90, 90, 96), Enum.Material.DiamondPlate)
 		end
+	elseif theme.style == "grate" then
+		-- Iron bars over a pool of dark water.
+		piece(Vector3.new(w, 0.6, 6), base * CFrame.new(0, 0.3, -2), theme.accent, Enum.Material.Glass).Transparency = 0.4
+		local bars = math.floor(w / 1.6)
+		for i = 1, bars do
+			local x = -w / 2 + (i - 0.5) * w / bars
+			piece(Vector3.new(0.35, height, 0.35), base * CFrame.new(x, height / 2, 0))
+		end
+		for _, y in { height * 0.3, height * 0.95 } do
+			piece(Vector3.new(w, 0.5, 0.5), base * CFrame.new(0, y, 0))
+		end
+	elseif theme.style == "caps" then
+		-- Mushroom stalks with glowing caps.
+		for _ = 1, 7 do
+			local x = rng:NextNumber(-w / 2 + 1.5, w / 2 - 1.5)
+			local tall = rng:NextNumber(height * 0.4, height * 0.85)
+			piece(Vector3.new(1.2, tall, 1.2), base * CFrame.new(x, tall / 2, rng:NextNumber(-1, 1)), Color3.fromRGB(230, 220, 200))
+			local cap = piece(Vector3.new(4, 1.4, 4), base * CFrame.new(x, tall, 0), theme.color, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+			cap.Size = Vector3.new(rng:NextNumber(3, 4.5), 1.4, rng:NextNumber(3, 4.5))
+			local light = Instance.new("PointLight")
+			light.Color = theme.accent
+			light.Range = 7
+			light.Brightness = 0.8
+			light.Parent = cap
+		end
+	elseif theme.style == "rift" then
+		-- A torn glowing seal with shards hanging in it.
+		local sheet = piece(Vector3.new(w - 1, height, 0.2), base * CFrame.new(0, height / 2, 0))
+		sheet.Transparency = 0.55
+		for _ = 1, 8 do
+			piece(Vector3.new(rng:NextNumber(0.5, 1.2), rng:NextNumber(1, 2.5), 0.4),
+				base * CFrame.new(rng:NextNumber(-w / 2 + 1, w / 2 - 1), rng:NextNumber(1, height), -0.6) * CFrame.Angles(0, 0, rng:NextNumber(0, 6)),
+				Color3.fromRGB(40, 20, 60), Enum.Material.Glass)
+		end
+		local light = Instance.new("PointLight")
+		light.Color = theme.color
+		light.Range = 14
+		light.Brightness = 1.5
+		light.Parent = sheet
+	elseif theme.style == "door" then
+		-- A low stone slab carved with glowing runes.
+		local slab = piece(Vector3.new(w - 1, height, 1.6), base * CFrame.new(0, height / 2, 0))
+		for i = 1, 5 do
+			piece(Vector3.new(0.9, 0.9, 0.2), base * CFrame.new(-w / 3 + (i - 1) * w / 6, height * 0.6, -0.9) * CFrame.Angles(0, 0, math.rad(45)),
+				theme.accent, Enum.Material.Neon)
+		end
+		local light = Instance.new("PointLight")
+		light.Color = theme.accent
+		light.Range = 10
+		light.Brightness = 1
+		light.Parent = slab
 	else -- planks
 		for i = 1, 3 do
 			piece(Vector3.new(w - 1, 0.8, 0.4), base * CFrame.new(0, i * height / 3.4, 0) * CFrame.Angles(0, 0, rng:NextNumber(-0.12, 0.12)))

@@ -93,8 +93,8 @@ end
 
 ---------------------------------------------------------------- mutations
 
--- Everything a mutation's condition can depend on. Fields for cave mechanics that do not exist
--- yet (tides, mushrooms, lanterns, wake meter, heartbeat) stay nil, so those rules never pass.
+-- Everything a mutation's condition can depend on. The cave mechanic fields (tides, mushrooms,
+-- lanterns, wake meter, heartbeat) come from MechanicService (milestone 8).
 export type MutationContext = {
 	cave: number,
 	layer: number,

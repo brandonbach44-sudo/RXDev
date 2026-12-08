@@ -78,6 +78,51 @@ function MiningController.swingAt(rock: RockController.Rock): boolean
 	return true
 end
 
+-- Swings at a hidden pocket's cracked wall (docs/gdd/04: "a cracked wall that takes a while
+-- to break"). `wall` carries Cave, Layer and Pocket attributes.
+function MiningController.swingAtPocket(wall: BasePart): boolean
+	if MiningController.busy() then
+		return false
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local cave, layer, index = wall:GetAttribute("Cave"), wall:GetAttribute("Layer"), wall:GetAttribute("Pocket")
+	if not root or type(cave) ~= "number" or type(layer) ~= "number" or type(index) ~= "number" then
+		return false
+	end
+	lastSwing = os.clock()
+	local look = Vector3.new(wall.Position.X, root.Position.Y, wall.Position.Z)
+	if (look - root.Position).Magnitude > 0.1 then
+		root.CFrame = CFrame.lookAt(root.Position, look)
+	end
+	Swing.play(character :: Model, MiningController.swingSeconds(), function()
+		Net.send("HitPocket", cave, layer, index)
+		MiningController.pocketHit(wall, root.Position)
+	end)
+	SoundController.play("SWING")
+	return true
+end
+
+-- Replaced by ExplorationController: chips and a crack sound on a pocket wall.
+function MiningController.pocketHit(_wall: BasePart, _from: Vector3) end
+
+-- How close you must stand to a pocket wall (to its surface, as the server measures).
+function MiningController.inPocketRange(wall: BasePart): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return false
+	end
+	local localPos = wall.CFrame:PointToObjectSpace(root.Position)
+	local half = wall.Size / 2
+	local outside = Vector3.new(
+		math.max(math.abs(localPos.X) - half.X, 0),
+		math.max(math.abs(localPos.Y) - half.Y, 0),
+		math.max(math.abs(localPos.Z) - half.Z, 0)
+	)
+	return outside.Magnitude <= Config.Economy.hitRangeStuds - 4
+end
+
 function MiningController.inRange(rock: RockController.Rock): boolean
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?

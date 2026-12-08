@@ -80,6 +80,7 @@ function Template.new(): Types.Profile
 			xpPerHour = 0,
 			breaksPerHour = 0,
 		},
+		exploration = { mimicShards = 0, challengeBest = {} },
 		lastLogout = 0,
 	}
 end

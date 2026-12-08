@@ -23,10 +23,11 @@
 --
 -- API: TravelService.gate(cave, layer), TravelService.near(player, part),
 --      TravelService.toCamp(player, cave), TravelService.toSurface(player),
---      TravelService.allowedCamp(profile, cave, layer), TravelService.waystone(player, cave, layer)
+--      TravelService.allowedCamp(profile, cave, layer), TravelService.waystone(player, cave, layer),
+--      TravelService.locate(position) -> (cave, layer) or nil, TravelService.teleport(player, position)
 --
 -- Waystone (perk): teleport to Gem Plaza (cave 0) or the camp of any opened cave. Fast Travel
--- (perk) adds any opened depth layer (Journal shrines arrive with the Journal, milestone 8).
+-- (perk) adds any opened depth layer; Journal teleport shrines are JournalService's (Shrine).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -208,6 +209,24 @@ local function contains(part: BasePart, position: Vector3): boolean
 	local localPos = part.CFrame:PointToObjectSpace(position)
 	local half = part.Size / 2
 	return math.abs(localPos.X) <= half.X and math.abs(localPos.Y) <= half.Y and math.abs(localPos.Z) <= half.Z
+end
+
+-- The cave and layer whose Area boxes hold `position`, or nil outside the mine.
+function TravelService.locate(position: Vector3): (number?, number?)
+	for _, area in areas do
+		if contains(area.part, position) then
+			return area.cave, area.layer
+		end
+	end
+	return nil, nil
+end
+
+-- Moves a player's character to stand at `position` (a floor point).
+function TravelService.teleport(player: Player, position: Vector3)
+	local character = player.Character
+	if character then
+		character:PivotTo(CFrame.new(position + Vector3.new(0, ARRIVE_HEIGHT, 0)))
+	end
 end
 
 local function checkPlayer(player: Player)

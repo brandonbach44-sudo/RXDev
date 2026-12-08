@@ -4,8 +4,8 @@
 -- rolls at 1 in `oneIn` and, on a hit, replaces the normal gem. Gem Luck never changes these
 -- chances. A secret sells and gives XP like its value class tier x 3 in the cave where it was
 -- found, so its gem key carries that cave: "<id>:<cave>" (see GemInfo).
--- Rules for mechanics that do not exist yet (tides, mushrooms, Guardians' relics, perks) never
--- pass until that milestone builds them.
+-- Cave mechanic rules (tides, mushrooms, heartbeats, hidden areas) work from milestone 8; rules
+-- that need a Guardian relic pickaxe never pass until relics exist (milestone 9).
 
 export type Secret = {
 	id: string,

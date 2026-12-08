@@ -2,7 +2,8 @@
 -- Secret gem checks (docs/gdd/07-secret-gems.md), pure so tests can drive them. After the normal
 -- roll, every secret whose condition is met rolls at 1 in `oneIn` x (1 + secret chance bonus);
 -- the first hit replaces the gem. Gem Luck never changes these chances.
--- Conditions on cave mechanics and relics that are not built yet stay false until then.
+-- Cave mechanic conditions (milestone 8) read the fields below; relic conditions compare the
+-- equipped pickaxe with the relic's id and stay false until relics exist (milestone 9).
 local Shared = script.Parent.Parent
 local Secrets = require(Shared.Config.Secrets)
 
@@ -29,6 +30,15 @@ export type SecretContext = {
 	secondLook: boolean?, -- a Common rerolled through Second Look on this break
 	luckyStreakFull: boolean?, -- the Lucky Streak bonus is at its +25% maximum
 	twinSame: boolean?, -- Double Strike's second roll is the same gem as the first
+	-- Cave mechanics (milestone 8)
+	highTide: boolean?,
+	hauntedLanterns: boolean?,
+	mushroomStacks: number?,
+	heat: number?, -- 0 to 1
+	upsideDown: boolean?,
+	perfectHeartbeats: number?, -- perfect heartbeat hits in a row, counting this one
+	place: string?, -- the hidden area (Journal discovery id) the player stands in
+	relic: string?, -- the equipped pickaxe id (relic pickaxes arrive in milestone 9)
 }
 
 local IRON_ORDER = 4
@@ -69,6 +79,40 @@ local RULES: { [string]: (SecretContext) -> boolean } = {
 	end,
 	ascensionOnLayer5 = function(c)
 		return c.ascensions >= 1 and c.layer >= 5
+	end,
+	prismChamberWithPrismPick = function(c)
+		return c.place == "3.hidden.1" and c.relic == "PrismPick"
+	end,
+	magmaFangFullHeat = function(c)
+		return c.relic == "MagmaFang" and (c.heat or 0) >= 1
+	end,
+	yetiTuskOnLayer5 = function(c)
+		return c.relic == "YetiTusk" and c.layer >= 5
+	end,
+	highTide = function(c)
+		return c.highTide == true
+	end,
+	clamNodeWithKrakenHook = function(c)
+		return c.node == "clam" and c.relic == "KrakenHook"
+	end,
+	ghostlightDuringHauntedLanterns = function(c)
+		return c.charms ~= nil and c.charms.Ghostlight == true and c.hauntedLanterns == true
+	end,
+	fiveMushroomStacksWithSporecutter = function(c)
+		return c.relic == "Sporecutter" and (c.mushroomStacks or 0) >= 5
+	end,
+	dragonVaultWithDragonScale = function(c)
+		return c.place == "9.hidden.1" and c.charms ~= nil and c.charms.DragonScale == true
+	end,
+	upsideDownWithGravityBoots = function(c)
+		return c.upsideDown == true and c.relic == "GravityBoots"
+	end,
+	observatoryWithStarCompass = function(c)
+		return c.place == "11.hidden.1" and c.charms ~= nil and c.charms.StarCompass == true
+	end,
+	fiftiethPerfectHeartbeat = function(c)
+		local n = c.perfectHeartbeats or 0
+		return n > 0 and n % 50 == 0
 	end,
 	launchWeek = function(c)
 		local week = Secrets.launchWeek

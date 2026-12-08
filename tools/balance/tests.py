@@ -210,3 +210,9 @@ _rcf = _rc.check(_rc.table())
 assert not _rcf, "rebirth cost checks failed:\n - " + "\n - ".join(_rcf)
 print("rebirth costs OK")
 
+
+# ---- all caves and exploration: spots, special nodes, Mimics, mechanics, drone vaults (exploration.py, milestone 8)
+import exploration as _ex
+_exf = _ex.check()
+assert not _exf, "exploration checks failed:\n - " + "\n - ".join(_exf)
+print("exploration OK")

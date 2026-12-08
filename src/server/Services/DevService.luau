@@ -37,6 +37,24 @@
 --   "setRebirths", userId, n, ascensions? -> sets rebirths since the last Ascension
 --   "caves", userId, upTo       -> owns Caves 1 to upTo
 --   "at", userId, tag           -> stands the player beside the first part with that tag
+--   Milestone 8:
+--   "buyCave", userId, cave     -> stands at the cave's gate and buys it (ProgressionService)
+--   "buyLayer", userId, cave, layer -> stands at the layer's gate and buys it
+--   "setTotalRebirths", userId, n -> sets the all-time rebirth count (Cave 12 needs 10)
+--   "teleport", userId, x, y, z -> stands the player at a point
+--   "where", userId             -> { cave, layer, mechanics = MechanicService.forRoll, place }
+--   "journal", userId           -> { found = n, ids = { id }, shards, best, luck }
+--   "ping", userId              -> NodeService.ping marks, or (nil, reason)
+--   "hitPocket", userId, cave, layer, index, n -> swings n times at a pocket wall (waits a swing
+--                                  between), returning the last refusal and the pocket view
+--   "explore", userId           -> NodeService.debug: veins, pockets, mimics, specials, glimmers
+--   "glimmer", userId           -> makes a nearby rock glimmer, returning its id
+--   "dropRocks", userId, cave, layer, n -> drops n meteor rocks there
+--   "hit", userId, nodeId       -> NodeService.hit (stand within range first)
+--   "makeSpecial", userId, nodeId, specialId, hp? -> turns one of the player's rocks into that special node
+--   "makeMimic", userId, nodeId, golden? -> turns one of the player's rocks into a Mimic
+--   "use", userId, tag          -> uses the nearest part with that tag (Minecart, LuckMushroom)
+--   "record", userId, discoveryId -> JournalService.record (skips walking there)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -59,6 +77,8 @@ local GeodeService = require(script.Parent.GeodeService)
 local NodeService = require(script.Parent.NodeService)
 local PerkService = require(script.Parent.PerkService)
 local RebirthService = require(script.Parent.RebirthService)
+local MechanicService = require(script.Parent.MechanicService)
+local JournalService = require(script.Parent.JournalService)
 local CompanionOdds = require(ReplicatedStorage.Shared.Odds.Companions)
 
 local DevService = {}
@@ -329,6 +349,108 @@ local commands: { [string]: (Player, ...any) -> any } = {
 			player.Character:PivotTo(part.CFrame * CFrame.new(0, 1, part.Size.Z / 2 + 3))
 		end
 		return part ~= nil
+	end,
+	buyCave = function(player, cave: number)
+		local gate = TravelService.gate(cave, 1)
+		if gate and player.Character then
+			player.Character:PivotTo(gate.CFrame * CFrame.new(0, 0, gate.Size.Z / 2 + 4))
+		end
+		return ProgressionService.buyCave(player, cave)
+	end,
+	buyLayer = function(player, cave: number, layer: number)
+		local gate = TravelService.gate(cave, layer)
+		if gate and player.Character then
+			player.Character:PivotTo(gate.CFrame * CFrame.new(0, 0, gate.Size.Z / 2 + 4))
+		end
+		return ProgressionService.buyLayer(player, cave, layer)
+	end,
+	setTotalRebirths = function(player, n: number)
+		DataService.update(player, function(profile)
+			profile.stats.totalRebirths = n
+		end)
+		return true
+	end,
+	teleport = function(player, x: number, y: number, z: number)
+		TravelService.teleport(player, Vector3.new(x, y, z))
+		return true
+	end,
+	where = function(player)
+		local cave, layer = MechanicService.where(player)
+		return {
+			cave = cave,
+			layer = layer,
+			mechanics = if cave then MechanicService.forRoll(player, cave) else nil,
+			place = JournalService.placeOf(player),
+			stats = { hazardSlow = StatService.get(player, "hazardSlow"), gemLuck = StatService.get(player, "gemLuck") },
+		}
+	end,
+	journal = function(player)
+		local profile = DataService.get(player)
+		if not profile then
+			return nil
+		end
+		local ids = {}
+		for id in profile.journal do
+			table.insert(ids, id)
+		end
+		table.sort(ids)
+		return {
+			found = #ids,
+			ids = ids,
+			shards = profile.exploration.mimicShards,
+			best = profile.exploration.challengeBest,
+			luck = StatService.get(player, "journalLuck"),
+			prisms = profile.currency.prisms,
+		}
+	end,
+	ping = function(player)
+		return NodeService.ping(player)
+	end,
+	hitPocket = function(player, cave: number, layer: number, index: number, n: number)
+		local last
+		for _ = 1, n do
+			last = NodeService.hitPocket(player, cave, layer, index)
+			task.wait((StatService.get(player, "swingSeconds") or 0.5) + 0.02)
+		end
+		return last, NodeService.debug(player).pockets
+	end,
+	explore = function(player)
+		return NodeService.debug(player)
+	end,
+	glimmer = function(player)
+		return NodeService.glimmer(player)
+	end,
+	dropRocks = function(player, cave: number, layer: number, n: number)
+		NodeService.dropRocks(player, cave, layer, n, 120)
+		return true
+	end,
+	hit = function(player, nodeId: number)
+		return NodeService.hit(player, nodeId)
+	end,
+	makeSpecial = function(player, nodeId: number, id: string, hp: number?)
+		return NodeService.makeSpecial(player, nodeId, id, hp)
+	end,
+	makeMimic = function(player, nodeId: number, golden: boolean?)
+		return NodeService.makeMimic(player, nodeId, golden == true)
+	end,
+	use = function(player, tag: string)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local best, bestD = nil, math.huge
+		for _, part in game:GetService("CollectionService"):GetTagged(tag) do
+			if part:IsA("BasePart") then
+				local d = if root and root:IsA("BasePart") then (part.Position - root.Position).Magnitude else 0
+				if d < bestD then
+					best, bestD = part, d
+				end
+			end
+		end
+		if best then
+			MechanicService.use(player, tag, best)
+		end
+		return best ~= nil, bestD
+	end,
+	record = function(player, id: string)
+		return JournalService.record(player, id)
 	end,
 	["goto"] = function(player, cave: number, layer: number?)
 		local gate = TravelService.gate(cave, layer or 1)

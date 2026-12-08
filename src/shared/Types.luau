@@ -195,6 +195,9 @@ export type Profile = {
 		xpPerHour: number, -- recent XP per hour played (Dream Miner)
 		breaksPerHour: number, -- recent breaks per hour played (Dream Miner)
 	},
+	-- Exploration (milestone 8): Mimic Shards and best challenge times (seconds) by discovery id.
+	-- Journal discoveries found are in `journal` (discovery id -> true).
+	exploration: { mimicShards: number, challengeBest: { [string]: number } },
 	lastLogout: number,
 }
 
@@ -285,12 +288,17 @@ export type Stats = {
 	companionBond: number,
 	layerDiscount: number,
 	keys: { [string]: boolean }, -- unlocks from KEY perks
+	-- Exploration (milestone 8)
+	journalLuck: number, -- +1% Gem Luck per fully discovered cave (already in gemLuck)
+	charmStats: { [string]: number }, -- equipped charms' stats (heatImmunity, mushroomStacks, ...)
+	hazardSlow: number, -- heat or cold: share of walk and swing speed lost right now
 }
 
 -- Where a break happens, for the luck multipliers that depend on the spot.
 export type LuckContext = {
 	layer: number?,
 	spot: ("vein" | "pocket" | "sparkle" | "glimmer")?,
+	spots: { string }?, -- several spots at once (a sparkle rock on a vein that glimmers)
 	eventMultiplier: number?,
 	depthBonus: number?, -- extra luck per layer from perks
 }

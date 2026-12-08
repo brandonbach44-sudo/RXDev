@@ -23,6 +23,8 @@ local CompanionService = require(Services.CompanionService)
 local AutomationService = require(Services.AutomationService)
 local PerkService = require(Services.PerkService)
 local RebirthService = require(Services.RebirthService)
+local JournalService = require(Services.JournalService)
+local MechanicService = require(Services.MechanicService)
 local DevService = require(Services.DevService)
 
 Net.start() -- remotes must exist before clients look for them
@@ -49,6 +51,8 @@ SocialService.start()
 VaultService.start()
 PerkService.start()
 RebirthService.start()
+JournalService.start()
+MechanicService.start()
 DataService.start()
 DevService.start()
 

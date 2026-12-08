@@ -41,6 +41,9 @@ local function isKeyList(value: any): boolean
 	end
 	return n == #value
 end
+local function isDiscoveryId(value: any): boolean
+	return type(value) == "string" and Config.Journal.byId[value] ~= nil
+end
 local function isGearSlot(value: any): boolean
 	return type(value) == "string" and GEAR_SLOTS[value] == true
 end
@@ -175,6 +178,18 @@ local DEFINITIONS: { [string]: Definition } = {
 	},
 	SellRemote = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 2 }, -- Remote Sell perk
 	Waystone = { kind = "function", toServer = true, args = { "integer", "integer" }, perSecond = 0.5, burst = 2 },
+	-- Exploration (milestone 8)
+	PingAbility = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 2 }, -- -> marks or (nil, reason)
+	HitPocket = {
+		kind = "event",
+		toServer = true,
+		args = { "integer", "integer", "integer" },
+		perSecond = 10,
+		burst = 10,
+	},
+	GetJournal = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+	Shrine = { kind = "function", toServer = true, args = { isDiscoveryId :: Check }, perSecond = 0.5, burst = 2 },
+	GetMechanics = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
 
 	-- Server -> client
 	CurrencyChanged = { kind = "event", toServer = false },
@@ -220,6 +235,21 @@ local DEFINITIONS: { [string]: Definition } = {
 	PerksRespecced = { kind = "event", toServer = false }, -- (pointsBack) for RESPEC
 	RebirthChanged = { kind = "event", toServer = false }, -- (preview)
 	Reborn = { kind = "event", toServer = false }, -- ({ ascending, rebirths, ascensions, luckBefore, luckAfter, tokens })
+	-- Exploration (milestone 8)
+	NodeMoved = { kind = "event", toServer = false }, -- (nodeId, position, normal) a Mimic hopping
+	NodesRemoved = { kind = "event", toServer = false }, -- ({ nodeId }) gone without breaking
+	MimicAwake = { kind = "event", toServer = false }, -- (nodeId, seconds, golden)
+	MimicEscaped = { kind = "event", toServer = false }, -- (nodeId)
+	MimicCaught = { kind = "event", toServer = false }, -- (nodeId, golden, shards)
+	Glimmer = { kind = "event", toServer = false }, -- (nodeId, seconds) or (nodeId, 0) when it fades
+	NodeThawed = { kind = "event", toServer = false }, -- (nodeId, thawLeft)
+	Veins = { kind = "event", toServer = false }, -- ({ [layerKey] = { positions } or false })
+	Pockets = { kind = "event", toServer = false }, -- ({ [pocketKey] = { open, hp, maxHp } })
+	MechanicState = { kind = "event", toServer = false }, -- ({ heat, cold, stacks, stackUntil, wake, ... })
+	MechanicEvent = { kind = "event", toServer = false }, -- (name, detail) roar, meteors, minecart, ...
+	JournalFound = { kind = "event", toServer = false }, -- (discoveryId, { prisms, rolls, reward, fullCave })
+	ChallengeState = { kind = "event", toServer = false }, -- (discoveryId, endsAt) or (discoveryId, nil, seconds?)
+	Announcement = { kind = "event", toServer = false }, -- (text, color)
 }
 
 local MAX_STRING_LENGTH = 200

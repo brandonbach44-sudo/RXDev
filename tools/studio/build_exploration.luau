@@ -1,0 +1,550 @@
+--!nocheck
+-- Placeholder exploration content for every cave (milestone 8), run in Studio's Edit data model
+-- (Studio MCP execute_luau) after tools/studio/build_caves.luau. Running it again replaces what
+-- it built (tag "M8Build"). Everything is placed from each layer's Area boxes, so it follows the
+-- cave maps wherever they are:
+--
+--   * Zones: each layer's main room split into thirds, invisible "Zone" boxes with a
+--     "Discovery" attribute ("<cave>.zone.<n>", Config.Journal). Zone boxes double as teleport
+--     shrines.
+--   * Hidden areas (layer 1 and layer 3): a small room in a corner behind a false wall you can
+--     walk through, with a "Hidden" box and a chest inside.
+--   * Hidden pockets (every layer): a small room in the other corner behind a cracked "Wall"
+--     (attributes Cave, Layer, Pocket) with its own NodeSpawns: Layer<L>.Pockets.Pocket1.
+--   * Lost Miner's Notes, Golden Ducks and easter eggs: parts tagged "JournalItem" with a
+--     ProximityPrompt. Challenges: a "ChallengeStart" pad and a parkour tower to a
+--     "ChallengeFinish" platform.
+--   * Cave mechanics (docs/gdd/08-caves.md): CoolPool (4), Campfire (5), TideWater (6),
+--     Minecart stations and HauntedLantern (7), LuckMushroom and BouncePad (8), the sleeping
+--     dragon (9), GravityFlip room (10), a crater (11), the Heart (12).
+-- Node spawn markers under anything built here are removed.
+--
+-- Free sides: halls (layer 1, Caves 2+) have doors south, north and east, so corners go west;
+-- layer rooms open toward their stairwell (east for Caves 2+, west for Cave 1).
+
+local CollectionService = game:GetService("CollectionService")
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+
+local TAG = "M8Build"
+local T = 4 -- wall thickness used by build_caves
+local CORNER_X, CORNER_Z, CORNER_H = 16, 14, 10
+local rng = Random.new(8)
+
+local Caves = workspace.World.Caves
+
+---------------------------------------------------------------- helpers
+
+local function tag(instance)
+	CollectionService:AddTag(instance, TAG)
+	return instance
+end
+
+local function folder(parent, name)
+	local found = parent:FindFirstChild(name)
+	if found then
+		return found
+	end
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return tag(f)
+end
+
+local function part(parent, name, size, cf, color, material, props)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props or {} do
+		p[key] = value
+	end
+	p.Parent = parent
+	return tag(p)
+end
+
+local function ghost(parent, name, size, cf)
+	return part(parent, name, size, cf, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, {
+		Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false,
+	})
+end
+
+local function prompt(parent, action, object, distance)
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = action
+	p.ObjectText = object
+	p.HoldDuration = 0
+	p.MaxActivationDistance = distance or 10
+	p.RequiresLineOfSight = false
+	p.Parent = parent
+	return p
+end
+
+local function surfaceFrame(pos, normal)
+	local right = normal:Cross(Vector3.yAxis)
+	right = if right.Magnitude < 0.1 then Vector3.xAxis else right.Unit
+	return CFrame.fromMatrix(pos, right, normal)
+end
+
+local function marker(spawns, pos, normal, surface)
+	local m = ghost(spawns, surface, Vector3.new(1, 0.2, 1), surfaceFrame(pos, normal))
+	m:SetAttribute("Surface", surface)
+end
+
+-- The biggest Area box directly in `holder`: the layer's main room.
+local function mainRoom(holder)
+	local best, size = nil, 0
+	for _, child in holder:GetChildren() do
+		if child.Name == "Area" and child:IsA("BasePart") then
+			local s = child.Size.X * child.Size.Z
+			if s > size then
+				best, size = child, s
+			end
+		end
+	end
+	return best
+end
+
+-- Removes node markers within a box (centre, half sizes) so nothing grows inside props.
+local function clearMarkers(spawns, centre, half)
+	if not spawns then
+		return
+	end
+	for _, m in spawns:GetChildren() do
+		local d = m.Position - centre
+		if math.abs(d.X) <= half.X and math.abs(d.Z) <= half.Z and math.abs(d.Y) <= half.Y then
+			m:Destroy()
+		end
+	end
+end
+
+local function label(parent, text, color)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(200, 40)
+	gui.StudsOffset = Vector3.new(0, 2.5, 0)
+	gui.MaxDistance = 40
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.fromScale(1, 1)
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.FredokaOne
+	l.TextScaled = true
+	l.TextColor3 = color or Color3.fromRGB(255, 240, 200)
+	l.TextStrokeTransparency = 0.3
+	l.Text = text
+	l.Parent = gui
+	gui.Parent = parent
+end
+
+---------------------------------------------------------------- rooms
+
+-- A room's inner floor rectangle: floor y, x and z ranges (inside the walls).
+local function inner(box)
+	local half = box.Size / 2
+	local c = box.Position
+	return {
+		y = c.Y - half.Y,
+		x0 = c.X - half.X + T, x1 = c.X + half.X - T,
+		z0 = c.Z - half.Z + T, z1 = c.Z + half.Z - T,
+		h = box.Size.Y,
+	}
+end
+
+-- A corner room against the free side's walls. `side` is -1 (west) or 1 (east), `end_` -1 (south)
+-- or 1 (north). Its opening faces along X into the room. Returns the room's centre and the
+-- opening's frame (looking into the corner room).
+local function cornerRoom(geo, r, side, end_, color, material)
+	local x = if side < 0 then r.x0 + CORNER_X / 2 else r.x1 - CORNER_X / 2
+	local z = if end_ < 0 then r.z0 + CORNER_Z / 2 else r.z1 - CORNER_Z / 2
+	local centre = Vector3.new(x, r.y, z)
+	-- The inner wall along X (closing the corner toward the room's middle on Z) and the roof.
+	local innerZ = z - end_ * (CORNER_Z / 2 + 1)
+	part(geo, "CornerWall", Vector3.new(CORNER_X + 2, CORNER_H, 2), CFrame.new(x, r.y + CORNER_H / 2, innerZ), color, material)
+	part(geo, "CornerRoof", Vector3.new(CORNER_X + 2, 1, CORNER_Z + 2), CFrame.new(x, r.y + CORNER_H + 0.5, z - end_ * 1), color, material)
+	-- The opening: the wall along Z on the room side.
+	local openX = x - side * (CORNER_X / 2 + 1)
+	local opening = CFrame.lookAt(Vector3.new(openX, r.y + CORNER_H / 2, z), Vector3.new(x, r.y + CORNER_H / 2, z))
+	return centre, opening
+end
+
+---------------------------------------------------------------- per cave content
+
+local EGG_LOOKS = {
+	[1] = { color = Color3.fromRGB(255, 220, 60), shape = Enum.PartType.Ball, size = Vector3.new(1.2, 1.2, 1.2), action = "Squeak" },
+	[2] = { color = Color3.fromRGB(90, 170, 70), shape = Enum.PartType.Ball, size = Vector3.new(1.4, 1.2, 1.4), action = "Listen" },
+	[3] = { color = Color3.fromRGB(170, 200, 255), shape = Enum.PartType.Block, size = Vector3.new(2, 4, 0.4), action = "Look" },
+	[4] = { color = Color3.fromRGB(250, 250, 240), shape = Enum.PartType.Block, size = Vector3.new(0.3, 2.5, 0.3), action = "Toast" },
+	[5] = { color = Color3.fromRGB(245, 245, 255), shape = Enum.PartType.Ball, size = Vector3.new(2.5, 2.5, 2.5), action = "Admire" },
+	[6] = { color = Color3.fromRGB(120, 200, 160), shape = Enum.PartType.Cylinder, size = Vector3.new(1.6, 0.6, 0.6), action = "Read" },
+	[7] = { color = Color3.fromRGB(110, 110, 120), shape = Enum.PartType.Block, size = Vector3.new(1.4, 2.6, 0.8), action = "Clock in" },
+	[8] = { color = Color3.fromRGB(255, 120, 200), shape = Enum.PartType.Ball, size = Vector3.new(1.6, 1.6, 1.6), action = "Dance" },
+	[9] = { color = Color3.fromRGB(180, 60, 50), shape = Enum.PartType.Ball, size = Vector3.new(3, 3, 3), action = "Pet" },
+	[10] = { color = Color3.fromRGB(150, 150, 150), shape = Enum.PartType.Block, size = Vector3.new(2, 2.5, 0.3), action = "Read" },
+	[11] = { color = Color3.fromRGB(200, 200, 210), shape = Enum.PartType.Block, size = Vector3.new(2, 1.2, 1.4), action = "Listen" },
+	[12] = { color = Color3.fromRGB(200, 190, 170), shape = Enum.PartType.Block, size = Vector3.new(1.4, 4, 1.4), action = "Read" },
+}
+
+local function journalItem(parent, id, name, cf, size, color, material, action, shape)
+	local p = part(parent, "JournalItem", size, cf, color, material, { CanCollide = false })
+	if shape then
+		p.Shape = shape
+	end
+	p:SetAttribute("Discovery", id)
+	CollectionService:AddTag(p, "JournalItem")
+	prompt(p, action, name)
+	return p
+end
+
+local function note(parent, id, pos)
+	local p = journalItem(parent, id, "Lost Miner's Note", CFrame.new(pos + Vector3.new(0, 0.6, 0)) * CFrame.Angles(math.rad(-20), rng:NextNumber(0, 6), 0),
+		Vector3.new(1.4, 0.1, 1.8), Color3.fromRGB(240, 225, 190), Enum.Material.Fabric, "Read")
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 240, 200)
+	light.Range = 5
+	light.Brightness = 0.6
+	light.Parent = p
+end
+
+local function duck(parent, id, pos)
+	local body = journalItem(parent, id, "Golden Duck", CFrame.new(pos + Vector3.new(0, 0.5, 0)), Vector3.new(1, 0.8, 1.3),
+		Color3.fromRGB(255, 210, 60), Enum.Material.SmoothPlastic, "Pick up", Enum.PartType.Ball)
+	part(body, "Head", Vector3.new(0.6, 0.6, 0.6), CFrame.new(pos + Vector3.new(0, 1.1, 0.4)), Color3.fromRGB(255, 210, 60), Enum.Material.SmoothPlastic,
+		{ Shape = Enum.PartType.Ball, CanCollide = false })
+	part(body, "Beak", Vector3.new(0.3, 0.15, 0.3), CFrame.new(pos + Vector3.new(0, 1.05, 0.75)), Color3.fromRGB(255, 140, 40), Enum.Material.SmoothPlastic,
+		{ CanCollide = false })
+end
+
+local function egg(parent, cave, id, name, pos)
+	local look = EGG_LOOKS[cave]
+	journalItem(parent, id, name, CFrame.new(pos + Vector3.new(0, look.size.Y / 2, 0)), look.size, look.color, Enum.Material.SmoothPlastic, look.action, look.shape)
+end
+
+-- A chest for a hidden area (just a look; the Hidden box pays the reward).
+local function chest(parent, pos)
+	part(parent, "Chest", Vector3.new(3, 2, 2), CFrame.new(pos + Vector3.new(0, 1, 0)), Color3.fromRGB(140, 90, 40), Enum.Material.WoodPlanks)
+	part(parent, "ChestLid", Vector3.new(3.1, 0.5, 2.1), CFrame.new(pos + Vector3.new(0, 2.2, 0)), Color3.fromRGB(220, 180, 60), Enum.Material.Metal)
+end
+
+-- The challenge: a start pad and a tower of stepping blocks up to a finish platform.
+local function challenge(parent, id, name, start, corner, floorY, height, color)
+	local pad = part(parent, "ChallengeStart", Vector3.new(5, 0.4, 5), CFrame.new(start + Vector3.new(0, 0.2, 0)),
+		Color3.fromRGB(90, 200, 120), Enum.Material.Neon, { CanCollide = false })
+	pad:SetAttribute("Discovery", id)
+	prompt(pad, "Start", name)
+	label(pad, "CHALLENGE", Color3.fromRGB(150, 255, 170))
+	local steps = 6
+	for i = 1, steps do
+		local angle = i * 1.1
+		local p = corner + Vector3.new(math.cos(angle) * 4.5, 0, math.sin(angle) * 4.5)
+		part(parent, "Step", Vector3.new(3.2, 1, 3.2), CFrame.new(p.X, floorY + i * height / (steps + 1), p.Z), color, Enum.Material.WoodPlanks)
+	end
+	local top = Vector3.new(corner.X, floorY + height, corner.Z)
+	part(parent, "FinishPlatform", Vector3.new(5, 1, 5), CFrame.new(top), color, Enum.Material.WoodPlanks)
+	local finish = ghost(parent, "ChallengeFinish", Vector3.new(5, 4, 5), CFrame.new(top + Vector3.new(0, 2.5, 0)))
+	finish:SetAttribute("Discovery", id)
+	local flag = part(parent, "Flag", Vector3.new(0.3, 4, 0.3), CFrame.new(top + Vector3.new(2, 2.5, 2)), Color3.fromRGB(240, 240, 240), Enum.Material.Metal, { CanCollide = false })
+	part(flag, "Cloth", Vector3.new(0.1, 1.2, 2), CFrame.new(top + Vector3.new(2, 3.8, 3)), Color3.fromRGB(255, 80, 80), Enum.Material.Fabric, { CanCollide = false })
+end
+
+---------------------------------------------------------------- mechanic props
+
+local function mushroom(parent, pos, scale, glow)
+	local stalk = part(parent, "Stalk", Vector3.new(0.8, 2.5, 0.8) * scale, CFrame.new(pos + Vector3.new(0, 1.25 * scale, 0)), Color3.fromRGB(235, 225, 200), Enum.Material.SmoothPlastic, { CanCollide = false })
+	local cap = part(parent, "LuckMushroom", Vector3.new(3, 1.2, 3) * scale, CFrame.new(pos + Vector3.new(0, 2.6 * scale, 0)), Color3.fromRGB(120, 255, 180), Enum.Material.Neon,
+		{ Shape = Enum.PartType.Ball, CanCollide = false })
+	if glow then
+		CollectionService:AddTag(cap, "LuckMushroom")
+		prompt(cap, "Eat", "Luck mushroom (+10% luck)")
+	end
+	return stalk
+end
+
+local function mechanicProps(cave, holder, r, spawns, layer)
+	local geo = folder(holder, "Mechanics")
+	local cx, cz = (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2
+	local function spot(fx, fz)
+		return Vector3.new(r.x0 + (r.x1 - r.x0) * fx, r.y, r.z0 + (r.z1 - r.z0) * fz)
+	end
+	if cave == 4 then
+		for _, at in (if layer == 1 then { spot(0.35, 0.5), spot(0.7, 0.75) } else { spot(0.5, 0.5) }) do
+			local pool = part(geo, "CoolPool", Vector3.new(8, 0.4, 8), CFrame.new(at + Vector3.new(0, 0.2, 0)), Color3.fromRGB(90, 220, 200), Enum.Material.Glass,
+				{ Transparency = 0.3, CanCollide = false })
+			CollectionService:AddTag(pool, "CoolPool")
+			label(pool, "Cool pool", Color3.fromRGB(150, 255, 230))
+			clearMarkers(spawns, at, Vector3.new(5, 3, 5))
+		end
+		-- Lava rivers along the floor (decoration).
+		part(geo, "LavaRiver", Vector3.new(r.x1 - r.x0 - 10, 0.2, 2.5), CFrame.new(cx, r.y + 0.1, r.z0 + (r.z1 - r.z0) * 0.3), Color3.fromRGB(255, 110, 30), Enum.Material.Neon,
+			{ CanCollide = false })
+	elseif cave == 5 then
+		for _, at in (if layer == 1 then { spot(0.35, 0.5), spot(0.7, 0.75) } else { spot(0.5, 0.5) }) do
+			local fire = part(geo, "Campfire", Vector3.new(4, 1, 4), CFrame.new(at + Vector3.new(0, 0.5, 0)), Color3.fromRGB(110, 70, 40), Enum.Material.Wood, { CanCollide = false })
+			CollectionService:AddTag(fire, "Campfire")
+			local flame = part(fire, "Flame", Vector3.new(2, 2.5, 2), CFrame.new(at + Vector3.new(0, 2, 0)), Color3.fromRGB(255, 150, 40), Enum.Material.Neon,
+				{ CanCollide = false, Transparency = 0.2 })
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 170, 80)
+			light.Range = 18
+			light.Brightness = 2
+			light.Parent = flame
+			label(fire, "Campfire", Color3.fromRGB(255, 200, 140))
+			clearMarkers(spawns, at, Vector3.new(4, 3, 4))
+		end
+	elseif cave == 6 and layer == 1 then
+		local water = part(geo, "TideWater", Vector3.new(r.x1 - r.x0, 6, r.z1 - r.z0), CFrame.new(cx, r.y - 3 + 1.5, cz), Color3.fromRGB(40, 120, 170), Enum.Material.Glass,
+			{ Transparency = 0.6, CanCollide = false, CanQuery = false, CanTouch = false })
+		CollectionService:AddTag(water, "TideWater")
+	elseif cave == 7 then
+		if layer == 1 then
+			local carts = folder(geo, "Minecarts")
+			local a, b = spot(0.3, 0.2), spot(0.75, 0.8)
+			for _, pair in { { "StationA", a, "StationB" }, { "StationB", b, "StationA" } } do
+				local station = part(carts, pair[1], Vector3.new(4, 2, 6), CFrame.new(pair[2] + Vector3.new(0, 1, 0)), Color3.fromRGB(120, 84, 50), Enum.Material.WoodPlanks)
+				station:SetAttribute("To", pair[3])
+				CollectionService:AddTag(station, "Minecart")
+				prompt(station, "Ride", "Minecart")
+				label(station, "Minecart", Color3.fromRGB(255, 210, 150))
+				clearMarkers(spawns, pair[2], Vector3.new(4, 3, 5))
+			end
+			-- Rails between them.
+			local mid, d = (a + b) / 2, b - a
+			for _, s in { -1.2, 1.2 } do
+				part(geo, "Rail", Vector3.new(0.3, 0.3, d.Magnitude), CFrame.lookAt(mid, b) * CFrame.new(s, 0.15, 0), Color3.fromRGB(110, 110, 118), Enum.Material.Metal,
+					{ CanCollide = false })
+			end
+		end
+		-- The cave's lanterns haunt.
+		for _, lamp in holder:GetDescendants() do
+			if lamp.Name == "Lantern" and lamp:IsA("BasePart") then
+				CollectionService:AddTag(lamp, "HauntedLantern")
+			end
+		end
+	elseif cave == 8 then
+		for _, at in (if layer == 1 then { spot(0.3, 0.4), spot(0.6, 0.6), spot(0.45, 0.8), spot(0.75, 0.3) } else { spot(0.4, 0.4), spot(0.6, 0.7) }) do
+			mushroom(geo, at, 1, true)
+			clearMarkers(spawns, at, Vector3.new(3, 4, 3))
+		end
+		if layer == 1 then
+			-- Bounce pads up to the canopy ledge.
+			local ledge = spot(0.55, 0.95)
+			part(geo, "CanopyLedge", Vector3.new(14, 1, 5), CFrame.new(ledge + Vector3.new(0, 15, 0)), Color3.fromRGB(150, 90, 160), Enum.Material.SmoothPlastic)
+			for i, at in { spot(0.45, 0.75), spot(0.6, 0.85) } do
+				local pad = part(geo, "BouncePad", Vector3.new(5, 0.6, 5), CFrame.new(at + Vector3.new(0, 0.3 + (i - 1) * 6, 0)), Color3.fromRGB(255, 120, 200), Enum.Material.Neon)
+				CollectionService:AddTag(pad, "BouncePad")
+				clearMarkers(spawns, at, Vector3.new(4, 3, 4))
+			end
+			part(geo, "PadStand", Vector3.new(5, 6, 5), CFrame.new(spot(0.6, 0.85) + Vector3.new(0, 3 - 0.0, 0)), Color3.fromRGB(110, 70, 120), Enum.Material.SmoothPlastic)
+		end
+	elseif cave == 9 and layer == 1 then
+		local at = spot(0.5, 0.8)
+		local body = part(geo, "SleepingDragon", Vector3.new(16, 8, 10), CFrame.new(at + Vector3.new(0, 4, 0)), Color3.fromRGB(150, 50, 40), Enum.Material.SmoothPlastic,
+			{ Shape = Enum.PartType.Ball })
+		part(geo, "DragonHead", Vector3.new(5, 4, 6), CFrame.new(at + Vector3.new(9, 2.5, -3)), Color3.fromRGB(160, 55, 45), Enum.Material.SmoothPlastic)
+		for i = 1, 6 do
+			part(geo, "GoldPile", Vector3.new(4, 1.5, 4), CFrame.new(spot(rng:NextNumber(0.2, 0.8), rng:NextNumber(0.2, 0.6)) + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, i, 0),
+				Color3.fromRGB(255, 205, 60), Enum.Material.Foil, { CanCollide = false })
+		end
+		clearMarkers(spawns, at, Vector3.new(11, 6, 7))
+		local _ = body
+	elseif cave == 10 and layer == 1 then
+		local box = ghost(geo, "GravityFlip", Vector3.new((r.x1 - r.x0) / 3, r.h, r.z1 - r.z0), CFrame.new(r.x1 - (r.x1 - r.x0) / 6, r.y + r.h / 2, cz))
+		CollectionService:AddTag(box, "GravityFlip")
+		part(geo, "FlipMark", Vector3.new((r.x1 - r.x0) / 3, 0.1, r.z1 - r.z0), CFrame.new(r.x1 - (r.x1 - r.x0) / 6, r.y + 0.05, cz), Color3.fromRGB(170, 80, 255), Enum.Material.Neon,
+			{ Transparency = 0.7, CanCollide = false })
+		for _ = 1, 6 do
+			part(geo, "FloatingRock", Vector3.new(3, 2, 3), CFrame.new(spot(rng:NextNumber(0.7, 0.95), rng:NextNumber(0.1, 0.9)) + Vector3.new(0, rng:NextNumber(5, 12), 0)),
+				Color3.fromRGB(60, 44, 84), Enum.Material.Basalt)
+		end
+	elseif cave == 11 and layer == 1 then
+		part(geo, "Crater", Vector3.new(1, 14, 14), CFrame.new(spot(0.5, 0.5) + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(40, 38, 50), Enum.Material.Basalt,
+			{ Shape = Enum.PartType.Cylinder, CanCollide = false })
+		part(geo, "Observatory", Vector3.new(10, 10, 10), CFrame.new(spot(0.8, 0.8) + Vector3.new(0, 0, 0)), Color3.fromRGB(200, 200, 220), Enum.Material.Metal,
+			{ Shape = Enum.PartType.Ball })
+		clearMarkers(spawns, spot(0.8, 0.8), Vector3.new(6, 6, 6))
+	elseif cave == 12 and layer == 1 then
+		local at = spot(0.5, 0.75)
+		local heart = part(geo, "Heart", Vector3.new(8, 8, 8), CFrame.new(at + Vector3.new(0, 6, 0)), Color3.fromRGB(230, 40, 60), Enum.Material.Neon,
+			{ Shape = Enum.PartType.Ball, CanCollide = false })
+		CollectionService:AddTag(heart, "Heart")
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 80, 90)
+		light.Range = 40
+		light.Brightness = 2
+		light.Parent = heart
+		clearMarkers(spawns, at, Vector3.new(5, 12, 5))
+	end
+end
+
+---------------------------------------------------------------- build
+
+for _, old in CollectionService:GetTagged(TAG) do
+	if old.Parent then
+		old:Destroy()
+	end
+end
+
+local Journal = Config.Journal
+local counts = {}
+for cave = 1, #Config.Caves.list do
+	local caveFolder = Caves:FindFirstChild(`Cave{cave}`)
+	if not caveFolder then
+		continue
+	end
+	local journalFolder = folder(caveFolder, "Journal")
+	local entries = {}
+	for _, d in Journal.byCave[cave] do
+		entries[d.id] = d
+	end
+	for layer = 1, 5 do
+		local holder = if layer == 1 then caveFolder else caveFolder:FindFirstChild(`Layer{layer}`)
+		local layerFolder = caveFolder:FindFirstChild(`Layer{layer}`)
+		local box = holder and mainRoom(holder)
+		if not (box and layerFolder) then
+			continue
+		end
+		local spawns = layerFolder:FindFirstChild("NodeSpawns")
+		local r = inner(box)
+		local quarry = cave == 1 and layer == 1 -- Cave 1's saved quarry: no corner rooms
+		-- Zones: thirds along the longer axis.
+		local alongX = (r.x1 - r.x0) >= (r.z1 - r.z0)
+		for i = 1, 3 do
+			local id = `{cave}.zone.{(layer - 1) * 3 + i}`
+			local size, centre
+			if alongX then
+				local w = (r.x1 - r.x0) / 3
+				size = Vector3.new(w, r.h, r.z1 - r.z0)
+				centre = Vector3.new(r.x0 + w * (i - 0.5), r.y + r.h / 2, (r.z0 + r.z1) / 2)
+			else
+				local w = (r.z1 - r.z0) / 3
+				size = Vector3.new(r.x1 - r.x0, r.h, w)
+				centre = Vector3.new((r.x0 + r.x1) / 2, r.y + r.h / 2, r.z0 + w * (i - 0.5))
+			end
+			local zone = ghost(journalFolder, "Zone", size, CFrame.new(centre))
+			zone:SetAttribute("Discovery", id)
+			zone:SetAttribute("ZoneName", entries[id] and entries[id].name or "")
+		end
+		-- The free side: west, except Cave 1's layer rooms (east).
+		local side = if cave == 1 and layer > 1 then 1 else -1
+		local wallColor, wallMat = Color3.fromRGB(110, 104, 96), Enum.Material.Slate
+		for _, g in (caveFolder:FindFirstChild("Geometry") or caveFolder:FindFirstChild("DeepGeometry") or caveFolder):GetChildren() do
+			if g.Name == "Wall" and g:IsA("BasePart") then
+				wallColor, wallMat = g.Color, g.Material
+				break
+			end
+		end
+
+		-- Hidden pocket: the south corner of the free side.
+		if not quarry then
+			local geo = folder(holder, "Exploration")
+			local centre, opening = cornerRoom(geo, r, side, -1, wallColor, wallMat)
+			clearMarkers(spawns, centre, Vector3.new(CORNER_X / 2 + 3, 6, CORNER_Z / 2 + 3))
+			local pocketFolder = folder(folder(layerFolder, "Pockets"), "Pocket1")
+			local wall = part(pocketFolder, "Wall", Vector3.new(CORNER_Z, CORNER_H, 2), opening, wallColor:Lerp(Color3.new(0, 0, 0), 0.15), wallMat)
+			wall:SetAttribute("Cave", cave)
+			wall:SetAttribute("Layer", layer)
+			wall:SetAttribute("Pocket", 1)
+			-- Fine cracks and a faint draft of dust.
+			for _ = 1, 5 do
+				part(wall, "Crack", Vector3.new(0.2, rng:NextNumber(2, 5), 0.2), opening * CFrame.new(rng:NextNumber(-5, 5), rng:NextNumber(-3, 3), -1.05) * CFrame.Angles(0, 0, rng:NextNumber(-0.8, 0.8)),
+					Color3.fromRGB(30, 26, 22), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false })
+			end
+			local dust = Instance.new("ParticleEmitter")
+			dust.Color = ColorSequence.new(Color3.fromRGB(200, 190, 170))
+			dust.Size = NumberSequence.new(0.3, 0)
+			dust.Rate = 2
+			dust.Lifetime = NumberRange.new(1, 2)
+			dust.Speed = NumberRange.new(0.5, 1)
+			dust.Parent = wall
+			local gui = Instance.new("BillboardGui")
+			gui.Name = "PocketHealth"
+			gui.Size = UDim2.fromOffset(120, 10)
+			gui.StudsOffset = Vector3.new(0, CORNER_H / 2 + 1, 0)
+			gui.Enabled = false
+			local back = Instance.new("Frame")
+			back.Size = UDim2.fromScale(1, 1)
+			back.BackgroundColor3 = Color3.fromRGB(30, 27, 44)
+			back.Parent = gui
+			local fill = Instance.new("Frame")
+			fill.Name = "Fill"
+			fill.Size = UDim2.fromScale(1, 1)
+			fill.BackgroundColor3 = Color3.fromRGB(255, 200, 120)
+			fill.BorderSizePixel = 0
+			fill.Parent = back
+			gui.Parent = wall
+			-- Spawn points inside: a floor grid and the two room walls.
+			local pocketSpawns = folder(pocketFolder, "NodeSpawns")
+			for gx = -1, 1 do
+				for gz = -1, 1 do
+					marker(pocketSpawns, centre + Vector3.new(gx * 4, 0, gz * 3.5), Vector3.yAxis, "Floor")
+				end
+			end
+			local backX = centre.X + side * (CORNER_X / 2)
+			for _, dz in { -3.5, 0, 3.5 } do
+				marker(pocketSpawns, Vector3.new(backX, r.y + 1.5, centre.Z + dz), Vector3.new(-side, 0, 0), "Wall")
+			end
+		end
+
+		-- Hidden area on layers 1 and 3: the north corner of the free side, behind a false wall.
+		local hiddenIndex = if layer == 1 then 1 elseif layer == 3 then 2 else nil
+		if hiddenIndex then
+			local id = `{cave}.hidden.{hiddenIndex}`
+			if quarry then
+				-- Cave 1: the room behind the scaffolding's back (the saved quarry), a box only.
+				local box1 = ghost(journalFolder, "Hidden", Vector3.new(10, 12, 8), CFrame.new(24, -8, 203))
+				box1:SetAttribute("Discovery", id)
+				chest(journalFolder, Vector3.new(24, -14, 203))
+			else
+				local geo = folder(holder, "Exploration")
+				local centre, opening = cornerRoom(geo, r, side, 1, wallColor, wallMat)
+				clearMarkers(spawns, centre, Vector3.new(CORNER_X / 2 + 3, 6, CORNER_Z / 2 + 3))
+				part(geo, "FalseWall", Vector3.new(CORNER_Z, CORNER_H, 2), opening, wallColor, wallMat, { CanCollide = false, CanQuery = false })
+				local hidden = ghost(journalFolder, "Hidden", Vector3.new(CORNER_X, CORNER_H, CORNER_Z), CFrame.new(centre + Vector3.new(0, CORNER_H / 2, 0)))
+				hidden:SetAttribute("Discovery", id)
+				chest(geo, centre + Vector3.new(side * 4, 0, 0))
+			end
+		end
+
+		-- Notes: one per layer (2-5 take notes 1-4; layer 1 takes note 5).
+		local noteIndex = if layer == 1 then 5 else layer - 1
+		local notePos = Vector3.new(if side < 0 then r.x0 + 2 else r.x1 - 2, r.y, (r.z0 + r.z1) / 2 + rng:NextNumber(-4, 4))
+		if quarry then
+			notePos = Vector3.new(-30, -14, 120)
+		end
+		note(journalFolder, `{cave}.note.{noteIndex}`, notePos)
+		clearMarkers(spawns, notePos, Vector3.new(2, 3, 2))
+
+		if layer == 1 then
+			-- The duck sits on the hidden area's roof (or the scaffolding in Cave 1).
+			local duckPos = if quarry
+				then Vector3.new(20, -1, 196)
+				else Vector3.new(if side < 0 then r.x0 + CORNER_X - 1 else r.x1 - CORNER_X + 1, r.y + CORNER_H + 1, r.z1 - 4)
+			duck(journalFolder, `{cave}.duck`, duckPos)
+			-- The easter egg near the middle of the room's free side.
+			local eggPos = if quarry then Vector3.new(30, -14, 150) else Vector3.new(if side < 0 then r.x0 + 6 else r.x1 - 6, r.y, (r.z0 + r.z1) / 2 + 8)
+			if cave == 9 then
+				eggPos = Vector3.new((r.x0 + r.x1) / 2 + 9, r.y + 4.5, r.z0 + (r.z1 - r.z0) * 0.8 - 3) -- on the dragon's snout
+			end
+			egg(journalFolder, cave, `{cave}.egg`, entries[`{cave}.egg`].name, eggPos)
+			clearMarkers(spawns, eggPos, Vector3.new(3, 4, 3))
+			-- The challenge: start by the camp, tower in the north-east corner.
+			local id = `{cave}.challenge`
+			if quarry then
+				challenge(journalFolder, id, entries[id].name, Vector3.new(14, -14, 112), Vector3.new(30, 0, 188), -14, 13, Color3.fromRGB(150, 110, 70))
+			else
+				local corner = Vector3.new(r.x1 - 8, 0, r.z1 - 8)
+				local start = Vector3.new(r.x1 - 14, r.y, (r.z0 + r.z1) / 2 - 6)
+				challenge(journalFolder, id, entries[id].name, start, corner, r.y, 14, Color3.fromRGB(150, 110, 70))
+				clearMarkers(spawns, Vector3.new(corner.X, r.y, corner.Z), Vector3.new(8, 20, 8))
+				clearMarkers(spawns, start, Vector3.new(3, 3, 3))
+			end
+		end
+
+		mechanicProps(cave, holder, r, spawns, layer)
+		table.insert(counts, `{cave}.{layer}={spawns and #spawns:GetChildren() or 0}`)
+		task.wait()
+	end
+end
+return table.concat(counts, " ")

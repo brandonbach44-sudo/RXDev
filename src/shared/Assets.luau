@@ -83,6 +83,28 @@ local Sounds: { [string]: Sound } = {
 	ASCEND = { takes = ids(9116394876), volume = 0.9 }, -- choir and a bass hit
 	TOKEN_BUY = { takes = ids(9114597147), volume = 0.5 },
 	TELEPORT = { takes = ids(9125879362), volume = 0.5 }, -- Waystone whoosh
+	-- Milestone 8. Placeholders, as above.
+	SPARKLE_ROCK = { takes = ids(9114596112), volume = 0.15 }, -- very quiet shimmer
+	GLIMMER = { takes = ids(9116394545), volume = 0.6 }, -- bright chime, then ticking
+	GLIMMER_TICK = { takes = ids(9114596112), volume = 0.25 },
+	VEIN = { takes = ids(9125879362), volume = 0.25 }, -- hum when hit
+	POCKET_OPEN = { takes = ids(9118588165, 9116394876), volume = 0.7 }, -- rumble and a choir "ahh"
+	MIMIC_SQUEAK = { takes = ids(9114597147), volume = 0.6 }, -- squeak, scamper
+	MIMIC_CAUGHT = { takes = ids(9116394876), volume = 0.7 }, -- fanfare
+	MIMIC_ESCAPE = { takes = ids(9113437465), volume = 0.5 }, -- sad slide whistle
+	PING = { takes = ids(9125879362), volume = 0.55 }, -- sonar ping and echo
+	JOURNAL = { takes = ids(9114596112), volume = 0.5 }, -- pen scratch and a chime
+	ZONE_ENTER = { takes = ids(9116394545), volume = 0.45 }, -- short sting
+	HIDDEN_FOUND = { takes = ids(9116395089), volume = 0.6 }, -- chime and a map stamp
+	THAW = { takes = ids(9118608146), volume = 0.35 }, -- hiss of melting ice
+	MUSHROOM_EAT = { takes = ids(9114597147), volume = 0.5 }, -- squishy pop
+	MINECART = { takes = ids(9125879362), volume = 0.5 }, -- rattling ride
+	DRAGON_ROAR = { takes = ids(9118588165), volume = 0.9 }, -- the dragon stirs
+	METEOR_DROP = { takes = ids(9118588165), volume = 0.6 }, -- whistle and impact
+	HEARTBEAT = { takes = ids(9113437465), volume = 0.35 }, -- low thump
+	HEARTBEAT_HIT = { takes = ids(9116394545), volume = 0.4 }, -- on-beat strike
+	HEAT_WARN = { takes = ids(9113437465), volume = 0.3 }, -- sizzle
+	CHALLENGE = { takes = ids(9116395089), volume = 0.6 }, -- start whistle / finish fanfare
 }
 
 return {

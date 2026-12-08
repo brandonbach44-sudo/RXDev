@@ -8,6 +8,10 @@
 -- ROCK_HEALTH (bar), ROCK_CRACK (crack lines at 75/50/25%), ROCK_BREAK (the node crumbles
 -- out with dust and leaves a dark hollow), ROCK_RESPAWN (a node regrows out of a hollow),
 -- SPARKLE_ROCK (twinkles), geode nodes (round and lumpy).
+-- Milestone 8: each cave's special node (a glow in its colour; frozen nodes in an ice shell
+-- that thaws hit by hit), GLIMMER (gold flash with a draining ring), MIMIC (legs pop out, it
+-- hops, a timer runs; it dives into the wall when it escapes), spore-burst rocks (small),
+-- falling meteors, and rocks that vanish without breaking.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -38,6 +42,12 @@ export type Rock = {
 	geode: boolean, -- a geode node: round and lumpy, drops a closed geode
 	crackStage: number,
 	lastHit: number,
+	special: string?, -- the cave's special node id
+	thaw: number?, -- frozen node: hits left that only thaw it
+	mimic: boolean?, -- a Mimic that woke up and runs
+	golden: boolean?,
+	glimmerUntil: number?, -- os.clock a glimmer fades
+	cave: number,
 }
 
 local RockController = {
@@ -51,6 +61,7 @@ local CRACK_COLOR = Color3.fromRGB(28, 22, 18)
 
 local folder: Folder
 local hollows: { [number]: Model } = {}
+local onThawed, removeQuietly, onMoved, onMimicAwake, onMimicEscaped, onGlimmer
 local rng = Random.new()
 
 local function healthBar(rock: Rock)
@@ -247,6 +258,51 @@ local function geodeLook(rock: Rock, seeded: Random)
 	glint.Parent = rock.body
 end
 
+-- A special node's placeholder look: a glow and drifting motes in its colour; a frozen node
+-- also sits in an ice shell until it thaws.
+local SPECIAL_MARK = "SpecialMark"
+local ICE_SHELL = "IceShell"
+local function specialLook(rock: Rock)
+	local special = rock.special and Config.Exploration.specialById[rock.special]
+	if not special then
+		return
+	end
+	local mark = Instance.new("Attachment")
+	mark.Name = SPECIAL_MARK
+	mark.Parent = rock.body
+	local light = Instance.new("PointLight")
+	light.Color = special.color
+	light.Range = 10
+	light.Brightness = 1.6
+	light.Parent = mark
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(special.color)
+	emitter.LightEmission = 0.8
+	emitter.Size = NumberSequence.new(0.35, 0)
+	emitter.Rate = 6
+	emitter.Lifetime = NumberRange.new(0.8, 1.5)
+	emitter.Speed = NumberRange.new(0.5, 1.5)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Parent = mark
+	rock.body.Color = rock.body.Color:Lerp(special.color, 0.45)
+	rock.color = rock.body.Color
+	if rock.thaw and rock.thaw > 0 then
+		local shell = Instance.new("Part")
+		shell.Name = ICE_SHELL
+		shell.Shape = Enum.PartType.Ball
+		shell.Size = Vector3.one * rock.body.Size.Magnitude * 0.9
+		shell.CFrame = CFrame.new(rock.position + rock.normal * shell.Size.X * 0.2)
+		shell.Material = Enum.Material.Ice
+		shell.Color = Color3.fromRGB(190, 230, 255)
+		shell.Transparency = 0.35
+		shell.Anchored = true
+		shell.CanCollide = false
+		shell.CanQuery = true
+		shell.Parent = rock.model
+	end
+end
+
 local function spawnRock(data: any, animate: boolean)
 	if RockController.rocks[data.id] then
 		return
@@ -276,8 +332,19 @@ local function spawnRock(data: any, animate: boolean)
 		geode = data.geode == true,
 		crackStage = 0,
 		lastHit = 0,
+		special = data.special,
+		thaw = data.thaw,
+		cave = data.cave,
 	}
+	-- Small spore rocks; Heartstone nodes are drawn bigger.
+	local drawScale = (if data.small then 0.5 else 1) * (Config.Exploration.nodeScale[data.cave] or 1)
+	if drawScale ~= 1 then
+		model:ScaleTo(built.scale * drawScale)
+		rock.scale = built.scale * drawScale
+		rock.pivot = model:GetPivot()
+	end
 	healthBar(rock)
+	specialLook(rock)
 	if rock.geode then
 		geodeLook(rock, seeded)
 	end
@@ -297,9 +364,32 @@ local function spawnRock(data: any, animate: boolean)
 		Debris:AddItem(old, 0.7)
 	end
 
-	if animate then
+	if data.dropped then
+		-- METEOR_DROP: it streaks down from above and lands with an impact ring.
+		local target = rock.pivot
+		model:PivotTo(target + Vector3.new(0, 40, 0))
+		model.Parent = folder
+		local value = Instance.new("CFrameValue")
+		value.Value = target + Vector3.new(0, 40, 0)
+		value.Changed:Connect(function(cf)
+			if model.Parent then
+				model:PivotTo(cf)
+			end
+		end)
+		local fall = TweenService:Create(
+			value,
+			TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Value = target }
+		)
+		fall:Play()
+		fall.Completed:Once(function()
+			value:Destroy()
+			dust(data.position + normal * 0.5, Color3.fromRGB(255, 170, 90), 14)
+			SoundController.play("METEOR_DROP", { at = body })
+		end)
+	elseif animate then
 		-- ROCK_RESPAWN: the node regrows out of the surface with a puff of dust.
-		local small = built.scale * 0.05
+		local small = rock.scale * 0.05
 		model:ScaleTo(small)
 		model.Parent = folder
 		local scale = Instance.new("NumberValue")
@@ -312,7 +402,7 @@ local function spawnRock(data: any, animate: boolean)
 		local grow = TweenService:Create(
 			scale,
 			TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-			{ Value = built.scale }
+			{ Value = rock.scale }
 		)
 		grow:Play()
 		grow.Completed:Once(function()
@@ -518,6 +608,198 @@ local function onBroken(id: number)
 	RockController.broken:Fire(id, center)
 end
 
+-- Frozen node: each hit melts the shell a little; at 0 it is gone.
+function onThawed(id: number, left: number)
+	local rock = RockController.rocks[id]
+	if not rock then
+		return
+	end
+	rock.thaw = left
+	local shell = rock.model:FindFirstChild(ICE_SHELL) :: BasePart?
+	SoundController.play("THAW", { at = rock.body, pitch = 1 + (3 - left) * 0.08 })
+	dust(rock.position + rock.normal, Color3.fromRGB(200, 235, 255), 6)
+	if shell then
+		if left <= 0 then
+			TweenService:Create(shell, TweenInfo.new(0.4), { Transparency = 1, Size = shell.Size * 1.2 }):Play()
+			Debris:AddItem(shell, 0.45)
+		else
+			shell.Transparency = 0.35 + (1 - left / 3) * 0.4
+		end
+	end
+end
+
+-- A rock that goes without breaking (a fallen meteor fading, a pocket closing).
+function removeQuietly(id: number)
+	local rock = RockController.rocks[id]
+	if not rock then
+		return
+	end
+	RockController.rocks[id] = nil
+	local model = rock.model
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			TweenService:Create(p, TweenInfo.new(0.5), { Transparency = 1 }):Play()
+		end
+	end
+	Debris:AddItem(model, 0.55)
+	RockController.broken:Fire(id, rock.position)
+end
+
+-- A Mimic hops to a new spot.
+function onMoved(id: number, position: Vector3, normal: Vector3)
+	local rock = RockController.rocks[id]
+	if not rock then
+		return
+	end
+	local offset = rock.frame:ToObjectSpace(rock.pivot)
+	local frame = NodeModels.surfaceFrame(position, normal, rng:NextNumber(0, math.pi * 2))
+	local from = rock.pivot
+	rock.position, rock.normal, rock.frame = position, normal, frame
+	rock.pivot = frame * offset
+	local model = rock.model
+	local value = Instance.new("CFrameValue")
+	value.Value = from
+	value.Changed:Connect(function(cf)
+		if model.Parent then
+			model:PivotTo(cf)
+		end
+	end)
+	local hop = TweenService:Create(value, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Value = rock.pivot })
+	hop:Play()
+	hop.Completed:Once(function()
+		value:Destroy()
+	end)
+	SoundController.play("MIMIC_SQUEAK", { at = rock.body, pitch = rng:NextNumber(1.1, 1.4) })
+	dust(position + normal * 0.5, rock.look.rock, 5)
+end
+
+-- A floating countdown over a rock (Mimics and glimmers).
+local function timerTag(rock: Rock, name: string, seconds: number, color: Color3, label: string)
+	local old = rock.body:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = name
+	gui.Size = UDim2.fromOffset(110, 34)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 80
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint = Vector2.new(0, 1)
+	bar.Position = UDim2.fromScale(0, 1)
+	bar.Size = UDim2.new(1, 0, 0, 6)
+	bar.BackgroundColor3 = color
+	bar.BorderSizePixel = 0
+	bar.Parent = gui
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.new(1, 0, 1, -8)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = color
+	text.TextStrokeTransparency = 0.2
+	text.Text = label
+	text.Parent = gui
+	gui.Parent = rock.body
+	TweenService:Create(bar, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 6) }):Play()
+	Debris:AddItem(gui, seconds + 0.1)
+	return gui
+end
+
+-- MIMIC: legs pop out, it squeaks, and a 15-second timer runs.
+function onMimicAwake(id: number, seconds: number, golden: boolean)
+	local rock = RockController.rocks[id]
+	if not rock then
+		return
+	end
+	rock.mimic, rock.golden = true, golden
+	local color = if golden then Color3.fromRGB(255, 210, 60) else Color3.fromRGB(255, 120, 200)
+	for i = 1, 4 do
+		local angle = (i / 4) * math.pi * 2
+		local side = rock.normal:Cross(Vector3.yAxis)
+		side = if side.Magnitude < 0.1 then Vector3.xAxis else side.Unit
+		local up = side:Cross(rock.normal).Unit
+		local leg = Instance.new("Part")
+		leg.Name = "MimicLeg"
+		leg.Size = Vector3.new(0.3, 1.2, 0.3)
+		leg.Color = color
+		leg.Material = Enum.Material.SmoothPlastic
+		leg.Anchored = true
+		leg.CanCollide = false
+		leg.CanQuery = false
+		leg.CFrame =
+			CFrame.new(rock.body.Position + (side * math.cos(angle) + up * math.sin(angle)) * rock.body.Size.X * 0.45)
+		leg.Parent = rock.model
+	end
+	if golden then
+		rock.body.Color = Color3.fromRGB(255, 205, 70)
+		rock.body.Material = Enum.Material.Neon
+	end
+	timerTag(rock, "MimicTimer", seconds, color, if golden then "GOLDEN MIMIC!" else "MIMIC!")
+	SoundController.play("MIMIC_SQUEAK", { at = rock.body })
+end
+
+function onMimicEscaped(id: number)
+	local rock = RockController.rocks[id]
+	if not rock then
+		return
+	end
+	RockController.rocks[id] = nil
+	local model = rock.model
+	local scale = Instance.new("NumberValue")
+	scale.Value = rock.scale
+	scale.Changed:Connect(function(v)
+		if model.Parent then
+			model:ScaleTo(math.max(v, 0.01))
+		end
+	end)
+	TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Value = 0.01 })
+		:Play()
+	dust(rock.position + rock.normal * 0.5, rock.look.rock, 10)
+	SoundController.play("MIMIC_ESCAPE", { at = rock.body })
+	Debris:AddItem(model, 0.45)
+	Debris:AddItem(scale, 0.45)
+	RockController.broken:Fire(id, rock.position)
+end
+
+-- GLIMMER: the rock flashes gold with a ring timer; seconds = 0 means it faded.
+function onGlimmer(id: number, seconds: number)
+	local rock = RockController.rocks[id]
+	if not rock then
+		return
+	end
+	local old = rock.body:FindFirstChild("GlimmerLight")
+	if old then
+		old:Destroy()
+	end
+	if seconds <= 0 then
+		rock.glimmerUntil = nil
+		local tag = rock.body:FindFirstChild("GlimmerTimer")
+		if tag then
+			tag:Destroy()
+		end
+		return
+	end
+	rock.glimmerUntil = os.clock() + seconds
+	local light = Instance.new("PointLight")
+	light.Name = "GlimmerLight"
+	light.Color = Color3.fromRGB(255, 215, 90)
+	light.Range = 16
+	light.Brightness = 4
+	light.Parent = rock.body
+	timerTag(rock, "GlimmerTimer", seconds, Color3.fromRGB(255, 215, 90), "GLIMMER x3")
+	SoundController.play("GLIMMER", { at = rock.body })
+	task.spawn(function()
+		while light.Parent and rock.glimmerUntil and os.clock() < rock.glimmerUntil do
+			TweenService:Create(light, TweenInfo.new(0.25), { Brightness = 6 }):Play()
+			task.wait(0.3)
+			TweenService:Create(light, TweenInfo.new(0.25), { Brightness = 2 }):Play()
+			task.wait(0.3)
+		end
+	end)
+end
+
 -- The node under a raycast hit, if it is one of ours.
 function RockController.fromPart(part: Instance?): Rock?
 	local current = part
@@ -579,6 +861,16 @@ function RockController.start()
 		end
 	end)
 	Net.listen("NodeBroken", onBroken)
+	Net.listen("NodeThawed", onThawed)
+	Net.listen("NodeMoved", onMoved)
+	Net.listen("MimicAwake", onMimicAwake)
+	Net.listen("MimicEscaped", onMimicEscaped)
+	Net.listen("Glimmer", onGlimmer)
+	Net.listen("NodesRemoved", function(ids: { number })
+		for _, id in ids do
+			removeQuietly(id)
+		end
+	end)
 
 	-- In case the first NodesSpawned went out before we were listening.
 	task.spawn(function()

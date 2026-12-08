@@ -16,6 +16,7 @@ local OthersController = require(Controllers.OthersController)
 local GateController = require(Controllers.GateController)
 local UnlockEffects = require(Controllers.UnlockEffects)
 local CompanionController = require(Controllers.CompanionController)
+local ExplorationController = require(Controllers.ExplorationController)
 local HUD = require(UI.HUD)
 local BackpackScreen = require(UI.BackpackScreen)
 local ForgeScreen = require(UI.ForgeScreen)
@@ -32,6 +33,8 @@ local WelcomeBack = require(UI.WelcomeBack)
 local SkillTreeScreen = require(UI.SkillTreeScreen)
 local RebirthScreen = require(UI.RebirthScreen)
 local PerkHUD = require(UI.PerkHUD)
+local ExplorationHUD = require(UI.ExplorationHUD)
+local JournalScreen = require(UI.JournalScreen)
 
 -- Listeners first, so nothing the server sends at join is missed.
 State.start()
@@ -62,15 +65,21 @@ ProgressHUD.onMenu(BookScreen.toggle, VaultScreen.toggle)
 SkillTreeScreen.start()
 RebirthScreen.start()
 PerkHUD.start(ProgressHUD.menu, SkillTreeScreen.toggle)
+ExplorationController.start()
+ExplorationHUD.start()
+JournalScreen.start()
 
 -- Studio-only test hook for the Studio MCP, the client twin of ServerStorage.DevCommands:
--- PlayerGui.DevClient:Invoke("miner", mode?) presses the Auto-Miner the way its buttons do.
+-- PlayerGui.DevClient:Invoke("miner", mode?) presses the Auto-Miner the way its buttons do;
+-- Invoke("journal") opens or closes the Explorer's Journal.
 if game:GetService("RunService"):IsStudio() then
 	local devClient = Instance.new("BindableFunction")
 	devClient.Name = "DevClient"
 	devClient.OnInvoke = function(command: string, ...)
 		if command == "miner" then
 			return ProgressHUD.pressMiner(...)
+		elseif command == "journal" then
+			return JournalScreen.toggle()
 		end
 		return nil
 	end

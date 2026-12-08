@@ -107,7 +107,18 @@ return function(t: RunTests.T)
 				end
 			end
 			for field, value in stats do
-				if field ~= "keys" and not allowed[field] and value ~= base[field] then
+				-- Table stats (charmStats) compare by contents.
+				local same = value == base[field]
+				if type(value) == "table" and type(base[field]) == "table" then
+					same = true
+					for k, v in value do
+						same = same and base[field][k] == v
+					end
+					for k in base[field] do
+						same = same and value[k] ~= nil
+					end
+				end
+				if field ~= "keys" and not allowed[field] and not same then
 					error(`{perk.id} changed {field} ({base[field]} -> {value})`)
 				end
 			end

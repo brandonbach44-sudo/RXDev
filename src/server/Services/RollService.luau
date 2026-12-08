@@ -13,8 +13,16 @@
 -- shape sizes and qualities, Event Attunement lets the event's mutation roll on any node, Double
 -- Mutation adds a second mutation, and the perk secrets check their conditions.
 --
+-- Exploration (milestone 8): several spots at once (sparkle, vein, glimmer, pocket), Mimics and
+-- shiny nodes (a tier floor), frozen and meteor nodes (tier steps), clams (a pearl), rift nodes
+-- (a Common rerolls once), chests and heart nodes (bonus rolls, source "chest"). Cave mechanics
+-- (tides, haunted lanterns, mushrooms, the wake meter, heat, gravity, heartbeats) reach the
+-- mutation and secret rules through RollService.setMechanics.
+--
 -- API: RollService.rollBreak(player, context) -> Find, RollService.dustFor(key),
---      RollService.rollDrone(player, cave, luckMultiplier, rng?) -> gem key
+--      RollService.rollDrone(player, cave, luckMultiplier, rng?) -> gem key,
+--      RollService.setMechanics(fn), RollService.raiseTier(cave, tier, steps, chance, rng),
+--      RollService.floorTier(cave, tier, minTier)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,8 +41,9 @@ local EventService = require(script.Parent.EventService)
 
 -- `node` is the event node kind ("meteor", "bloom", "blood") when the rock was one.
 -- `source`: "hand" (default; the Auto-Miner too), "worker" (a Worker companion: half luck),
--- "geode" (x1.25 luck) or "expedition" (half luck). Geode and expedition rolls are bonus rolls:
--- they never shatter and leave pity, break counts and secrets alone.
+-- "geode" (x1.25 luck), "expedition" (half luck) or "chest" (a chest's or heart node's extra
+-- rolls, a hidden area's chest). Geode, expedition and chest rolls are bonus rolls: they never
+-- shatter and leave pity, break counts and secrets alone.
 -- `step` is a geode's extra size or quality step chance (Crystal and Star Geodes).
 export type Context = {
 	cave: number,
@@ -44,6 +53,28 @@ export type Context = {
 	source: string?,
 	step: string?,
 	twinOf: string?, -- Double Strike's second roll: the first roll's gem id (Twinflame)
+	-- Exploration (milestone 8)
+	spots: { string }?, -- "vein", "glimmer", "pocket" (sparkle comes from `sparkle`)
+	luckMultiplier: number?, -- extra Gem Luck (a hidden area's chest)
+	special: string?, -- the cave's special node id, when the rock was one
+	minTier: string?, -- the find is at least this tier (or the cave's top): Mimics, shiny nodes
+	tierSteps: number?, -- the rolled tier may step up this many times...
+	stepChance: number?, -- ...each at this chance (frozen and meteor nodes)
+	pearl: string?, -- a clam's pearl gem id...
+	pearlChance: number?, -- ...and the chance it replaces the find
+	rerollCommon: boolean?, -- a rift node: a Common rerolls once
+}
+
+-- Cave mechanics for one player's break (MechanicService): mutation and secret rule inputs.
+export type Mechanics = {
+	highTide: boolean?,
+	hauntedLanterns: boolean?,
+	mushroomStacks: number?,
+	wakeMeter: number?,
+	perfectHeartbeats: number?,
+	heat: number?,
+	upsideDown: boolean?,
+	place: string?, -- the hidden area the player stands in (discovery id)
 }
 
 -- What the owner's client needs to show the find.
@@ -71,6 +102,64 @@ local RollService = {}
 local rng = Random.new()
 
 local PERFECT_FORGERY = "PerfectForgery"
+
+local mechanicsOf: (Player, number) -> Mechanics = function(_player: Player, _cave: number)
+	return {}
+end
+
+-- MechanicService tells the pipeline where each player's cave mechanics stand.
+function RollService.setMechanics(fn: (Player, number) -> Mechanics)
+	mechanicsOf = fn
+end
+
+local function rankOf(tier: string): number
+	local def = Config.Tiers.byId[tier]
+	return if def then def.rank else 0
+end
+
+-- The tiers a cave can roll, Common first.
+local function caveTiers(cave: number): { string }
+	local out = { "Common" }
+	local oneIn = Config.Caves.list[cave].oneIn
+	for _, def in Config.Tiers.list do
+		if def.rank > 1 and oneIn[def.id] then
+			table.insert(out, def.id)
+		end
+	end
+	table.sort(out, function(a, b)
+		return rankOf(a) < rankOf(b)
+	end)
+	return out
+end
+
+-- The tier `minTier` asks for in this cave: itself, or the cave's top tier if that is lower.
+function RollService.floorTier(cave: number, tier: string, minTier: string): string
+	local tiers = caveTiers(cave)
+	local floor = tiers[#tiers]
+	for _, id in tiers do
+		if rankOf(id) >= rankOf(minTier) then
+			floor = id
+			break
+		end
+	end
+	return if rankOf(tier) >= rankOf(floor) then tier else floor
+end
+
+-- Steps `tier` up the cave's ladder: each step at `chance`, stopping at the first miss or the top.
+function RollService.raiseTier(cave: number, tier: string, steps: number, chance: number, r: Random): string
+	if tier == "Fool" then
+		return tier
+	end
+	local tiers = caveTiers(cave)
+	local index = table.find(tiers, tier) or 1
+	for _ = 1, steps do
+		if index >= #tiers or r:NextNumber() >= chance then
+			break
+		end
+		index += 1
+	end
+	return tiers[index]
+end
 
 -- Per player, for this session: the cave they are mining in and since when (Patience Pearl),
 -- and how many Fool's gems in a row (Fool's Crown).
@@ -105,9 +194,15 @@ local function enchantSet(profile: any): { [string]: boolean }
 end
 
 -- The variant and secret context for a break, built from the profile and the world.
-local function contextFor(profile: any, context: Context, eventId: string)
+local function contextFor(profile: any, context: Context, eventId: string, mechanics: Mechanics?)
 	local charms = setOf(profile.charms.equipped)
+	local m: Mechanics = mechanics or {}
 	return {
+		highTide = m.highTide,
+		hauntedLanterns = m.hauntedLanterns,
+		mushroomStacks = m.mushroomStacks,
+		wakeMeter = m.wakeMeter,
+		perfectHeartbeats = m.perfectHeartbeats,
 		cave = context.cave,
 		layer = context.layer,
 		event = eventId,
@@ -163,12 +258,14 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 	local world = EventService.now()
 	local mults = EventService.multipliers()
 	local source = context.source or "hand"
-	local isBonus = source == "geode" or source == "expedition"
+	local isBonus = source == "geode" or source == "expedition" or source == "chest"
+	local mechanics = mechanicsOf(player, context.cave)
 	local luck = StatService.gemLuck(player, {
 		layer = context.layer,
 		spot = if context.sparkle then "sparkle" else nil,
+		spots = context.spots,
 		eventMultiplier = mults.gemLuck,
-	}) * (if source == "worker"
+	}) * (context.luckMultiplier or 1) * (if source == "worker"
 		then Config.Companions.workerLuck
 		elseif source == "geode" then Config.Economy.geodes.luck
 		elseif source == "expedition" then Config.Expeditions.luck
@@ -202,6 +299,26 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 	if rolled == "Common" and rng:NextNumber() < (StatService.get(player, "secondLook") or 0) then
 		rolled, secondLook = Roll.tier(context.cave, luck, rng), true
 	end
+	-- Rift node: a Common rerolls once.
+	if rolled == "Common" and context.rerollCommon then
+		rolled = Roll.tier(context.cave, luck, rng)
+	end
+	-- Mimics and shiny nodes: at least a tier. The roll repeats until it reaches the floor, so the
+	-- result follows the cave's own odds above it; after 200 misses it is the floor itself.
+	if context.minTier then
+		local floor = RollService.floorTier(context.cave, "Common", context.minTier)
+		local tries = 0
+		while rankOf(rolled) < rankOf(floor) and tries < 200 do
+			rolled = Roll.tier(context.cave, luck, rng)
+			tries += 1
+		end
+		rolled = RollService.floorTier(context.cave, rolled, context.minTier) :: Types.TierId
+	end
+	-- Frozen and meteor nodes: the tier may step up.
+	if context.tierSteps then
+		rolled =
+			RollService.raiseTier(context.cave, rolled, context.tierSteps, context.stepChance or 0, rng) :: Types.TierId
+	end
 	if isBonus then
 		tierId, forced, pity = rolled, false, profile.pity
 	else
@@ -209,6 +326,11 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 			Roll.applyPity(profile.pity, context.cave, rolled, StatService.get(player, "pityReduction"))
 	end
 	local gemId = Roll.gem(context.cave, tierId, rng, EventService.spotlight(context.cave))
+	-- Clam node: the cave's pearl replaces the find.
+	if context.pearl and Config.Gems.byId[context.pearl] and rng:NextNumber() < (context.pearlChance or 0) then
+		gemId = context.pearl
+		tierId = Config.Gems.byId[context.pearl].tier
+	end
 	local forgery = Config.Gems.foolsById[PERFECT_FORGERY]
 	if
 		not forced
@@ -225,7 +347,7 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 	end
 
 	-- 3-5. Size, quality and mutation (Fool's gems stay plain).
-	local variantContext: any = contextFor(profile, context, world.event.id)
+	local variantContext: any = contextFor(profile, context, world.event.id, mechanics)
 	local size, quality, mutations = Config.Sizes.default, Config.Qualities.default, nil
 	if not isFool then
 		local sizeLuck = (StatService.get(player, "sizeLuck") or 1) * mults.sizeLuck
@@ -252,7 +374,6 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 			cave = context.cave,
 			layer = context.layer,
 			event = world.event.id,
-			node = context.node,
 			now = now,
 			dailyBreaks = dailyBreaks,
 			secondsInCave = now - mine.since,
@@ -268,6 +389,16 @@ function RollService.rollBreak(player: Player, context: Context): Find?
 			secondLook = secondLook,
 			luckyStreakFull = streakFull,
 			twinSame = context.twinOf ~= nil and context.twinOf == gemId,
+			-- Cave mechanics (milestone 8)
+			node = context.node or context.special,
+			highTide = mechanics.highTide,
+			hauntedLanterns = mechanics.hauntedLanterns,
+			mushroomStacks = mechanics.mushroomStacks,
+			heat = mechanics.heat,
+			upsideDown = mechanics.upsideDown,
+			perfectHeartbeats = mechanics.perfectHeartbeats,
+			place = mechanics.place,
+			relic = profile.pickaxes.equipped,
 		}, StatService.get(player, "secretChance") or 0, rng)
 	if secret then
 		gemId = `{secret.id}:{context.cave}`

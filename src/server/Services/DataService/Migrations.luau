@@ -117,9 +117,19 @@ local steps: { [number]: (data: { [string]: any }) -> () } = {
 			end
 		end
 	end,
+	-- 7 -> 8 (milestone 8): exploration data (Mimic Shards, challenge times). Journal ids
+	-- were never written before, so the old journal table is kept as it is.
+	[8] = function(data)
+		if type(data.exploration) ~= "table" then
+			data.exploration = { mimicShards = 0, challengeBest = {} }
+		end
+		if type(data.journal) ~= "table" then
+			data.journal = {}
+		end
+	end,
 }
 
-Migrations.currentVersion = 7
+Migrations.currentVersion = 8
 
 -- Upgrades data in place. Returns the version it started from.
 -- Errors on a profile newer than this server knows, so an old server never damages new data.

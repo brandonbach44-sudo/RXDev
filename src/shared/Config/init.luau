@@ -33,6 +33,7 @@ return {
 	Quests = require(script.Quests),
 	Cosmetics = require(script.Cosmetics),
 	Journal = require(script.Journal),
+	Exploration = require(script.Exploration),
 	Economy = require(script.Economy),
 	Celebration = require(script.Celebration),
 	Looks = require(script.Looks),

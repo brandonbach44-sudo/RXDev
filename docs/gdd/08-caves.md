@@ -87,15 +87,15 @@ Caves are big, hand-built places that take hours to know well, but players never
 
 ### The Explorer's Journal
 
-Every cave has 20 discoveries listed in the Explorer's Journal as blank entries until found. Filling the journal is its own long-term goal with its own leaderboard.
+Every cave has 25 discoveries (15 zones, 2 hidden areas, 5 notes, a duck, an egg and a challenge) listed in the Explorer's Journal as blank entries until found. Filling the journal is its own long-term goal with its own leaderboard.
 
 | Discovery type | Per cave | What it is | Reward |
 | --- | --- | --- | --- |
 | Zones | 15 | Walking into each named zone for the first time | Small Prism reward; teleport shrine |
-| Hidden areas | 2 or 3 | Rooms behind cracked walls, waterfalls, false floors or puzzles | Chests, extra rolls, secret gem chances |
+| Hidden areas | 2 | Rooms behind cracked walls, waterfalls, false floors or puzzles | Chests, extra rolls, secret gem chances |
 | Lost Miner's Notes | 5 | Torn journal pages telling the story of the First Miner, who dug all the way to the Heartstone | Lore, Prisms; all 60 unlock a title and a lantern cosmetic |
 | Golden Duck | 1 | A tiny rubber duck hidden somewhere odd | A duck trophy; all 12 unlock the "Duck Hunter" title and a duck companion |
-| Easter egg | 1 or 2 | A funny or surprising interaction | An achievement and a badge |
+| Easter egg | 1 | A funny or surprising interaction | An achievement and a badge |
 | Challenge | 1 | A parkour route, timed run or puzzle | A cosmetic and a weekly best-time board |
 
 Fully discovering a cave gives +1% Gem Luck permanently, so 12 caves give +12%. Discoveries survive rebirth.
