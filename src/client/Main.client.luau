@@ -1,31 +1,27 @@
 --!strict
--- Client entry point. Runs once on each player's device when they join.
--- Controllers and screens are started from here from milestone 2 on.
-local Players = game:GetService("Players")
+-- Client entry point. Runs once on each player's device when they join and starts every
+-- controller and screen, once.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Net = require(ReplicatedStorage.Shared.Net)
-local Format = require(ReplicatedStorage.Shared.Util.Format)
 
-Net.listen("CurrencyChanged", function(currency)
-	print(`[Client] cash: {Format.short(currency.cash)}`)
-end)
+local Controllers = script.Parent.Controllers
+local UI = script.Parent.UI
+local State = require(Controllers.State)
+local RockController = require(Controllers.RockController)
+local MiningController = require(Controllers.MiningController)
+local InputController = require(Controllers.InputController)
+local RevealController = require(Controllers.RevealController)
+local HUD = require(UI.HUD)
+local BackpackScreen = require(UI.BackpackScreen)
 
--- The profile loads a moment after joining; ask until the server has it.
-local profile
-for _ = 1, 20 do
-	profile = Net.invoke("GetProfile")
-	if profile then
-		break
-	end
-	task.wait(1)
-end
+-- Listeners first, so nothing the server sends at join is missed.
+State.start()
+RockController.start()
+RevealController.start()
+MiningController.start()
+InputController.start()
+BackpackScreen.start()
+HUD.start(BackpackScreen.toggle)
 
-if profile then
-	print(
-		`[Client] {Players.LocalPlayer.Name} joined {Config.GameName} with {Format.short(profile.currency.cash)} cash`
-	)
-else
-	warn("[Client] profile did not load")
-end
+print(`[Client] {Config.GameName} started`)

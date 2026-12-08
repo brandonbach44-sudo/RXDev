@@ -1,6 +1,6 @@
 --!strict
 -- Every derived stat: the four luck stats, power, swing speed, hardness, sell bonus and
--- backpack size. Recomputed from the profile whenever it changes, and sent to the owner.
+-- backpack size. Recomputed from the profile on load and after purchases, and sent to the owner.
 --
 -- Sources counted so far: pickaxe and its level, helmet, gloves, boots, backpack, stat enchants,
 -- charms, rebirths, Ascensions and Hot Streak. Perks (S, milestone 7) and boosts (B: potions,
@@ -121,11 +121,10 @@ function StatService.gemLuck(player: Player, context: Types.LuckContext?): numbe
 	return stats.gemLuck * Luck.contextMultiplier(context)
 end
 
+-- Stats are computed when a profile loads. Anything that changes gear, pickaxes, perks or
+-- boosts calls StatService.recompute(player) afterwards.
 function StatService.start()
 	DataService.onLoaded(function(player)
-		StatService.recompute(player)
-	end)
-	DataService.onChanged(function(player)
 		StatService.recompute(player)
 	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)

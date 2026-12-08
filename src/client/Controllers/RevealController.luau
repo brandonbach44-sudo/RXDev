@@ -1,0 +1,265 @@
+--!strict
+-- Gem reveals. A found gem arcs out of the broken rock, bobs with a label showing its tier
+-- badge, tier name and gem name (never colour alone), then flies to the player
+-- (GEM_POP, GEM_COLLECT, VALUE_POPUP). Bigger finds add effects by Celebration level:
+-- 1 a coloured burst and a "Rare!" pop-up, 2 a light beam and a tiny camera shake,
+-- 3 and up a bigger burst and a longer hold (full level 3+ shows come in later milestones).
+-- Epic and better gems glow.
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local GemInfo = require(ReplicatedStorage.Shared.GemInfo)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Format = require(ReplicatedStorage.Shared.Util.Format)
+local SoundController = require(script.Parent.SoundController)
+
+local RevealController = {}
+
+local player = Players.LocalPlayer
+local rng = Random.new()
+
+local GLOW_FROM_RANK = 4 -- Epic
+local HOLD_SECONDS = { 0.45, 0.8, 1.2, 1.8 } -- by level 0, 1, 2, 3+
+
+local function label(gem: BasePart, tier: any, name: string, level: number): BillboardGui
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(220, 30)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 80
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromScale(1, 1)
+	row.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Padding = UDim.new(0, 5)
+	layout.Parent = row
+
+	local badge = Instance.new("TextLabel")
+	badge.Size = UDim2.fromOffset(22, 22)
+	badge.BackgroundColor3 = tier.color
+	badge.Text = tier.badge
+	badge.Font = Enum.Font.GothamBlack
+	badge.TextSize = 15
+	badge.TextColor3 = Color3.new(0.08, 0.08, 0.08)
+	badge.Parent = row
+	Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 5)
+
+	local text = Instance.new("TextLabel")
+	text.AutomaticSize = Enum.AutomaticSize.X
+	text.Size = UDim2.fromOffset(0, 24)
+	text.BackgroundTransparency = 1
+	text.Text = `{tier.name} · {name}`
+	text.Font = Enum.Font.GothamBold
+	text.TextSize = if level >= 2 then 18 else 15
+	text.TextColor3 = tier.color
+	text.TextStrokeTransparency = 0.3
+	text.Parent = row
+
+	gui.Parent = gem
+	return gui
+end
+
+local function popText(at: BasePart, text: string, color: Color3, size: number, offsetY: number, seconds: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(240, 40)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	local textLabel = Instance.new("TextLabel")
+	textLabel.Size = UDim2.fromScale(1, 1)
+	textLabel.BackgroundTransparency = 1
+	textLabel.Text = text
+	textLabel.Font = Enum.Font.GothamBlack
+	textLabel.TextSize = size
+	textLabel.TextColor3 = color
+	textLabel.TextStrokeTransparency = 0.2
+	textLabel.Parent = gui
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.3
+	scale.Parent = textLabel
+	gui.Parent = at
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+	TweenService:Create(gui, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		StudsOffsetWorldSpace = Vector3.new(0, offsetY + 2.5, 0),
+	}):Play()
+	task.delay(seconds * 0.6, function()
+		TweenService
+			:Create(textLabel, TweenInfo.new(seconds * 0.4), { TextTransparency = 1, TextStrokeTransparency = 1 })
+			:Play()
+	end)
+	Debris:AddItem(gui, seconds)
+end
+
+local function burst(gem: BasePart, color: Color3, amount: number)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(color)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new(0.7, 0)
+	emitter.Lifetime = NumberRange.new(0.4, 0.8)
+	emitter.Speed = NumberRange.new(8, 16)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Enabled = false
+	emitter.Parent = gem
+	emitter:Emit(amount)
+end
+
+local function beam(position: Vector3, color: Color3)
+	local column = Instance.new("Part")
+	column.Shape = Enum.PartType.Cylinder
+	column.Size = Vector3.new(60, 1.2, 1.2)
+	column.CFrame = CFrame.new(position + Vector3.new(0, 30, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	column.Material = Enum.Material.Neon
+	column.Color = color
+	column.Transparency = 0.3
+	column.Anchored = true
+	column.CanCollide = false
+	column.CanQuery = false
+	column.CanTouch = false
+	column.Parent = workspace
+	TweenService:Create(column, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Transparency = 1,
+		Size = Vector3.new(60, 0.2, 0.2),
+	}):Play()
+	Debris:AddItem(column, 1.2)
+end
+
+local function shakeCamera(strength: number, seconds: number)
+	local camera = workspace.CurrentCamera
+	local started = os.clock()
+	local connection
+	connection = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - started
+		if t > seconds then
+			connection:Disconnect()
+			return
+		end
+		local fade = 1 - t / seconds
+		camera.CFrame *= CFrame.Angles(
+			rng:NextNumber(-1, 1) * strength * fade,
+			rng:NextNumber(-1, 1) * strength * fade,
+			0
+		)
+	end)
+end
+
+local function reveal(find: any)
+	local info = GemInfo.describe(find.key)
+	if not info then
+		return
+	end
+	local shown = info.disguise or info.tier -- a Fool's gem pretends until it cracks
+	local level = math.clamp(find.level or 0, 0, 6)
+	local origin = find.position + Vector3.new(0, 2, 0)
+
+	local gem = Instance.new("Part")
+	gem.Name = "FoundGem"
+	gem.Shape = Enum.PartType.Ball
+	gem.Size = Vector3.one * (if level >= 2 then 1.6 else 1.2)
+	gem.Material = Enum.Material.Glass
+	gem.Color = info.color
+	gem.Reflectance = 0.2
+	gem.Anchored = true
+	gem.CanCollide = false
+	gem.CanQuery = false
+	gem.CanTouch = false
+	gem.CFrame = CFrame.new(origin)
+	gem.Parent = workspace
+
+	if shown.rank >= GLOW_FROM_RANK then
+		local light = Instance.new("PointLight")
+		light.Color = shown.color
+		light.Range = 10
+		light.Brightness = 3
+		light.Parent = gem
+		local aura = Instance.new("Part")
+		aura.Shape = Enum.PartType.Ball
+		aura.Size = gem.Size * 1.7
+		aura.Material = Enum.Material.Neon
+		aura.Color = shown.color
+		aura.Transparency = 0.75
+		aura.Anchored = true
+		aura.CanCollide = false
+		aura.CanQuery = false
+		aura.CanTouch = false
+		aura.CFrame = gem.CFrame
+		aura.Parent = gem
+		local follow
+		follow = RunService.RenderStepped:Connect(function()
+			if aura.Parent then
+				aura.CFrame = gem.CFrame
+			else
+				follow:Disconnect()
+			end
+		end)
+	end
+
+	label(gem, shown, info.name, level)
+	SoundController.play("GEM_POP", { at = gem, pitch = 0.9 + shown.rank * 0.06 })
+	burst(gem, shown.color, 6 + level * 12)
+	if level >= 1 then
+		SoundController.play(`REVEAL_{math.min(level, 3)}`)
+		popText(gem, `{shown.name}!`, shown.color, 26 + level * 4, 3.2, 1.2)
+	end
+	if level >= 2 then
+		beam(find.position, shown.color)
+		shakeCamera(0.004 * level, 0.35)
+	end
+	if find.forced then
+		popText(gem, "Lucky streak!", Color3.fromRGB(255, 230, 120), 16, 4.6, 1.4)
+	end
+
+	-- GEM_POP: arc out and land beside the rock, then bob.
+	local side = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
+	local landing = find.position
+		+ (if side.Magnitude > 0 then side.Unit * 2.5 else Vector3.zero)
+		+ Vector3.new(0, 1.2, 0)
+	local arc = TweenService:Create(gem, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		CFrame = CFrame.new(landing + Vector3.new(0, 1.5, 0)),
+	})
+	arc:Play()
+	arc.Completed:Wait()
+	TweenService:Create(gem, TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+		CFrame = CFrame.new(landing + Vector3.new(0, 2, 0)) * CFrame.Angles(0, math.pi / 2, 0),
+	}):Play()
+	task.wait(HOLD_SECONDS[math.min(level, 3) + 1])
+
+	-- REVEAL_FAKE (placeholder): a Fool's gem cracks and gets stamped.
+	if info.fool then
+		gem.Color = Color3.fromRGB(110, 100, 90)
+		popText(gem, "FAKE!", Color3.fromRGB(240, 70, 60), 30, 3.2, 1)
+		task.wait(0.5)
+	end
+
+	-- GEM_COLLECT and VALUE_POPUP: fly to the player, shrink, "+value".
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		local fly = TweenService:Create(gem, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			CFrame = root.CFrame,
+			Size = Vector3.one * 0.2,
+		})
+		fly:Play()
+		fly.Completed:Wait()
+		SoundController.play("GEM_COLLECT", { pitch = 1.1 })
+		popText(root :: BasePart, `+{Format.short(info.value)}`, Color3.fromRGB(255, 220, 90), 22, 2.5, 0.6)
+	end
+	gem:Destroy()
+end
+
+function RevealController.start()
+	Net.listen("GemFound", function(find)
+		task.spawn(reveal, find)
+	end)
+end
+
+return RevealController

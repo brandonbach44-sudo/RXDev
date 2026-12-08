@@ -35,4 +35,6 @@ return {
 	-- Storage and saving
 	autosaveSeconds = 60,
 	mimicOneIn = 500,
+	sparkleOneIn = 20, -- about 1 rock in 20 sparkles and rolls with x2 Gem Luck
+	sellRangeStuds = 14, -- how close to a sell cart or the Appraiser a sale must be
 }

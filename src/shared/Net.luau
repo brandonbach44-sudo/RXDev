@@ -25,10 +25,21 @@ type Definition = {
 local DEFINITIONS: { [string]: Definition } = {
 	-- Client -> server
 	GetProfile = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+	GetNodes = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+	GetBag = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 }, -- -> (bag, used, capacity)
+	-- "I hit this rock." Swings are 0.5 s at base speed; 10 a second covers the fastest build.
+	HitNode = { kind = "event", toServer = true, args = { "integer" }, perSecond = 10, burst = 10 },
 
 	-- Server -> client
 	CurrencyChanged = { kind = "event", toServer = false },
 	StatsChanged = { kind = "event", toServer = false },
+	NodesSpawned = { kind = "event", toServer = false }, -- ({ node })
+	NodeDamaged = { kind = "event", toServer = false }, -- (nodeId, hp, maxHp)
+	NodeBroken = { kind = "event", toServer = false }, -- (nodeId)
+	GemFound = { kind = "event", toServer = false }, -- (find)
+	InventoryChanged = { kind = "event", toServer = false }, -- ({ [gemKey] = count }, used, capacity)
+	BagFull = { kind = "event", toServer = false }, -- ()
+	Sold = { kind = "event", toServer = false }, -- (cash, gemCount)
 }
 
 local MAX_STRING_LENGTH = 200

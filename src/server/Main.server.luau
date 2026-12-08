@@ -8,10 +8,18 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Services = script.Parent.Services
 local DataService = require(Services.DataService)
 local StatService = require(Services.StatService)
+local InventoryService = require(Services.InventoryService)
+local EconomyService = require(Services.EconomyService)
+local NodeService = require(Services.NodeService)
 local DevService = require(Services.DevService)
 
 Net.start() -- remotes must exist before clients look for them
-StatService.start() -- listens for profiles, so it starts before DataService loads any
+-- These listen for profiles, so they start before DataService loads any.
+-- StatService first: the others read stats when a profile loads.
+StatService.start()
+InventoryService.start()
+EconomyService.start()
+NodeService.start()
 DataService.start()
 DevService.start()
 

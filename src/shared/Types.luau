@@ -17,6 +17,7 @@ export type Tier = {
 	id: TierId,
 	rank: number, -- 1 (Common) to 9 (Celestial); Fool's is 0
 	name: string,
+	badge: string, -- short label shown beside the colour, so tiers read without colour
 	color: Color3,
 	baseValue: number, -- before the cave multiplier
 	luckExponent: number?, -- e in p = min(cap, L^e / X); nil for Common and Fool's

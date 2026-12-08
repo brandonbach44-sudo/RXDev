@@ -89,13 +89,21 @@ function DataService.get(player: Player): Profile?
 end
 
 -- Changes a profile and tells listeners. Returns false if the profile is not loaded.
--- fn must not yield: it runs between ProfileStore saves.
+-- fn must not yield: it runs between ProfileStore saves. The owner gets CurrencyChanged
+-- only when a currency actually changed.
 function DataService.update(player: Player, fn: (Profile) -> ()): boolean
 	local data = DataService.get(player)
 	if not data then
 		return false
 	end
+	local before = table.clone(data.currency)
 	fn(data)
+	for name, amount in data.currency do
+		if (before :: any)[name] ~= amount then
+			Net.fire("CurrencyChanged", player, table.clone(data.currency))
+			break
+		end
+	end
 	notify(changedListeners, player, data)
 	return true
 end
@@ -126,9 +134,6 @@ function DataService.start()
 	Net.handle("GetProfile", function(player: Player)
 		local data = DataService.get(player)
 		return if data then snapshot(data) else nil
-	end)
-	DataService.onChanged(function(player, data)
-		Net.fire("CurrencyChanged", player, table.clone(data.currency))
 	end)
 
 	Players.PlayerAdded:Connect(load)
