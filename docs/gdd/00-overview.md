@@ -100,7 +100,7 @@ The launch catalog has 98 gems across nine tiers, plus 13 fakes. Real gems fill 
 
 ### Fool's gems (fakes)
 
-Twelve fakes drop from Cave 2 on. They sell for 1 to 20 cash, but they are their own collection set with a trophy and a permanent reward for finishing it.
+Twelve fakes drop from Cave 2 on. They sell for a flat 10 cash, but they are their own collection set with a trophy and a permanent reward for finishing it.
 
 | Fool's gem | Reveal disguise |
 | --- | --- |

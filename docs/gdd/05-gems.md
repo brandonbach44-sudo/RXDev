@@ -203,7 +203,7 @@ The hardest gems are only possible for players who push their pickaxe all the wa
 
 ## Fool's gems
 
-The 13 fakes are listed in the main tab's Gem catalog section. Each fake drops from Cave 2 on, plays a fake high-tier reveal, then cracks. They sell for 1 to 20 cash in any cave, and the Perfect Forgery is the one fake worth a fortune.
+The 13 fakes are listed in the main tab's Gem catalog section. Each fake drops from Cave 2 on, plays a fake high-tier reveal, then cracks. They sell for a flat 10 cash in any cave, and the Perfect Forgery is the one fake worth a fortune.
 
 ## Collection sets
 
