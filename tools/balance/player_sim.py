@@ -42,19 +42,21 @@ def play(seed, rebirth_cost):
     pick, cave, level = 0, 0, 3
     step = 0; times = []; firsts = {}
     ev_offset = rng.randrange(4)
-    rush_phase = rng.uniform(0, 2700); next_wheel = 900
+    rush_phase = rng.uniform(0, GEM_RUSH_CYCLE); next_wheel = 900
     session_end = 3 * 3600; recent_income = []
     while True:
         # world event and Gem Rush
         ev = EVENTS[(int(t // 900) + ev_offset) % 4]
         name, lx, frenzy, qx, zx, mx = ev
-        rush = 2 if ((t + rush_phase) % 2700) < 180 else 1   # Gem Rush: 3 min in every 45
+        rush = 2 if ((t + rush_phase) % GEM_RUSH_CYCLE) < GEM_RUSH_SECONDS else 1   # Gem Rush: 3 min about hourly
         L = gem_luck(pick, 0, 0, s, potion_avg(0)) * lx * rush * 1.05
         spr = seconds_per_rock(cave, pick, level, s, frenzy) - BAG_TRIP / BAGS[cave]
         ph = pick + 1 + s["hard_bonus"]
         for who, luck in (("me", L), ("worker", L * 0.5)):
             if who == "worker" and rng.random() > s["worker_share"]: continue
             v, tier = roll_gem(rng, cave, luck, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph)
+            if rng.random() < NODE_SHARE:   # an event node: its event's mutation and secrets
+                v += event_node_extra(name, cave, luck, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph, pick)
             v *= (1 + s["sell"] + s["comp_sell"]) * (1 + s["mastery_value"])
             bag += 1; bag_val += v
             if tier in ("Rare","Epic","Legendary") and tier not in firsts: firsts[tier] = t/60

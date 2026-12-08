@@ -359,7 +359,7 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 **Pacing check (from milestone 3):** re-run the pacing check once sizes and qualities roll. In milestone 3, a player was estimated to reach Cave 3 in about 84 minutes against the target of about an hour, because every gem was Normal and Standard; size and quality multipliers (about x1.57 at luck 1) should bring it to about 53 minutes. Retune with `tools/balance` only if it still misses.
 
-**Pacing check done (milestone 5):** with sizes, qualities and mutations rolling, the same estimate (1,600 breaks an hour, no events) gives Cave 3 at 53 minutes; averaged over the event loop it is faster. `tools/balance/player_sim.py 300` puts the median player at Cave 2 in 12 minutes and Cave 3 in 45 minutes (37 to 51), on target. No prices changed.
+**Pacing check done (milestone 5):** with sizes, qualities and mutations rolling, the same estimate (1,600 breaks an hour, no events) gives Cave 3 at 53 minutes; averaged over the event loop it is faster. `tools/balance/player_sim.py 300` puts the median player at Cave 2 in 12 minutes and Cave 3 in 45 minutes (38 to 52 with Gem Rush about hourly and 3 event nodes per layer in the model), on target. No prices changed.
 
 ### 6. Companions and automation
 

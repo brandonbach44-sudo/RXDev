@@ -40,8 +40,11 @@ return {
 	loop = loop,
 	slotSeconds = 15 * 60,
 	spotlightWeightMultiplier = 2,
+	-- About once an hour: a gap of 30 to 90 minutes (60 on average), then 3 minutes
+	-- (tools/balance/sim3.py GEM_RUSH_GAP_SECONDS and GEM_RUSH_SECONDS).
 	gemRush = { gemLuck = 2, seconds = 3 * 60, averageGapSeconds = 60 * 60 },
-	-- How many of each player's rocks per cave layer are the event's special node while an
-	-- event with nodes runs. Placeholder: the design does not give a number yet.
+	-- How many of each player's rocks per cave layer (of 40) are the event's special node while
+	-- an event with nodes runs (docs/gdd/02-numbers-and-balance.md, Other rates;
+	-- tools/balance/sim3.py EVENT_NODES_PER_LAYER).
 	eventNodesPerLayer = 3,
 }

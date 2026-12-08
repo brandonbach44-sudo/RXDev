@@ -238,6 +238,8 @@ Caves are bought once and stay open forever. Pickaxes are re-bought after each r
 | Lucky Wheel cash prizes | Copper 1 minute of income, Silver 3, Gold 8, Diamond 15, Celestial 30; the Copper jackpot adds 15 minutes, higher jackpots pay rolls and items. The streak calendar adds 10, 15 and 30 minutes on days 3, 5 and 7 |
 | Guardians | About once an hour in a busy cave |
 | Mimics | 1 in 500 rocks |
+| Gem Rush | x2 Gem Luck for 3 minutes, about once an hour (30 to 90 minutes apart, 60 on average) in each server |
+| Event nodes | 3 of each layer's 40 rocks during Meteor Shower, Crystal Bloom and Blood Moon; the only source of that event's mutation and secrets |
 
 Wheel cash prizes were cut in half after the simulation showed the wheels supplying a quarter of late-game income.
 

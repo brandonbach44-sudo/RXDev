@@ -162,7 +162,45 @@ EVENTS = [  # (name, luck x, speed frenzy, quality x, size x, mutation x)
     ("Crystal Bloom", 1.0, False, 2, 2, 1),
     ("Blood Moon", 1.0, False, 1, 1, 2),
 ]
-GEM_RUSH_SHARE = 3 / 45
+# Gem Rush: about once an hour (docs/gdd/06): after each rush the game waits 30 to 90 minutes
+# (60 on average), then doubles Gem Luck for 3 minutes, so a rush is on 3 of every 63 minutes.
+GEM_RUSH_SECONDS = 180
+GEM_RUSH_GAP_SECONDS = 3600
+GEM_RUSH_CYCLE = GEM_RUSH_GAP_SECONDS + GEM_RUSH_SECONDS
+GEM_RUSH_SHARE = GEM_RUSH_SECONDS / GEM_RUSH_CYCLE
+
+# Event nodes (docs/gdd/06): while Meteor Shower, Crystal Bloom or Blood Moon runs, 3 of each
+# layer's 40 rocks are the event's own node. Node breaks are the only source of the event's
+# mutation and secrets, so a node break is worth a little more than a plain one.
+EVENT_NODES_PER_LAYER = 3
+ROCKS_PER_LAYER = 40
+NODE_SHARE = EVENT_NODES_PER_LAYER / ROCKS_PER_LAYER
+SECRET_VALUE_X = 3             # a secret sells like its value class tier x 3 in that cave
+GILDED = (40, 3.0)             # (rarity weight, multiplier): the mutation every cave can roll
+EVENT_NODE = {
+    # extra mutation on node breaks as (weight, multiplier); secrets as (1 in X, value class, min pick)
+    "Meteor Shower": {"mut": (20, 4.0), "secrets": [(5000, "Legendary", 3)]},  # Starlit; Skystone Agate (Iron+)
+    "Crystal Bloom": {"mut": (20, 3.0), "secrets": [(2500, "Epic", 0)]},       # Bloomed; Midnight Opal
+    "Blood Moon": {"mut": None, "secrets": [(3000, "Mythic", 0)]},             # Cursed needs Dark Arts; Bloodmoon Garnet
+}
+
+
+def event_node_extra(name, cave, L, Q, Z, mut, ph, pick):
+    """Extra expected cash of one event-node break over a plain break during event `name`."""
+    node = EVENT_NODE.get(name)
+    if not node:
+        return 0.0
+    extra = 0.0
+    p_mut = 0.01 * (1 + mut)
+    if node["mut"]:
+        w, m = node["mut"]
+        gain = (GILDED[0] * GILDED[1] + w * m) / (GILDED[0] + w) - GILDED[1]
+        plain = ev_break(cave, L, Q, Z, mut, ph) / (1 + p_mut * 2.0)
+        extra += plain * p_mut * gain
+    for one_in, tier, min_pick in node["secrets"]:
+        if pick >= min_pick and gem_hardness(cave, tier) <= ph:
+            extra += TIER_BASE[tier] * CAVE_MULT[cave] * SECRET_VALUE_X / one_in * size_ev(Z) * quality_ev(Q, cave)
+    return extra
 
 
 def gem_luck(pick, n, A, s, potion_avg):
@@ -181,6 +219,7 @@ def active_income(cave, pick, level, n, A, s, potion_avg, spot=1.05):
         for rush, share in ((1, 1 - GEM_RUSH_SHARE), (2, GEM_RUSH_SHARE)):
             L = base_L * lx * rush * spot
             ev = ev_break(cave, L, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph)
+            ev += NODE_SHARE * event_node_extra(name, cave, L, s["Q"] * qx, s["Z"] * zx, s["mut"] * mx, ph, pick)
             rocks = 3600 / seconds_per_rock(cave, pick, level, s, frenzy)
             worker_rocks = rocks * s["worker_share"]
             ev_worker = ev_break(cave, L * 0.5, s["Q"], s["Z"], s["mut"], ph)
