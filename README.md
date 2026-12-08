@@ -14,6 +14,7 @@ Full tool list, install steps for Windows/Mac, and how to start a new project wi
    git clone https://github.com/brandonbach44-sudo/RXDev.git
    cd RXDev
    rokit install
+   wally install          # downloads ProfileStore into ServerPackages/ (gitignored)
    ```
 4. Install the Rojo Studio plugin: `rojo plugin install`, then restart Studio.
 5. Download Roblox type definitions for luau-lsp:
@@ -24,7 +25,7 @@ Full tool list, install steps for Windows/Mac, and how to start a new project wi
 ## Daily workflow
 
 **Start:**
-1. `git pull`
+1. `git pull` (then `wally install` if `wally.toml` changed)
 2. Open the RXDev place from Studio's home screen (the cloud-saved version).
 3. `rojo serve`, then click **Connect** in the Rojo plugin.
 

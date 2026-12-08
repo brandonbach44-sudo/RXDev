@@ -1,3 +1,4 @@
+--!strict
 -- Client entry point. Runs once on each player's device when they join.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

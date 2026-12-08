@@ -17,3 +17,8 @@ Thumbs.db
 # Python
 __pycache__/
 *.pyc
+
+# Wally packages (reinstall with: wally install)
+Packages/
+ServerPackages/
+DevPackages/
