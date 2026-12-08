@@ -304,8 +304,8 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 ### 0. Project setup
 
-- Create `rokit.toml` (Rojo, Wally, StyLua, Selene), `default.project.json`, the folder layout above and `CLAUDE.md`.
-- Add ProfileStore with Wally; make empty server and client entry scripts.
+- `rokit.toml`, `default.project.json`, `CLAUDE.md` and the starter `src/` already exist: keep them and never overwrite `CLAUDE.md`. Add Wally to `rokit.toml` (`rokit add UpliftGames/wally`) and create the rest of the folder layout above.
+- Add ProfileStore with Wally and map its packages folder in `default.project.json`; keep the existing server and client entry scripts.
 - Push to the RXDev repo.
 
 **Done when:** `rojo serve` syncs into Studio, play mode starts with no errors, and the repo shows the commit.
