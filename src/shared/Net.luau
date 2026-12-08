@@ -64,6 +64,20 @@ local function isCompanionList(value: any): boolean
 	end
 	return n == #value
 end
+local function isPerkId(value: any): boolean
+	return type(value) == "string" and Config.Perks.byId[value] ~= nil
+end
+local function isTokenUpgrade(value: any): boolean
+	if type(value) ~= "string" then
+		return false
+	end
+	for _, item in Config.Rebirth.tokenShop do
+		if item.id == value then
+			return true
+		end
+	end
+	return false
+end
 local function isAutoMinerMode(value: any): boolean
 	return value == nil or (type(value) == "string" and Config.Economy.autoMiner.modeNames[value] ~= nil)
 end
@@ -143,17 +157,35 @@ local DEFINITIONS: { [string]: Definition } = {
 	GetOfflineSummary = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 2 },
 	GoHome = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
 	LeaveVault = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+	-- Perks and rebirth (milestone 7). Each answers (ok, reason?).
+	GetPerks = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+	BuyPerk = { kind = "function", toServer = true, args = { isPerkId :: Check }, perSecond = 6, burst = 10 },
+	Respec = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 2 },
+	SaveLoadout = { kind = "function", toServer = true, args = { "integer" }, perSecond = 2, burst = 4 },
+	LoadLoadout = { kind = "function", toServer = true, args = { "integer" }, perSecond = 1, burst = 2 },
+	GetRebirth = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 3 },
+	Rebirth = { kind = "function", toServer = true, args = {}, perSecond = 0.5, burst = 1 },
+	Ascend = { kind = "function", toServer = true, args = {}, perSecond = 0.5, burst = 1 },
+	BuyTokenUpgrade = {
+		kind = "function",
+		toServer = true,
+		args = { isTokenUpgrade :: Check },
+		perSecond = 2,
+		burst = 4,
+	},
+	SellRemote = { kind = "function", toServer = true, args = {}, perSecond = 1, burst = 2 }, -- Remote Sell perk
+	Waystone = { kind = "function", toServer = true, args = { "integer", "integer" }, perSecond = 0.5, burst = 2 },
 
 	-- Server -> client
 	CurrencyChanged = { kind = "event", toServer = false },
 	StatsChanged = { kind = "event", toServer = false },
 	NodesSpawned = { kind = "event", toServer = false }, -- ({ node })
-	NodeDamaged = { kind = "event", toServer = false }, -- (nodeId, hp, maxHp)
+	NodeDamaged = { kind = "event", toServer = false }, -- (nodeId, hp, maxHp, crit?)
 	NodeBroken = { kind = "event", toServer = false }, -- (nodeId)
 	GemFound = { kind = "event", toServer = false }, -- (find)
 	InventoryChanged = { kind = "event", toServer = false }, -- ({ [gemKey] = count }, used, capacity)
 	BagFull = { kind = "event", toServer = false }, -- ()
-	Sold = { kind = "event", toServer = false }, -- (cash, gemCount)
+	Sold = { kind = "event", toServer = false }, -- (cash, gemCount, doubled?) doubled: Midas Touch
 	-- (progress) after a purchase: { caves, pickaxes, gear, unlocks, level, xp, perkPoints }
 	ProgressChanged = { kind = "event", toServer = false },
 	Purchased = { kind = "event", toServer = false }, -- (kind, id, detail) for BUY_ and UPGRADE_ effects
@@ -178,9 +210,16 @@ local DEFINITIONS: { [string]: Definition } = {
 	WorkerHit = { kind = "event", toServer = false }, -- (nodeId, crit)
 	GeodeFound = { kind = "event", toServer = false }, -- ({ nodeId, position, normal, cave })
 	GeodesChanged = { kind = "event", toServer = false }, -- ({ [cave] = count })
+	GeodesCracked = { kind = "event", toServer = false }, -- (geodeName, results) from Auto-Crack
 	DronesChanged = { kind = "event", toServer = false }, -- (drones view)
 	OfflineEarnings = { kind = "event", toServer = false }, -- (summary) for the welcome-back screen
 	ExpeditionHome = { kind = "event", toServer = false }, -- (companionId)
+	-- Perks and rebirth (milestone 7)
+	PerksChanged = { kind = "event", toServer = false }, -- (snapshot)
+	PerkBought = { kind = "event", toServer = false }, -- (perkId, rank) for NODE_BUY / NODE_KEY / NODE_CAPSTONE
+	PerksRespecced = { kind = "event", toServer = false }, -- (pointsBack) for RESPEC
+	RebirthChanged = { kind = "event", toServer = false }, -- (preview)
+	Reborn = { kind = "event", toServer = false }, -- ({ ascending, rebirths, ascensions, luckBefore, luckAfter, tokens })
 }
 
 local MAX_STRING_LENGTH = 200

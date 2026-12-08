@@ -21,6 +21,7 @@ local Players = game:GetService("Players")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local Prices = require(ReplicatedStorage.Shared.Prices)
 local State = require(script.Parent.State)
 local SoundController = require(script.Parent.SoundController)
 
@@ -55,7 +56,7 @@ local function price(gate: Gate): number
 	if gate.layer == 1 then
 		return Config.Caves.list[gate.cave].price
 	end
-	return Config.Caves.layerPrice(gate.cave, gate.layer)
+	return Prices.layer(gate.cave, gate.layer, State.stats.layerDiscount)
 end
 
 local function title(gate: Gate): string

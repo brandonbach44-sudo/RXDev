@@ -123,9 +123,14 @@ export type Profile = {
 	xp: number,
 	perkPoints: number,
 	perks: { [string]: number },
-	perkLoadouts: { { [string]: number } },
-	rebirths: number,
+	perkLoadouts: { { [string]: number } }, -- saved loadouts (3 from Rebirth 5)
+	perkRespecs: number, -- respecs done (the first is free)
+	rebirths: number, -- since the last Ascension
 	ascensions: number,
+	tokenShop: { [string]: number }, -- token upgrade id -> level (reset by Ascension)
+	-- This run (since the last rebirth): best tier rank found and breaks made.
+	run: { bestRank: number, breaks: number, startedAt: number },
+	bestPickaxe: string, -- best pickaxe ever owned, for Head Start and Swift Climb
 	caves: { [string]: { owned: boolean, layers: number } }, -- keyed by tostring(caveId)
 	pickaxes: {
 		owned: { [string]: boolean },
@@ -185,6 +190,10 @@ export type Profile = {
 		rarestOdds: number,
 		playSeconds: number,
 		incomePerHour: number, -- recent active income, for offline earnings
+		totalRebirths: number, -- every rebirth and Ascension, never reset
+		xpEarned: number, -- all XP ever earned
+		xpPerHour: number, -- recent XP per hour played (Dream Miner)
+		breaksPerHour: number, -- recent breaks per hour played (Dream Miner)
 	},
 	lastLogout: number,
 }
@@ -235,6 +244,47 @@ export type Stats = {
 	hotCaveDamage: number, -- extra damage in hot caves (Lava Salamander)
 	collectRadius: number, -- share bonus (shown; Auto-Collect arrives later)
 	companionLuck: number, -- the companions' part of B, already in gemLuck
+	-- Perks (docs/gdd/15-skill-tree.md). Each is the sum of its perks' ranks; see Config.Perks.
+	perkLuck: number, -- S, before its cap
+	depthLuck: number, -- extra luck per depth layer (Depth Sense, Deep Delver)
+	glimmerChance: number,
+	foolsSell: number, -- Fool's gems sell for x(1 + this)
+	pityReduction: number,
+	secondLook: number,
+	luckyStreak: number, -- 1 with the Lucky Streak capstone
+	lowQualityCut: number,
+	giantChance: number,
+	prismLuck: number,
+	polishBonus: number,
+	doubleMutation: number,
+	critChance: number,
+	holdSteady: number,
+	shockwave: number,
+	specialNodes: number,
+	guardianDamage: number,
+	doubleStrike: number,
+	pocketChange: number,
+	bulkSell: number,
+	upgradeDiscount: number,
+	grinderDust: number,
+	offlineRate: number,
+	offlineHours: number,
+	appraiserDiscount: number,
+	interest: number,
+	fuelSaver: number,
+	midas: number,
+	friendLuck: number,
+	dronePlots: number,
+	hazardWard: number,
+	charmSlots: number,
+	pingCooldown: number,
+	pingRange: number,
+	treasureChance: number,
+	eventDuration: number,
+	droneSpeed: number,
+	companionBond: number,
+	layerDiscount: number,
+	keys: { [string]: boolean }, -- unlocks from KEY perks
 }
 
 -- Where a break happens, for the luck multipliers that depend on the spot.
@@ -242,6 +292,7 @@ export type LuckContext = {
 	layer: number?,
 	spot: ("vein" | "pocket" | "sparkle" | "glimmer")?,
 	eventMultiplier: number?,
+	depthBonus: number?, -- extra luck per layer from perks
 }
 
 return {}

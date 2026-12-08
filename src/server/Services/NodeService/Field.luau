@@ -17,6 +17,7 @@ export type Options = {
 	rockHealth: number,
 	sparkleOneIn: number,
 	geodeOneIn: number?,
+	geodeBoost: (() -> number)?, -- extra share of geode nodes (Geologist), read at each spawn
 	nextId: () -> number, -- ids are unique per player across all of their fields
 	rng: Random,
 }
@@ -62,7 +63,10 @@ function Field.new(options: Options): Field
 			geode = false,
 		}
 		-- A geode node is never also a sparkle rock: it shows its own round, lumpy look.
-		if options.geodeOneIn and options.rng:NextInteger(1, options.geodeOneIn) == 1 then
+		local geodeChance = if options.geodeOneIn
+			then (1 + (if options.geodeBoost then options.geodeBoost() else 0)) / options.geodeOneIn
+			else 0
+		if geodeChance > 0 and options.rng:NextNumber() < geodeChance then
 			node.geode, node.sparkle = true, false
 		end
 		taken[point] = true

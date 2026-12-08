@@ -20,10 +20,14 @@ local player = Players.LocalPlayer
 local lastSwing = -math.huge
 local bagWarned = false
 local speedScale = 1 -- the Auto-Miner swings at 70% speed
+local holdStart = 0 -- when the current run of back-to-back swings began (Hold Steady)
 
--- Seconds per swing right now (slower while the Auto-Miner runs, matching the server's check).
+-- Seconds per swing right now (slower while the Auto-Miner runs, faster as Hold Steady ramps up),
+-- matching the server's check.
 function MiningController.swingSeconds(): number
-	return State.swingSeconds() / speedScale
+	local base = State.swingSeconds() / speedScale
+	local ramp = Config.Perks.holdRamp(State.stats.holdSteady or 0, os.clock() - holdStart)
+	return base / (1 + ramp)
 end
 
 function MiningController.setSpeed(scale: number)
@@ -53,7 +57,11 @@ function MiningController.swingAt(rock: RockController.Rock): boolean
 	if not root then
 		return false
 	end
-	lastSwing = os.clock()
+	local now = os.clock()
+	if now - lastSwing > State.swingSeconds() / speedScale * Config.Perks.holdSteadyGapSwings then
+		holdStart = now
+	end
+	lastSwing = now
 	-- Face the rock.
 	local look = Vector3.new(rock.position.X, root.Position.Y, rock.position.Z)
 	if (look - root.Position).Magnitude > 0.1 then

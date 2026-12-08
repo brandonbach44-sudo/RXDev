@@ -35,6 +35,13 @@ function GeodeService.kindOf(cave: number): { [string]: any }
 end
 
 function GeodeService.add(player: Player, cave: number, count: number)
+	local profile = DataService.get(player)
+	-- Auto-Crack (perk): geodes crack where they drop, unless the bag is full.
+	if profile and (profile.perks.AutoCrack or 0) > 0 and not InventoryService.isFull(player) then
+		local results = GeodeService.open(player, cave, count)
+		Net.fire("GeodesCracked", player, GeodeService.kindOf(cave).name, results)
+		return
+	end
 	local geodes
 	DataService.update(player, function(data)
 		local key = tostring(cave)
@@ -81,7 +88,12 @@ function GeodeService.crack(player: Player, cave: number, count: number): (boole
 		geodes = table.clone(data.geodes)
 	end)
 	Net.fire("GeodesChanged", player, geodes)
+	return true, nil, GeodeService.open(player, cave, count)
+end
 
+-- Rolls `count` geodes from `cave` (already taken from the player or never stored) and collects
+-- the finds. Returns the results list.
+function GeodeService.open(player: Player, cave: number, count: number): { any }
 	local kind = GeodeService.kindOf(cave)
 	local rolls = StatService.get(player, "geodeRolls") or Config.Economy.geodes.rolls
 	local results = {}
@@ -107,7 +119,7 @@ function GeodeService.crack(player: Player, cave: number, count: number): (boole
 			})
 		end
 	end
-	return true, nil, results
+	return results
 end
 
 function GeodeService.start()

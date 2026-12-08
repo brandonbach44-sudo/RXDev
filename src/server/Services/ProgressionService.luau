@@ -2,7 +2,9 @@
 -- Purchases that move a player forward: caves and depth layers (at their gates), pickaxes,
 -- pickaxe upgrades, gear, Auto-Swing and the Auto-Miner (at the Forge). Prices, forge gems and upgrade costs
 -- come from Config; the server re-checks money, gems, ownership and range on every request.
--- Opened caves and layers stay open forever (rebirth, milestone 7, leaves them alone).
+-- Opened caves and layers stay open forever (rebirth leaves them alone). Prices go through
+-- Shared.Prices: Swift Climb (pickaxes below your best), Cheapskate (gear and upgrades) and
+-- Deep Delver (layers). Buying a pickaxe better than any before raises bestPickaxe.
 --
 -- The Forge is a part tagged "Forge" (in a cave camp until Gem Plaza exists); the client opens
 -- the Forge screen from its ProximityPrompt and every Forge purchase must be made near one.
@@ -19,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Prices = require(ReplicatedStorage.Shared.Prices)
 local DataService = require(script.Parent.DataService)
 local StatService = require(script.Parent.StatService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -54,6 +57,9 @@ function ProgressionService.snapshot(profile: Profile): { [string]: any }
 		xp = profile.xp,
 		perkPoints = profile.perkPoints,
 		rebirths = profile.rebirths,
+		ascensions = profile.ascensions,
+		bestPickaxe = profile.bestPickaxe,
+		tokenShop = table.clone(profile.tokenShop),
 	}
 end
 
@@ -122,7 +128,7 @@ function ProgressionService.buyCave(player: Player, caveId: number): (boolean, s
 	if not (above and above.owned) then
 		return false, "locked" -- one linear descent: open the cave above first
 	end
-	if profile.rebirths < cave.requiresRebirths then
+	if profile.stats.totalRebirths < cave.requiresRebirths then
 		return false, "rebirths"
 	end
 	if not TravelService.near(player, TravelService.gate(caveId, 1)) then
@@ -157,7 +163,8 @@ function ProgressionService.buyLayer(player: Player, caveId: number, layer: numb
 	if not TravelService.near(player, TravelService.gate(caveId, layer)) then
 		return false, "far"
 	end
-	local reason = pay(player, Config.Caves.layerPrice(caveId, layer), nil, function(data)
+	local price = Prices.layer(caveId, layer, StatService.get(player, "layerDiscount"))
+	local reason = pay(player, price, nil, function(data)
 		data.caves[tostring(caveId)].layers = layer
 	end)
 	if reason == nil then
@@ -180,10 +187,14 @@ function ProgressionService.buyPickaxe(player: Player, id: string): (boolean, st
 	if not nearForge(player) then
 		return false, "far"
 	end
-	local reason = pay(player, pickaxe.price, pickaxe.forgeGems, function(data)
+	local reason = pay(player, Prices.pickaxe(profile, id), pickaxe.forgeGems, function(data)
 		data.pickaxes.owned[id] = true
 		data.pickaxes.levels[id] = 0
 		data.pickaxes.equipped = id
+		local best = Config.Pickaxes.byId[data.bestPickaxe]
+		if not best or pickaxe.order > best.order then
+			data.bestPickaxe = id
+		end
 	end)
 	if reason == nil then
 		changed(player, true)
@@ -228,7 +239,8 @@ function ProgressionService.upgradePickaxe(player: Player): (boolean, string?)
 	if not nearForge(player) then
 		return false, "far"
 	end
-	local reason = pay(player, Config.Pickaxes.upgradeCost(id, level + 1), nil, function(data)
+	local cost = Prices.upgrade(id, level + 1, StatService.get(player, "upgradeDiscount"))
+	local reason = pay(player, cost, nil, function(data)
 		data.pickaxes.levels[id] = level + 1
 	end)
 	if reason == nil then
@@ -253,7 +265,7 @@ function ProgressionService.buyGear(player: Player, slot: string, id: string): (
 	if not nearForge(player) then
 		return false, "far"
 	end
-	local reason = pay(player, item.price, nil, function(data)
+	local reason = pay(player, Prices.gear(item.price, StatService.get(player, "upgradeDiscount")), nil, function(data)
 		(data.gear :: any)[slot] = id
 	end)
 	if reason == nil then
@@ -311,6 +323,11 @@ function ProgressionService.buyAutoMiner(player: Player): (boolean, string?)
 		Net.fire("Purchased", player, "autoMiner", "autoMiner")
 	end
 	return answer(reason)
+end
+
+-- Sends the progress snapshot again (after a rebirth or a token purchase).
+function ProgressionService.send(player: Player)
+	changed(player, true)
 end
 
 function ProgressionService.start()

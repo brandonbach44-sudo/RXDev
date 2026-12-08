@@ -23,7 +23,7 @@ The live design doc is in Claude Docs: https://claude.ai/artifact/CBMHqxaPMnnYgw
 | 12 | [Lucky Wheels](gdd/12-lucky-wheels.md) | The five wheels, prizes and the Daily Streak |
 | 13 | [Vault and Style](gdd/13-vault-and-style.md) | The Vault, storage, pedestals, Signature Gem, Gemwear |
 | 14 | [Gem Plaza](gdd/14-gem-plaza.md) | The five stands and the plaza layout |
-| 15 | [Skill Tree](gdd/15-skill-tree.md) | The 5 branches and 67 perks |
+| 15 | [Skill Tree](gdd/15-skill-tree.md) | The 5 branches and 68 perks |
 | 16 | [Endgame](gdd/16-endgame.md) | Chapters, completion, long-term goals, update plan |
 | 17 | [More Ideas](gdd/17-more-ideas.md) | Options for later updates |
 

@@ -203,3 +203,10 @@ for _run, _cave, _pick, _n, _A in [(1, 0, 0, 0, 0), (1, 2, 2, 0, 0), (5, 5, 6, 4
 # A drone's fuel is a small share of the Commons a player mines (about 65% of 1,600 breaks an hour).
 assert 360 / _cp.DRONE_ROLLS_PER_COMMON * 4 < 0.5 * 1600 * 0.65, "4 drones burn over half the Commons"
 print("companions and automation OK")
+
+# ---- rebirth costs after Ascension 1 and the respec price (rebirth_costs.py, milestone 7)
+import rebirth_costs as _rc
+_rcf = _rc.check(_rc.table())
+assert not _rcf, "rebirth cost checks failed:\n - " + "\n - ".join(_rcf)
+print("rebirth costs OK")
+

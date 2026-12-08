@@ -81,9 +81,45 @@ local steps: { [number]: (data: { [string]: any }) -> () } = {
 			banked.FirstMutation = nil
 		end
 	end,
+	-- 6 -> 7 (milestone 7): perks, rebirth and the token shop. The best pickaxe ever owned is
+	-- the best one owned now; this run starts now.
+	[7] = function(data)
+		if type(data.tokenShop) ~= "table" then
+			data.tokenShop = {}
+		end
+		if type(data.perkRespecs) ~= "number" then
+			data.perkRespecs = 0
+		end
+		if type(data.run) ~= "table" then
+			data.run = { bestRank = 0, breaks = 0, startedAt = 0 }
+		end
+		local best, bestOrder = Config.Pickaxes.starting, 0
+		local owned = type(data.pickaxes) == "table" and data.pickaxes.owned
+		if type(owned) == "table" then
+			for id in owned do
+				local pickaxe = Config.Pickaxes.byId[id]
+				if pickaxe and pickaxe.order > bestOrder then
+					best, bestOrder = id, pickaxe.order
+				end
+			end
+		end
+		if type(data.bestPickaxe) ~= "string" then
+			data.bestPickaxe = best
+		end
+		if type(data.stats) == "table" then
+			if type(data.stats.totalRebirths) ~= "number" then
+				data.stats.totalRebirths = (type(data.rebirths) == "number" and data.rebirths or 0)
+			end
+			for _, key in { "xpEarned", "xpPerHour", "breaksPerHour" } do
+				if type(data.stats[key]) ~= "number" then
+					data.stats[key] = 0
+				end
+			end
+		end
+	end,
 }
 
-Migrations.currentVersion = 6
+Migrations.currentVersion = 7
 
 -- Upgrades data in place. Returns the version it started from.
 -- Errors on a profile newer than this server knows, so an old server never damages new data.

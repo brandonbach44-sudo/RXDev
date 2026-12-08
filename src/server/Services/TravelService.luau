@@ -23,7 +23,10 @@
 --
 -- API: TravelService.gate(cave, layer), TravelService.near(player, part),
 --      TravelService.toCamp(player, cave), TravelService.toSurface(player),
---      TravelService.allowedCamp(profile, cave, layer)
+--      TravelService.allowedCamp(profile, cave, layer), TravelService.waystone(player, cave, layer)
+--
+-- Waystone (perk): teleport to Gem Plaza (cave 0) or the camp of any opened cave. Fast Travel
+-- (perk) adds any opened depth layer (Journal shrines arrive with the Journal, milestone 8).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -143,6 +146,47 @@ function TravelService.toSurface(player: Player)
 	end
 end
 
+-- Teleports with the Waystone. Answers (ok, reason?): "perk", "locked" or "unknown".
+function TravelService.waystone(player: Player, cave: number, layer: number): (boolean, string?)
+	local profile = DataService.get(player)
+	if not profile then
+		return false, "unknown"
+	end
+	if (profile.perks.Waystone or 0) < 1 then
+		return false, "perk"
+	end
+	if cave == 0 then
+		TravelService.toSurface(player)
+		return true
+	end
+	local entry = profile.caves[tostring(cave)]
+	if not (Config.Caves.list[cave] and entry and entry.owned) then
+		return false, "locked"
+	end
+	if layer <= 1 then
+		TravelService.toCamp(player, cave)
+		return true
+	end
+	if (profile.perks.FastTravel or 0) < 1 then
+		return false, "perk"
+	end
+	if layer > entry.layers then
+		return false, "locked"
+	end
+	for _, area in areas do
+		if area.cave == cave and area.layer == layer then
+			local part = area.part
+			local character = player.Character
+			if character then
+				local floor = part.Position - Vector3.new(0, part.Size.Y / 2 - ARRIVE_HEIGHT, 0)
+				character:PivotTo(CFrame.new(floor))
+			end
+			return true
+		end
+	end
+	return false, "unknown"
+end
+
 -- Pure: nil if the profile may be on this cave layer, otherwise the cave whose camp the
 -- player goes back to: the cave's own camp for an unbought layer, or the deepest owned cave
 -- above it for an unbought cave.
@@ -201,6 +245,7 @@ local function hookLift(rope: Instance)
 end
 
 function TravelService.start()
+	Net.handle("Waystone", TravelService.waystone)
 	loadWorld()
 	for _, rope in CollectionService:GetTagged(LIFT_TAG) do
 		hookLift(rope)

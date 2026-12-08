@@ -2,7 +2,7 @@
 -- Secret gem checks (docs/gdd/07-secret-gems.md), pure so tests can drive them. After the normal
 -- roll, every secret whose condition is met rolls at 1 in `oneIn` x (1 + secret chance bonus);
 -- the first hit replaces the gem. Gem Luck never changes these chances.
--- Conditions on cave mechanics, relics and perks that are not built yet stay false until then.
+-- Conditions on cave mechanics and relics that are not built yet stay false until then.
 local Shared = script.Parent.Parent
 local Secrets = require(Shared.Config.Secrets)
 
@@ -22,6 +22,13 @@ export type SecretContext = {
 	ascensions: number,
 	charms: { [string]: boolean }?,
 	fakesInARow: number?,
+	-- Perk secrets (milestone 7)
+	tier: string?, -- the tier rolled for this break
+	quality: string?,
+	glitchTheory: boolean?,
+	secondLook: boolean?, -- a Common rerolled through Second Look on this break
+	luckyStreakFull: boolean?, -- the Lucky Streak bonus is at its +25% maximum
+	twinSame: boolean?, -- Double Strike's second roll is the same gem as the first
 }
 
 local IRON_ORDER = 4
@@ -47,6 +54,18 @@ local RULES: { [string]: (SecretContext) -> boolean } = {
 	end,
 	foolsEyeAfterThreeFakes = function(c)
 		return c.charms ~= nil and c.charms.FoolsEye == true and (c.fakesInARow or 0) >= 3
+	end,
+	secondLookCommonReroll = function(c)
+		return c.secondLook == true
+	end,
+	fullLuckyStreak = function(c)
+		return c.luckyStreakFull == true
+	end,
+	doubleStrikeSameGem = function(c)
+		return c.twinSame == true
+	end,
+	glitchTheoryCommonGlitched = function(c)
+		return c.glitchTheory == true and c.tier == "Common" and c.quality == "Glitched"
 	end,
 	ascensionOnLayer5 = function(c)
 		return c.ascensions >= 1 and c.layer >= 5

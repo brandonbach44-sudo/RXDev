@@ -53,6 +53,9 @@ local function show(summary: { [string]: any })
 			{ prefix = "Drone gems: ", amount = summary.droneGems or 0 },
 			{ prefix = "Expeditions home: ", amount = summary.expeditions or 0 },
 		}
+		if (summary.dreamXp or 0) > 0 then -- Dream Miner
+			table.insert(parts, { prefix = "Dream XP: ", amount = summary.dreamXp })
+		end
 		for i, part in parts do
 			task.wait(0.45)
 			countUp(lines[i + 1], part.prefix, part.amount, "", 0.5)
@@ -75,7 +78,7 @@ function WelcomeBack.start()
 	panel = Widgets.panel({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(360, 270),
+		Size = UDim2.fromOffset(360, 302),
 	}, gui)
 	Widgets.pad(panel, 14)
 	Widgets.label("Welcome back!", 28, {
@@ -83,7 +86,7 @@ function WelcomeBack.start()
 		TextColor3 = Widgets.GOLD,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, panel)
-	for i = 1, 4 do
+	for i = 1, 5 do
 		lines[i] = Widgets.label("", if i == 1 then 15 else 20, {
 			Position = UDim2.fromOffset(0, 40 + (i - 1) * 32),
 			Size = UDim2.new(1, 0, 0, 28),

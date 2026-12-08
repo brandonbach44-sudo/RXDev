@@ -58,16 +58,22 @@ end
 -- found that tier or better (only for tiers the cave can drop). When this break would be
 -- the limit-th in a row without one, the roll is raised to that tier and `forced` is true.
 -- Returns the final tier, whether it was forced, and the new counters (a copy).
+-- `reduction` (Pity Pact) shortens every limit by that share.
+function Roll.pityLimit(tier: Types.Tier, reduction: number?): number
+	return math.max(1, math.ceil((tier.pityLimit :: number) * (1 - (reduction or 0))))
+end
+
 function Roll.applyPity(
 	counters: { [string]: number },
 	caveId: number,
-	tierId: Types.TierId
+	tierId: Types.TierId,
+	reduction: number?
 ): (Types.TierId, boolean, { [string]: number })
 	local result: Types.TierId, forced = tierId, false
 	local tiers = pityTiers(caveId)
 	for _, tier in tiers do
 		local count = (counters[tier.id] or 0) + 1
-		if not forced and Tiers.byId[result].rank < tier.rank and count >= (tier.pityLimit :: number) then
+		if not forced and Tiers.byId[result].rank < tier.rank and count >= Roll.pityLimit(tier, reduction) then
 			result, forced = tier.id, true
 		end
 	end

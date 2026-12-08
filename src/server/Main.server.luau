@@ -21,6 +21,8 @@ local RollService = require(Services.RollService)
 local GeodeService = require(Services.GeodeService)
 local CompanionService = require(Services.CompanionService)
 local AutomationService = require(Services.AutomationService)
+local PerkService = require(Services.PerkService)
+local RebirthService = require(Services.RebirthService)
 local DevService = require(Services.DevService)
 
 Net.start() -- remotes must exist before clients look for them
@@ -45,6 +47,8 @@ TravelService.start()
 ProgressionService.start()
 SocialService.start()
 VaultService.start()
+PerkService.start()
+RebirthService.start()
 DataService.start()
 DevService.start()
 

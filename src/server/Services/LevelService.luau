@@ -59,6 +59,7 @@ function LevelService.addXP(player: Player, amount: number)
 	local ok = DataService.update(player, function(data)
 		newLevel, newXp, gained = LevelService.apply(data.level, data.xp, amount)
 		data.level, data.xp = newLevel, newXp
+		data.stats.xpEarned += amount
 		data.perkPoints += gained * Config.Levels.pointsPerLevel
 		points = data.perkPoints
 	end)

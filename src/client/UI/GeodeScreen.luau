@@ -203,6 +203,10 @@ function GeodeScreen.start()
 		hookStation(station)
 	end
 	CollectionService:GetInstanceAddedSignal(STATION_TAG):Connect(hookStation)
+	-- Auto-Crack: geodes cracked where they dropped play on the reel too.
+	Net.listen("GeodesCracked", function(name: string, results: { any })
+		RollReel.geode(name, results)
+	end)
 	State.changed:Connect(function(what)
 		if what == "geodes" or what == "event" or what == "stats" then
 			refresh()

@@ -45,7 +45,8 @@ function Luck.contextMultiplier(context: Types.LuckContext?): number
 		return 1
 	end
 	local layer = math.clamp(context.layer or 1, 1, #Caves.layers)
-	local c = 1 + Caves.layers[layer].luckBonus
+	-- Depth Sense and Deep Delver add to every layer below the first.
+	local c = 1 + Caves.layers[layer].luckBonus + (context.depthBonus or 0) * (layer - 1)
 	if context.spot then
 		c *= Economy.spotMultipliers[context.spot]
 	end

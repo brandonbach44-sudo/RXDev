@@ -41,9 +41,15 @@ local State = {
 	rollBanked = {} :: { [string]: number }, -- unopened rolls by kind
 	geodes = {} :: { [string]: number }, -- tostring(cave) -> closed geodes
 	drones = {} :: { [string]: any }, -- tostring(cave) -> plots
+	tokens = 0, -- Rebirth Tokens
+	-- The skill tree: { perks, points, spent, respecs, respecCost, loadouts, loadoutsOpen }
+	perks = nil :: { [string]: any }?,
+	rebirth = nil :: { [string]: any }?, -- the Rebirth screen's preview (RebirthService.preview)
+	pity = nil :: { [string]: number }?, -- Gem Whisperer: pity counters
+	streak = 0, -- Lucky Streak: Commons and Uncommons in a row
 	-- Fires with the part that changed: "cash", "dust", "prisms", "bag", "stats", "progress",
 	-- "xp", "book", "storage", "vault", "where" (entered or left a Vault), "event", "secrets",
-	-- "companions", "rolls", "geodes" or "drones".
+	-- "companions", "rolls", "geodes", "drones", "perks", "rebirth" or "pity".
 	changed = Signal.new() :: Signal.Signal<string>,
 }
 
@@ -98,12 +104,40 @@ function State.start()
 			State.dust = currency.dust
 			State.changed:Fire("dust")
 		end
+		if (currency.rebirthTokens or 0) ~= State.tokens then
+			State.tokens = currency.rebirthTokens or 0
+			State.changed:Fire("rebirth")
+		end
 		if currency.prisms ~= State.prisms then
 			State.prisms = currency.prisms
 			State.changed:Fire("prisms")
 		end
 	end)
 	Net.listen("ProgressChanged", applyProgress)
+	Net.listen("PerksChanged", function(snapshot)
+		State.perks = snapshot
+		State.perkPoints = snapshot.points
+		State.loadout.perks = snapshot.perks
+		if snapshot.pity and not State.pity then
+			State.pity = snapshot.pity
+			State.changed:Fire("pity")
+		end
+		State.changed:Fire("perks")
+		State.changed:Fire("xp")
+	end)
+	Net.listen("RebirthChanged", function(preview)
+		State.rebirth = preview
+		State.changed:Fire("rebirth")
+	end)
+	Net.listen("GemFound", function(find)
+		if find.streak ~= nil then
+			State.streak = find.streak
+		end
+		if find.pity then
+			State.pity = find.pity
+			State.changed:Fire("pity")
+		end
+	end)
 	Net.listen("EventChanged", function(_index: number, rushUntil: number)
 		State.rushUntil = rushUntil
 		State.changed:Fire("event")
@@ -184,6 +218,7 @@ function State.start()
 				State.cash = profile.currency.cash
 				State.dust = profile.currency.dust
 				State.prisms = profile.currency.prisms
+				State.tokens = profile.currency.rebirthTokens or 0
 				State.book = profile.book or {}
 				State.finds = profile.finds or {}
 				State.sets = (profile.collection and profile.collection.sets) or {}

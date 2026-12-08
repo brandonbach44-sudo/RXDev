@@ -29,6 +29,9 @@ local HatcheryScreen = require(UI.HatcheryScreen)
 local DroneScreen = require(UI.DroneScreen)
 local GeodeScreen = require(UI.GeodeScreen)
 local WelcomeBack = require(UI.WelcomeBack)
+local SkillTreeScreen = require(UI.SkillTreeScreen)
+local RebirthScreen = require(UI.RebirthScreen)
+local PerkHUD = require(UI.PerkHUD)
 
 -- Listeners first, so nothing the server sends at join is missed.
 State.start()
@@ -56,6 +59,9 @@ DroneScreen.start()
 GeodeScreen.start()
 WelcomeBack.start()
 ProgressHUD.onMenu(BookScreen.toggle, VaultScreen.toggle)
+SkillTreeScreen.start()
+RebirthScreen.start()
+PerkHUD.start(ProgressHUD.menu, SkillTreeScreen.toggle)
 
 -- Studio-only test hook for the Studio MCP, the client twin of ServerStorage.DevCommands:
 -- PlayerGui.DevClient:Invoke("miner", mode?) presses the Auto-Miner the way its buttons do.

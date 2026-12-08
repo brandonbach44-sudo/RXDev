@@ -19,16 +19,18 @@ local GLITCHED = "Glitched"
 
 ---------------------------------------------------------------- size and quality
 
-function Variants.sizeChances(sizeLuck: number): { number }
+-- `giantChance` (Giant Slayer) makes Giant and Colossal that much more common.
+function Variants.sizeChances(sizeLuck: number, giantChance: number?): { number }
 	local weights, sens = {}, {}
 	for i, size in Sizes.list do
-		weights[i], sens[i] = size.weight, size.sensitivity
+		local boost = if size.id == "Giant" or size.id == "Colossal" then 1 + (giantChance or 0) else 1
+		weights[i], sens[i] = size.weight * boost, size.sensitivity
 	end
 	return WeightedRandom.normalize(WeightedRandom.luckWeights(weights, sens, sizeLuck))
 end
 
-function Variants.rollSize(sizeLuck: number, rng: Random): string
-	return Sizes.list[WeightedRandom.pickIndex(Variants.sizeChances(sizeLuck), rng)].id
+function Variants.rollSize(sizeLuck: number, rng: Random, giantChance: number?): string
+	return Sizes.list[WeightedRandom.pickIndex(Variants.sizeChances(sizeLuck, giantChance), rng)].id
 end
 
 export type QualityContext = {
@@ -37,6 +39,8 @@ export type QualityContext = {
 	voidSplinter: boolean?, -- relic pickaxe equipped
 	glitchChip: boolean?, -- charm equipped
 	glitchedBonus: number?, -- Void Cat: +10% Glitched chance where it can roll
+	lowQualityCut: number?, -- Steady Hands: Cracked and Flawed this much less common
+	prismLuck: number?, -- Prism Mastery: extra Quality Luck for Prismatic and Glitched only
 }
 
 -- Glitched's weight multiplier here: 0 when it cannot roll at all.
@@ -62,11 +66,25 @@ end
 function Variants.qualityChances(qualityLuck: number, context: QualityContext): { number }
 	local weights, sens = {}, {}
 	local glitched = Variants.glitchedMultiplier(context)
+	local cut = math.clamp(1 - (context.lowQualityCut or 0), 0, 1)
 	for i, quality in Qualities.list do
 		weights[i] = if quality.id == GLITCHED then quality.weight * glitched else quality.weight
+		if quality.id == "Cracked" or quality.id == "Flawed" then
+			weights[i] *= cut
+		end
 		sens[i] = quality.sensitivity
 	end
-	return WeightedRandom.normalize(WeightedRandom.luckWeights(weights, sens, qualityLuck))
+	local out = WeightedRandom.luckWeights(weights, sens, qualityLuck)
+	-- Prism Mastery: Prismatic and Glitched weigh as if Quality Luck were higher.
+	local prism = context.prismLuck or 0
+	if prism > 0 then
+		for i, quality in Qualities.list do
+			if quality.id == "Prismatic" or quality.id == GLITCHED then
+				out[i] = WeightedRandom.luckWeights({ weights[i] }, { sens[i] }, qualityLuck + prism)[1]
+			end
+		end
+	end
+	return WeightedRandom.normalize(out)
 end
 
 function Variants.rollQuality(qualityLuck: number, context: QualityContext, rng: Random): string
@@ -93,6 +111,7 @@ export type MutationContext = {
 	mushroomStacks: number?,
 	wakeMeter: number?,
 	perfectHeartbeats: number?,
+	attuned: boolean?, -- Event Attunement: the event's mutation rolls on any node
 }
 
 local function has(set: { [string]: any }?, id: string): boolean
@@ -113,10 +132,10 @@ local RULES: { [string]: (MutationContext) -> boolean } = {
 		return c.cave == 6 and c.highTide == true
 	end,
 	bloomNodeDuringCrystalBloom = function(c)
-		return c.node == "bloom" and c.event == "CrystalBloom"
+		return (c.node == "bloom" or c.attuned == true) and c.event == "CrystalBloom"
 	end,
 	meteorNodeDuringMeteorShowerOrCave11 = function(c)
-		return (c.node == "meteor" and c.event == "MeteorShower") or c.cave == 11
+		return ((c.node == "meteor" or c.attuned == true) and c.event == "MeteorShower") or c.cave == 11
 	end,
 	cave8ThreeMushroomStacks = function(c)
 		return c.cave == 8 and (c.mushroomStacks or 0) >= 3
@@ -137,7 +156,7 @@ local RULES: { [string]: (MutationContext) -> boolean } = {
 		return has(c.perks, "DoubleStrike")
 	end,
 	bloodNodeDuringBloodMoonWithDarkArts = function(c)
-		return c.node == "blood" and c.event == "BloodMoon" and has(c.perks, "DarkArts")
+		return (c.node == "blood" or c.attuned == true) and c.event == "BloodMoon" and has(c.perks, "DarkArts")
 	end,
 	prismaticWithPrismPick = function(c)
 		return c.quality == "Prismatic" and c.relic == "PrismPick"
@@ -209,6 +228,33 @@ function Variants.rollMutation(
 		return nil
 	end
 	return ids[WeightedRandom.pickIndex(weights, rng)]
+end
+
+-- Double Mutation: after a first mutation, a second, different one rolls at `share` (10%) of the
+-- normal chance. Returns the second mutation id or nil.
+function Variants.rollSecondMutation(
+	context: MutationContext,
+	first: string,
+	share: number,
+	mutationBonus: number,
+	eventMultiplier: number,
+	rng: Random
+): string?
+	if share <= 0 or rng:NextNumber() >= Variants.mutationChance(mutationBonus, eventMultiplier) * share then
+		return nil
+	end
+	local ids, weights = Variants.possibleMutations(context)
+	local otherIds, otherWeights = {}, {}
+	for i, id in ids do
+		if id ~= first then
+			table.insert(otherIds, id)
+			table.insert(otherWeights, weights[i])
+		end
+	end
+	if #otherIds == 0 then
+		return nil
+	end
+	return otherIds[WeightedRandom.pickIndex(otherWeights, rng)]
 end
 
 return Variants

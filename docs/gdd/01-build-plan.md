@@ -79,7 +79,7 @@ Each file returns a plain table. Every design number lives in exactly one of the
 | Caves | 12 caves: price, recommended pickaxe, multiplier, tier weights, layers and prices, mechanic id, zones |
 | Pickaxes, Gear | Prices, power, speed, luck, hardness, forge recipes, upgrade costs |
 | Enchants, Charms, Sockets | Effects, weights, levels, sources |
-| Perks | 5 branches, 64 perks: tier, ranks, cost, effect type and value, key unlock id |
+| Perks | 5 branches, 68 perks: tier, ranks, cost, effect type and value, key unlock id |
 | Rebirth | Costs, luck formula constants, token shop |
 | Companions, Rolls | 23 companions (including Olly and Earl): type and bonus; roll tiers, milestones, odds, pity |
 | Expeditions | Lengths, reward tables |
@@ -374,10 +374,12 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 ### 7. Perks and rebirth
 
-- All 64 perks from config, the tree map screen, key unlocks wired into StatService and RollService, respec and loadouts.
+- All 68 perks from config, the tree map screen, key unlocks wired into StatService and RollService, respec and loadouts.
 - Rebirth and Ascension screens showing the exact luck gain, token shop, what resets and what stays.
 
 **Done when:** every perk changes the stat it names (checked by a test), key perks enable their unlock, and a rebirth resets and keeps exactly what the design says.
+
+**Built (milestone 7):** all 68 perks are in `Config/Perks.luau` (the tree map in the Skill Tree tab has 68; the old "64" and "67" counts were wrong). `tests/Cases/Perks.spec.luau` checks each perk at max rank alone changes exactly its stats, and the key unlocks. New numbers in the numbers tab: rebirth costs after Ascension and the respec price (500 x level², first one free), both from `tools/balance/rebirth_costs.py`. The Ascension replaces the 25th (then 10th) reset and costs what that reset would. A rebirth also resets the Auto-Swing and Auto-Miner unlocks (Early Automation keeps Auto-Swing) and empties the bag except locked gems, after keep-best gems go to the Vault. Boots walk speed now applies. The Rebirth Altar and Skill Statue are placeholders in Gem Plaza built by `tools/studio/build_altars.luau`. Perk stats that wait on later milestones: Rock Reader and Glimmer Chaser (glimmers, M8), Guardian Breaker (M9), Treasure Nose, Event Chaser, Hazard Ward, Ping Master, Bright Eyes light, Bench Apprentice, Lapidary, Dust Miser, Appraiser's Friend and Charm Slot (their systems arrive later).
 
 ### 8. All caves and exploration
 

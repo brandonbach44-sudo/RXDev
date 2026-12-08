@@ -441,13 +441,43 @@ function RockController.otherHitEffect(position: Vector3, sparkle: boolean, from
 	SoundController.play("HIT_ROCK", { at = spot, volume = 0.7, pitch = rng:NextNumber(0.9, 1.1) })
 end
 
-local function onDamaged(id: number, hp: number, maxHp: number)
+-- Crit Strike: a "CRIT!" pops off the rock and rises.
+local function critPop(rock: any)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(90, 30)
+	gui.StudsOffsetWorldSpace = rock.normal * 2 + Vector3.new(0, 1, 0)
+	gui.AlwaysOnTop = true
+	gui.Adornee = rock.body
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.Font = Enum.Font.FredokaOne
+	text.Text = "CRIT!"
+	text.TextScaled = true
+	text.TextColor3 = Color3.fromRGB(255, 120, 60)
+	text.TextStrokeTransparency = 0.2
+	text.Parent = gui
+	gui.Parent = rock.body
+	TweenService
+		:Create(gui, TweenInfo.new(0.6), { StudsOffsetWorldSpace = gui.StudsOffsetWorldSpace + Vector3.new(0, 2, 0) })
+		:Play()
+	TweenService:Create(text, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	task.delay(0.65, function()
+		gui:Destroy()
+	end)
+end
+
+local function onDamaged(id: number, hp: number, maxHp: number, crit: boolean?)
 	local rock = RockController.rocks[id]
 	if not rock then
 		return
 	end
 	rock.hp, rock.maxHp = hp, maxHp
 	setBar(rock)
+	if crit then
+		critPop(rock)
+		SoundController.play("HIT_ROCK", { at = rock.body, pitch = 0.75, volume = 1.3 })
+	end
 	local stage = if hp <= maxHp * 0.25 then 3 elseif hp <= maxHp * 0.5 then 2 elseif hp <= maxHp * 0.75 then 1 else 0
 	if stage > rock.crackStage then
 		addCracks(rock, stage - rock.crackStage)

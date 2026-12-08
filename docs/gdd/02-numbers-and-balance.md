@@ -212,7 +212,7 @@ Caves are bought once and stay open forever. Pickaxes are re-bought after each r
 
 - **Depth layers:** 10%, 25%, 50% and 100% of the cave's price for layers 2 to 5; they stay open forever too.
 - **Gear** for a cave costs about 20% to 40% of that cave's price per piece.
-- **Head Start:** after a rebirth, players restart 3 pickaxe tiers below their best (2 tiers from Rebirth 5, 1 tier after any Ascension).
+- **Head Start:** after a rebirth, players restart 3 pickaxe tiers below their best with Head Start 1 from the token shop, 2 below with Head Start 2, and 1 below after any Ascension. Without it (before Ascension 1) they restart at the Wooden pickaxe.
 
 ### Rebirth costs
 
@@ -225,8 +225,28 @@ Caves are bought once and stay open forever. Pickaxes are re-bought after each r
 | 13 to 16 | 1.6T, 1.8T, 2.0T, 2.2T |
 | 17 to 21 | 8.5T, 9.1T, 9.8T, 10T, 11T |
 | 22 to 24 | 50T, 52T, 54T |
-| After Ascension 1 | Starts at 28T and rises about 5% to 10% per rebirth |
+| After Ascension 1 | Starts at 28T and rises about 4% to 18% per rebirth (the first step is the largest) |
 | Ascension 10 | Starts at about 86T |
+
+The Ascension replaces the last reset of its run (the 25th in Ascension 0, the 10th after that) and costs what that reset would. After Ascension, costs come from `tools/balance/rebirth_costs.py` (the journey simulation, floored to 2 significant figures but never coarser than 1T):
+
+| Ascensions done | Costs of rebirths 1 to 10 |
+| --- | --- |
+| 1 | 28T, 33T, 37T, 40T, 43T, 45T, 48T, 50T, 53T, 55T |
+| 2 | 36T, 42T, 47T, 51T, 55T, 58T, 62T, 65T, 68T, 72T |
+| 3 | 43T, 51T, 56T, 61T, 66T, 71T, 75T, 79T, 83T, 87T |
+| 4 | 50T, 59T, 65T, 72T, 77T, 82T, 87T, 92T, 96T, 101T |
+| 5 | 57T, 67T, 74T, 81T, 87T, 93T, 99T, 104T, 109T, 114T |
+| 6 | 63T, 74T, 83T, 90T, 97T, 104T, 110T, 116T, 122T, 128T |
+| 7 | 69T, 81T, 91T, 99T, 107T, 114T, 121T, 128T, 133T, 139T |
+| 8 | 75T, 88T, 98T, 107T, 116T, 124T, 131T, 138T, 144T, 150T |
+| 9 | 81T, 95T, 106T, 116T, 125T, 133T, 140T, 147T, 154T, 160T |
+| 10 | 86T, 102T, 113T, 124T, 133T, 142T, 149T, 157T, 164T, 171T |
+| Past 10 | Each Ascension's costs are 1.086 times the one before |
+
+### Perk respec
+
+The first respec is free. Each later one costs 500 x level² cash (12,500 at level 5, 1.25M at level 50, 20M at level 200). Swapping saved loadouts at the skill statue is free.
 
 ## Other rates
 

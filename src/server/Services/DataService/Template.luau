@@ -21,8 +21,12 @@ function Template.new(): Types.Profile
 		perkPoints = 0,
 		perks = {},
 		perkLoadouts = {},
+		perkRespecs = 0,
 		rebirths = 0,
 		ascensions = 0,
+		tokenShop = {},
+		run = { bestRank = 0, breaks = 0, startedAt = 0 },
+		bestPickaxe = startingPickaxe,
 		caves = { ["1"] = { owned = true, layers = 1 } },
 		pickaxes = {
 			owned = { [startingPickaxe] = true },
@@ -65,7 +69,17 @@ function Template.new(): Types.Profile
 		battlePass = { season = 0, xp = 0, premium = false, claimed = {} },
 		receipts = {},
 		settings = {},
-		stats = { breaks = 0, cashEarned = 0, rarestOdds = 0, playSeconds = 0, incomePerHour = 0 },
+		stats = {
+			breaks = 0,
+			cashEarned = 0,
+			rarestOdds = 0,
+			playSeconds = 0,
+			incomePerHour = 0,
+			totalRebirths = 0,
+			xpEarned = 0,
+			xpPerHour = 0,
+			breaksPerHour = 0,
+		},
 		lastLogout = 0,
 	}
 end

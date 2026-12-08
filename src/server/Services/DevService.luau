@@ -29,6 +29,14 @@
 --   "fillVault", userId, cave, plot, key, n -> puts n gems in a drone plot's vault (adds a drone)
 --   "collectDrone", userId, cave, plot -> AutomationService.collect (stand at the bay)
 --   "book", userId, gemId       -> { entry, prisms, banked, mutationsFound = { id }, backpack }
+--   "perkPoints", userId, n     -> sets unspent perk points
+--   "perk", userId, action, arg? -> PerkService action ("buy", id | "respec" | "save", slot |
+--                                  "load", slot), returning (ok, reason, perk snapshot)
+--   "rebirth", userId, action, arg? -> RebirthService action ("rebirth" | "ascend" |
+--                                  "token", id | "preview"), returning (ok, reason, summary)
+--   "setRebirths", userId, n, ascensions? -> sets rebirths since the last Ascension
+--   "caves", userId, upTo       -> owns Caves 1 to upTo
+--   "at", userId, tag           -> stands the player beside the first part with that tag
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -49,6 +57,8 @@ local CompanionService = require(script.Parent.CompanionService)
 local AutomationService = require(script.Parent.AutomationService)
 local GeodeService = require(script.Parent.GeodeService)
 local NodeService = require(script.Parent.NodeService)
+local PerkService = require(script.Parent.PerkService)
+local RebirthService = require(script.Parent.RebirthService)
 local CompanionOdds = require(ReplicatedStorage.Shared.Odds.Companions)
 
 local DevService = {}
@@ -250,6 +260,75 @@ local commands: { [string]: (Player, ...any) -> any } = {
 			mutationsFound = mutations,
 			backpack = profile.backpack,
 		}
+	end,
+	perkPoints = function(player, n: number)
+		DataService.update(player, function(profile)
+			profile.perkPoints = n
+		end)
+		return n
+	end,
+	perk = function(player, action: string, arg: any)
+		local ok, reason
+		if action == "buy" then
+			ok, reason = PerkService.buyRank(player, arg)
+		elseif action == "respec" then
+			ok, reason = PerkService.respec(player)
+		elseif action == "save" then
+			ok, reason = PerkService.saveLoadout(player, arg)
+		elseif action == "load" then
+			ok, reason = PerkService.loadLoadout(player, arg)
+		end
+		local profile = DataService.get(player)
+		return ok, reason, profile and PerkService.snapshot(profile)
+	end,
+	rebirth = function(player, action: string, arg: any)
+		local ok, reason
+		if action == "rebirth" then
+			ok, reason = RebirthService.rebirth(player)
+		elseif action == "ascend" then
+			ok, reason = RebirthService.ascend(player)
+		elseif action == "token" then
+			ok, reason = RebirthService.buyToken(player, arg)
+		end
+		local profile = DataService.get(player) :: any
+		return ok,
+			reason,
+			profile and {
+				preview = RebirthService.preview(profile),
+				rebirths = profile.rebirths,
+				ascensions = profile.ascensions,
+				cash = profile.currency.cash,
+				tokens = profile.currency.rebirthTokens,
+				pickaxe = profile.pickaxes.equipped,
+				perkPoints = profile.perkPoints,
+				tokenShop = profile.tokenShop,
+				gemLuck = StatService.get(player, "gemLuck"),
+			}
+	end,
+	setRebirths = function(player, n: number, ascensions: number?)
+		DataService.update(player, function(profile)
+			profile.rebirths = n
+			profile.ascensions = ascensions or profile.ascensions
+		end)
+		StatService.recompute(player)
+		return true
+	end,
+	caves = function(player, upTo: number)
+		DataService.update(player, function(profile)
+			for cave = 1, upTo do
+				local entry = profile.caves[tostring(cave)]
+				profile.caves[tostring(cave)] = { owned = true, layers = if entry then entry.layers else 1 }
+			end
+		end)
+		ProgressionService.send(player)
+		return true
+	end,
+	at = function(player, tag: string)
+		local part = game:GetService("CollectionService"):GetTagged(tag)[1]
+		if part and player.Character then
+			player.Character:PivotTo(part.CFrame * CFrame.new(0, 1, part.Size.Z / 2 + 3))
+		end
+		return part ~= nil
 	end,
 	["goto"] = function(player, cave: number, layer: number?)
 		local gate = TravelService.gate(cave, layer or 1)

@@ -22,6 +22,10 @@
 -- companions hit rocks through workerHit (CompanionService paces them); their finds roll at
 -- half luck. Break listeners (NodeService.onBreak) count roll milestones.
 --
+-- Perks: Crit Strike (double damage), Hold Steady (swings speed up while you keep hitting),
+-- Shockwave (a break may hit nearby rocks for half damage), Geologist (more geode nodes),
+-- Double Strike (a second roll on one break) and Pocket Change (bonus cash on each kept find).
+--
 -- API: NodeService.hit(player, nodeId), NodeService.nodesOf(player), NodeService.refresh(player),
 --      NodeService.lastHitAt(player), NodeService.workerHit(player, nodeId, crit),
 --      NodeService.nearest(player, position, radius), NodeService.setSwingScale(player, scale),
@@ -55,6 +59,7 @@ type PlayerState = {
 	lastHit: number, -- os.clock, for the swing rate check
 	lastHitAt: number, -- os.time, for "active" checks
 	swingScale: number, -- 1 for hand mining; slower while the Auto-Miner runs
+	holdStart: number, -- os.clock when the current run of back-to-back hits began (Hold Steady)
 }
 
 local NodeService = {}
@@ -152,7 +157,16 @@ function NodeService.refresh(player: Player)
 	end
 	local state = states[player]
 	if not state then
-		state = { fields = {}, owner = {}, nextId = 0, kinds = {}, lastHit = 0, lastHitAt = 0, swingScale = 1 }
+		state = {
+			fields = {},
+			owner = {},
+			nextId = 0,
+			kinds = {},
+			lastHit = 0,
+			lastHitAt = 0,
+			swingScale = 1,
+			holdStart = 0,
+		}
 		states[player] = state
 	end
 	local spawned = {}
@@ -164,6 +178,9 @@ function NodeService.refresh(player: Player)
 				rockHealth = Config.Caves.rockHealth(layer.cave, layer.layer),
 				sparkleOneIn = Config.Economy.sparkleOneIn,
 				geodeOneIn = Config.Economy.geodes.nodeOneInByCave[layer.cave] or Config.Economy.geodes.nodeOneIn,
+				geodeBoost = function()
+					return StatService.get(player, "specialNodes") or 0
+				end,
 				rng = rng,
 				nextId = function()
 					state.nextId += 1
@@ -261,27 +278,52 @@ local function breakNode(player: Player, state: PlayerState, key: string, node: 
 	state.kinds[nodeId] = nil
 	Net.fire("NodeBroken", player, nodeId)
 
-	local find: RollService.Find? = nil
+	local finds: { RollService.Find } = {}
 	if node.geode then
 		GeodeService.add(player, cave, 1)
 		Net.fire("GeodeFound", player, { nodeId = nodeId, position = node.position, normal = normal, cave = cave })
 	else
-		find = RollService.rollBreak(player, {
+		local context: RollService.Context = {
 			cave = cave,
 			layer = layer,
 			sparkle = node.sparkle,
 			node = if kind == eventKind() then kind else nil,
 			source = source,
-		})
+		}
+		local first = RollService.rollBreak(player, context)
+		if first then
+			table.insert(finds, first)
+			-- Double Strike: a second roll on the same break.
+			if rng:NextNumber() < (StatService.get(player, "doubleStrike") or 0) then
+				local twin = table.clone(context)
+				twin.twinOf = first.gemId
+				local second = RollService.rollBreak(player, twin)
+				if second then
+					table.insert(finds, second)
+				end
+			end
+		end
 	end
-	if find then
+	for i, find in finds do
 		Finds.collect(player, find, cave, layer)
 		LevelService.onBreak(player, find.key, cave)
+		-- Pocket Change: a share of the gem's value as cash on the spot.
+		local pocket = StatService.get(player, "pocketChange") or 0
+		if pocket > 0 and not find.shattered then
+			local bonus = math.floor(find.value * pocket)
+			if bonus > 0 then
+				DataService.update(player, function(data)
+					data.currency.cash += bonus
+					data.stats.cashEarned += bonus
+				end)
+			end
+		end
 		local message = table.clone(find) :: any
 		message.nodeId = nodeId
 		message.position = node.position
 		message.normal = normal
 		message.source = source
+		message.twin = i > 1
 		Net.fire("GemFound", player, message)
 		showOthers(
 			"OtherFound",
@@ -294,6 +336,33 @@ local function breakNode(player: Player, state: PlayerState, key: string, node: 
 		task.spawn(listener, player, { cave = cave, layer = layer, source = source, geode = node.geode })
 	end
 	respawnLater(player, key, node.point, nodeId)
+	if source == "hand" then
+		NodeService.shockwave(player, state, node.position)
+	end
+end
+
+-- Shockwave: after a hand break, a chance to hit every other rock within the radius for half
+-- of a swing's damage. Rocks it breaks roll as hand breaks but never chain another shockwave.
+function NodeService.shockwave(player: Player, state: PlayerState, position: Vector3)
+	local chance = StatService.get(player, "shockwave") or 0
+	if chance <= 0 or rng:NextNumber() >= chance then
+		return
+	end
+	local Perks = Config.Perks
+	for key, entry in state.fields do
+		for _, node in entry.field:list() do
+			if (node.position - position).Magnitude <= Perks.shockwave.radiusStuds then
+				local damage = swingDamage(player, entry.layer.cave) * Perks.shockwave.damage
+				local damaged, broke = entry.field:damage(node.id, damage)
+				local hit = damaged :: Node
+				if broke then
+					breakNode(player, state, key, hit, "shockwave")
+				else
+					Net.fire("NodeDamaged", player, node.id, hit.hp, hit.maxHp)
+				end
+			end
+		end
+	end
 end
 
 -- Returns why a hit was refused, or nil if it counts. Exposed for tests.
@@ -317,6 +386,11 @@ function NodeService.hit(player: Player, nodeId: number): string?
 
 	local now = os.clock()
 	local swing = (StatService.get(player, "swingSeconds") or Config.Economy.swingSeconds) * state.swingScale
+	-- Hold Steady: back-to-back hits ramp the swing up to its bonus over 3 seconds.
+	if now - state.lastHit > swing * Config.Perks.holdSteadyGapSwings then
+		state.holdStart = now
+	end
+	swing /= 1 + Config.Perks.holdRamp(StatService.get(player, "holdSteady") or 0, now - state.holdStart)
 	if now - state.lastHit < swing * SWING_TOLERANCE then
 		return "too fast"
 	end
@@ -328,12 +402,15 @@ function NodeService.hit(player: Player, nodeId: number): string?
 
 	state.lastHit = now
 	state.lastHitAt = os.time()
-	local damaged, broke = entry.field:damage(nodeId, swingDamage(player, entry.layer.cave))
+	-- Crit Strike: a crit deals double damage.
+	local crit = rng:NextNumber() < (StatService.get(player, "critChance") or 0)
+	local damage = swingDamage(player, entry.layer.cave) * (if crit then Config.Perks.critMultiplier else 1)
+	local damaged, broke = entry.field:damage(nodeId, damage)
 	local hitNode = damaged :: Node
 	local normal = entry.layer.normals[hitNode.point]
 	showOthers("OtherHit", player, hitNode.position, hitNode.sparkle, swing, normal)
 	if not broke then
-		Net.fire("NodeDamaged", player, nodeId, hitNode.hp, hitNode.maxHp)
+		Net.fire("NodeDamaged", player, nodeId, hitNode.hp, hitNode.maxHp, crit)
 		return nil
 	end
 	breakNode(player, state, key :: string, hitNode, "hand")

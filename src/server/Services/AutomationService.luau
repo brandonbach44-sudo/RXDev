@@ -12,6 +12,10 @@
 --     hours), plus drone rolls and any expeditions that came home. Paid at once (so a crash never
 --     loses it) and shown on the welcome-back screen. Under 5 minutes away pays nothing.
 --   * Recent active income: cash from selling per hour played, each session weighing half.
+--   * Perks and tokens: Drone Engineer (+1 plot a cave), Drone Overclock (faster rolls), Fuel
+--     Saver (less fuel a roll), Bigger Drone Vault (token: +50% vault a level), Night Shift
+--     (offline rate), Long Nap and Bedroll (offline hours) and Dream Miner (offline time also
+--     earns XP and fills the roll bar at 25% of your recent rate).
 --
 -- API: AutomationService.setAutoMiner(player, mode?), .buyDrone(player, cave, plot, droneId),
 --      .fuel(player, cave, plot), .collect(player, cave, plot), .catchUp(player, efficiency?),
@@ -30,6 +34,8 @@ local NodeService = require(script.Parent.NodeService)
 local RollService = require(script.Parent.RollService)
 local Finds = require(script.Parent.Finds)
 local TravelService = require(script.Parent.TravelService)
+local LevelService = require(script.Parent.LevelService)
+local CompanionService = require(script.Parent.CompanionService)
 
 type Profile = Types.Profile
 type Plot = Types.DronePlot
@@ -39,13 +45,20 @@ local Drones = Config.Drones
 local DronesConfig = require(ReplicatedStorage.Shared.Config.Drones)
 type Drone = DronesConfig.Drone
 local Offline = Config.Economy.offline
+local Perks = Config.Perks
 
 local AutomationService = {}
 
 local autoMode: { [Player]: string } = {}
 -- Per session: when it started, the cash earned and income remembered at that moment, and the
 -- offline summary waiting for the welcome-back screen.
-type Session = { startedAt: number, startCash: number, startIncome: number }
+type Session = {
+	startedAt: number,
+	startCash: number,
+	startIncome: number,
+	startXp: number,
+	startBreaks: number,
+}
 local sessions: { [Player]: Session } = {}
 local pendingSummary: { [Player]: { [string]: any } } = {}
 
@@ -83,9 +96,32 @@ end
 
 ---------------------------------------------------------------- drones
 
+-- Pure: what perks and tokens change about a player's drones.
+export type DroneMods = { plots: number, speed: number, burn: number, vault: number }
+function AutomationService.droneMods(profile: Profile): DroneMods
+	local perk = Perks.totals(profile.perks)
+	local vaultLevel = profile.tokenShop.BiggerDroneVault or 0
+	local vaultPerLevel = 0
+	for _, item in Config.Rebirth.tokenShop do
+		if item.id == "BiggerDroneVault" then
+			vaultPerLevel = item.perLevel or 0
+		end
+	end
+	return {
+		plots = Drones.plotsPerCave + (perk.dronePlots or 0),
+		speed = 1 + (perk.droneSpeed or 0),
+		burn = 1 - (perk.fuelSaver or 0),
+		vault = 1 + vaultPerLevel * vaultLevel,
+	}
+end
+
+local function vaultOf(drone: Drone, mods: DroneMods?): number
+	return math.floor(drone.vaultSize * (if mods then mods.vault else 1))
+end
+
 local function plotsIn(profile: Profile, cave: number): { Plot }
 	local plots = profile.drones[tostring(cave)] or {}
-	for i = #plots + 1, Drones.plotsPerCave do
+	for i = #plots + 1, AutomationService.droneMods(profile).plots do
 		plots[i] = { fuel = 0, vault = {}, stored = 0, at = os.time() }
 	end
 	return plots
@@ -99,6 +135,7 @@ end
 -- What the drone screens show: per owned cave, each plot's drone, fuel, tank and vault.
 function AutomationService.dronesView(profile: Profile): { [string]: any }
 	local out = {}
+	local mods = AutomationService.droneMods(profile)
 	for caveKey, entry in profile.caves do
 		if entry.owned then
 			local plots = {}
@@ -109,7 +146,7 @@ function AutomationService.dronesView(profile: Profile): { [string]: any }
 					fuel = plot.fuel,
 					tank = if drone then AutomationService.tankRolls(drone) else 0,
 					stored = plot.stored,
-					vaultSize = if drone then drone.vaultSize else 0,
+					vaultSize = if drone then vaultOf(drone, mods) else 0,
 				}
 			end
 			out[caveKey] = plots
@@ -127,14 +164,24 @@ end
 
 -- Pure: how many rolls a drone makes from `plot.at` to `now` at `efficiency`, limited by fuel
 -- and vault space, and the new `at` (time not used carries over unless the drone stopped).
-function AutomationService.rollsDue(plot: Plot, drone: Drone, now: number, efficiency: number): (number, number)
+-- `mods` (perks and tokens) speed rolls up, burn less fuel a roll and enlarge the vault.
+function AutomationService.rollsDue(
+	plot: Plot,
+	drone: Drone,
+	now: number,
+	efficiency: number,
+	mods: DroneMods?
+): (number, number)
+	local seconds = drone.rollSeconds / (if mods then mods.speed else 1)
+	local burn = if mods then mods.burn else 1
 	local elapsed = math.max(0, now - plot.at)
-	local due = math.floor(elapsed * efficiency / drone.rollSeconds)
-	local rolls = math.min(due, math.floor(plot.fuel), math.max(0, drone.vaultSize - plot.stored))
+	local due = math.floor(elapsed * efficiency / seconds)
+	local fuelRolls = math.floor(plot.fuel / burn + 1e-9)
+	local rolls = math.min(due, fuelRolls, math.max(0, vaultOf(drone, mods) - plot.stored))
 	if rolls < due then
 		return rolls, now -- stopped (out of fuel or full): no backlog builds up
 	end
-	return rolls, plot.at + rolls * drone.rollSeconds / efficiency
+	return rolls, plot.at + rolls * seconds / efficiency
 end
 
 -- Catches every drone up to now. Returns gems made: { [gemKey] = count } and their count.
@@ -148,11 +195,12 @@ function AutomationService.catchUp(player: Player, efficiency: number?): ({ [str
 	local now = os.time()
 	-- Roll outside the profile update (rolls read stats), then write everything in one update.
 	local plans: { { cave: string, index: number, rolls: number, at: number, keys: { string } } } = {}
+	local mods = AutomationService.droneMods(profile)
 	for caveKey, plots in profile.drones do
 		for index, plot in plots do
 			local drone = plot.drone and Drones.byId[plot.drone]
 			if drone then
-				local rolls, at = AutomationService.rollsDue(plot, drone, now, efficiency or 1)
+				local rolls, at = AutomationService.rollsDue(plot, drone, now, efficiency or 1, mods)
 				local keys = {}
 				for _ = 1, rolls do
 					local key = RollService.rollDrone(player, tonumber(caveKey) :: number, drone.luck)
@@ -171,7 +219,7 @@ function AutomationService.catchUp(player: Player, efficiency: number?): ({ [str
 		for _, plan in plans do
 			local plot = data.drones[plan.cave][plan.index]
 			plot.at = plan.at
-			plot.fuel = math.max(0, plot.fuel - plan.rolls)
+			plot.fuel = math.max(0, plot.fuel - plan.rolls * mods.burn)
 			for _, key in plan.keys do
 				plot.vault[key] = (plot.vault[key] or 0) + 1
 				plot.stored += 1
@@ -202,7 +250,7 @@ local function plotAction(player: Player, cave: number, index: number): (Profile
 	if not (entry and entry.owned) then
 		return nil, "locked"
 	end
-	if index < 1 or index > Drones.plotsPerCave then
+	if index < 1 or index > AutomationService.droneMods(profile).plots then
 		return nil, "unknown"
 	end
 	if not nearBay(player, cave) then
@@ -362,13 +410,30 @@ end
 
 ---------------------------------------------------------------- offline earnings
 
+-- Pure: the offline rate and cap in hours for a profile (Night Shift; Long Nap and Bedroll).
+function AutomationService.offlineTerms(profile: Profile): (number, number)
+	local perk = Perks.totals(profile.perks)
+	local bedroll = 0
+	for _, item in Config.Rebirth.tokenShop do
+		if item.id == "Bedroll" then
+			bedroll = (item.perLevel or 0) * (profile.tokenShop.Bedroll or 0)
+		end
+	end
+	return Offline.rate + (perk.offlineRate or 0), Offline.capHours + (perk.offlineHours or 0) + bedroll
+end
+
 -- Pure: offline cash for `awaySeconds` away with remembered income per hour.
-function AutomationService.offlineCash(incomePerHour: number, awaySeconds: number): number
+function AutomationService.offlineCash(
+	incomePerHour: number,
+	awaySeconds: number,
+	rate: number?,
+	capHours: number?
+): number
 	if awaySeconds < Offline.minAwaySeconds then
 		return 0
 	end
-	local hours = math.min(awaySeconds / 3600, Offline.capHours)
-	return math.floor(Offline.rate * incomePerHour * hours)
+	local hours = math.min(awaySeconds / 3600, capHours or Offline.capHours)
+	return math.floor((rate or Offline.rate) * incomePerHour * hours)
 end
 
 -- Pays what was earned since `profile.lastLogout` and returns the welcome-back summary (nil if
@@ -387,9 +452,10 @@ function AutomationService.payOffline(player: Player, now: number?): { [string]:
 	if away < Offline.minAwaySeconds then
 		return nil
 	end
-	local cash = AutomationService.offlineCash(profile.stats.incomePerHour, away)
+	local rate, capHours = AutomationService.offlineTerms(profile)
+	local cash = AutomationService.offlineCash(profile.stats.incomePerHour, away, rate, capHours)
 	-- Drones: roll as if they ran for the capped time away, at offline efficiency.
-	local droneSeconds = math.min(away, Offline.capHours * 3600)
+	local droneSeconds = math.min(away, capHours * 3600)
 	DataService.update(player, function(data)
 		for _, plots in data.drones do
 			for _, plot in plots do
@@ -400,22 +466,37 @@ function AutomationService.payOffline(player: Player, now: number?): { [string]:
 		data.stats.cashEarned += cash
 	end)
 	local _, droneGems = AutomationService.catchUp(player, Offline.droneEfficiency)
+	-- Dream Miner: XP and roll-bar breaks at 25% of the recent rate, for the capped time away.
+	local dreamXp, dreamBreaks = 0, 0
+	if (profile.perks.DreamMiner or 0) > 0 then
+		local hours = math.min(away / 3600, capHours) * Perks.dreamMiner.share
+		dreamXp = math.floor(profile.stats.xpPerHour * hours)
+		dreamBreaks = math.floor(profile.stats.breaksPerHour * hours)
+		if dreamXp > 0 then
+			LevelService.addXP(player, dreamXp)
+		end
+		if dreamBreaks > 0 then
+			CompanionService.addBreaks(player, dreamBreaks)
+		end
+	end
 	local home = 0
 	for _, trip in profile.expeditions do
 		if trip.endsAt <= t then
 			home += 1
 		end
 	end
-	if cash <= 0 and droneGems <= 0 and home <= 0 then
+	if cash <= 0 and droneGems <= 0 and home <= 0 and dreamXp <= 0 then
 		return nil
 	end
 	return {
 		away = away,
-		cappedHours = math.min(away / 3600, Offline.capHours),
+		cappedHours = math.min(away / 3600, capHours),
 		cash = cash,
 		droneGems = droneGems,
 		expeditions = home,
-		rate = Offline.rate,
+		rate = rate,
+		dreamXp = dreamXp,
+		dreamBreaks = dreamBreaks,
 	}
 end
 
@@ -432,16 +513,28 @@ local function remember(player: Player)
 	DataService.update(player, function(data)
 		data.lastLogout = now
 		if seconds >= Offline.minSessionSeconds then
-			local perHour = (data.stats.cashEarned - session.startCash) / (seconds / 3600)
-			data.stats.incomePerHour = session.startIncome * (1 - Offline.incomeMemory) + perHour * Offline.incomeMemory
+			local hours = seconds / 3600
+			local memory = Offline.incomeMemory
+			local perHour = (data.stats.cashEarned - session.startCash) / hours
+			data.stats.incomePerHour = session.startIncome * (1 - memory) + perHour * memory
+			-- Dream Miner's rates: XP and breaks per hour played, remembered the same way.
+			local stats = data.stats
+			stats.xpPerHour = stats.xpPerHour * (1 - memory) + (stats.xpEarned - session.startXp) / hours * memory
+			stats.breaksPerHour = stats.breaksPerHour * (1 - memory)
+				+ (stats.breaks - session.startBreaks) / hours * memory
 		end
 	end)
 end
 
 local function onLoaded(player: Player, data: Profile)
 	local summary = AutomationService.payOffline(player)
-	sessions[player] =
-		{ startedAt = os.time(), startCash = data.stats.cashEarned, startIncome = data.stats.incomePerHour }
+	sessions[player] = {
+		startedAt = os.time(),
+		startCash = data.stats.cashEarned,
+		startIncome = data.stats.incomePerHour,
+		startXp = data.stats.xpEarned,
+		startBreaks = data.stats.breaks,
+	}
 	if data.settings.autoMinerMode then
 		-- Remembered for the toggle; the Auto-Miner itself starts off each session.
 		player:SetAttribute("AutoMinerMode", data.settings.autoMinerMode)

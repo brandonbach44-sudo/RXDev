@@ -101,7 +101,7 @@ local function refresh()
 		end
 	end
 	local plots = State.drones[tostring(cave)] or {}
-	for index = 1, Config.Drones.plotsPerCave do
+	for index = 1, math.max(#plots, Config.Drones.plotsPerCave + (State.stats.dronePlots or 0)) do
 		local plot = plots[index] or { fuel = 0, tank = 0, stored = 0, vaultSize = 0 }
 		local drone = plot.drone and Config.Drones.byId[plot.drone]
 		local frame = Widgets.panel({

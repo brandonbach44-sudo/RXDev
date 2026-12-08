@@ -228,7 +228,11 @@ end
 
 -- Moves the roll bar for one break (NodeService calls it after every break).
 function CompanionService.onBreak(player: Player, info: { [string]: any })
-	local weight = if info.source == "worker" then Companions.workerBreakWeight else 1
+	CompanionService.addBreaks(player, if info.source == "worker" then Companions.workerBreakWeight else 1)
+end
+
+-- Moves the roll bar by `weight` breaks and grants any rolls passed (Dream Miner uses it too).
+function CompanionService.addBreaks(player: Player, weight: number)
 	local before, after
 	local ok = DataService.update(player, function(data)
 		before = data.rolls.progress

@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GemInfo = require(ReplicatedStorage.Shared.GemInfo)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local Prices = require(ReplicatedStorage.Shared.Prices)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
@@ -180,7 +181,7 @@ local function drawPickaxes(progress: { [string]: any })
 		local nextPower = equipped.power * (1 + Config.Pickaxes.upgrade.powerPerLevel * (level + 1))
 		local maxNote = if level + 1 == maxLevel then " · +1 Hardness at MAX" else ""
 		info.Text = `Power {Format.short(nowPower)} → {Format.short(nextPower)} (+10%){maxNote}`
-		local cost = Config.Pickaxes.upgradeCost(equipped.id, level + 1)
+		local cost = Prices.upgrade(equipped.id, level + 1, State.stats.upgradeDiscount)
 		local button = rowButton(card, `Upgrade ${Format.short(cost)}`, Widgets.GOLD)
 		button.Activated:Connect(function()
 			request(button, "UpgradePickaxe")
@@ -213,10 +214,11 @@ local function drawPickaxes(progress: { [string]: any })
 			end)
 		else
 			local verb = if needsGems then "Forge" else "Buy"
-			local affordable = State.cash >= pickaxe.price and gemsReady
+			local pickPrice = Prices.pickaxe(progress, pickaxe.id)
+			local affordable = State.cash >= pickPrice and gemsReady
 			button = rowButton(
 				frame,
-				`{verb} ${Format.short(pickaxe.price)}`,
+				`{verb} ${Format.short(pickPrice)}`,
 				if affordable then Widgets.GOLD else Widgets.PANEL
 			)
 			if not affordable then
@@ -274,10 +276,11 @@ local function drawGear(progress: { [string]: any })
 				button.TextColor3 = Widgets.MUTED
 				button.Active = false
 			else
-				local affordable = State.cash >= item.price
+				local itemPrice = Prices.gear(item.price, State.stats.upgradeDiscount)
+				local affordable = State.cash >= itemPrice
 				button = rowButton(
 					frame,
-					`Buy ${Format.short(item.price)}`,
+					`Buy ${Format.short(itemPrice)}`,
 					if affordable then Widgets.GOLD else Widgets.PANEL
 				)
 				if not affordable then

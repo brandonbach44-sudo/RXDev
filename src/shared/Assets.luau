@@ -71,6 +71,18 @@ local Sounds: { [string]: Sound } = {
 	OFFLINE_RETURN = { takes = ids(9117246569), volume = 0.6 }, -- ticking count, then ka-ching
 	CASH_GAIN = { takes = ids(9117246569), volume = 0.4 }, -- short clink
 	BUY_DRONE = { takes = ids(9125879362), volume = 0.55 }, -- mechanical unfold and a beep
+	-- Milestone 7. Placeholders, as above.
+	TREE_OPEN = { takes = ids(9116394545), volume = 0.4 }, -- soft magical swell
+	NODE_HOVER = { takes = ids(9114596112), volume = 0.2 }, -- tiny tick
+	NODE_BUY = { takes = ids(9114597147), volume = 0.5 }, -- rising chime, pitched by rank
+	NODE_KEY = { takes = ids(9118588165), volume = 0.55 }, -- deep gong
+	NODE_CAPSTONE = { takes = ids(9116394876), volume = 0.7 }, -- choir chord
+	NODE_LOCKED = { takes = ids(9113437465), volume = 0.35 }, -- soft bonk
+	RESPEC = { takes = ids(9125879362), volume = 0.5 }, -- reverse swell
+	REBIRTH = { takes = ids(9118588165, 9116394876), volume = 0.8 }, -- deep whoomph, then a bell
+	ASCEND = { takes = ids(9116394876), volume = 0.9 }, -- choir and a bass hit
+	TOKEN_BUY = { takes = ids(9114597147), volume = 0.5 },
+	TELEPORT = { takes = ids(9125879362), volume = 0.5 }, -- Waystone whoosh
 }
 
 return {
