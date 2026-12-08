@@ -213,7 +213,7 @@ Reveals follow the Celebration levels above (`REVEAL_0` to `REVEAL_6`), plus the
 | ENCHANT | Enchant added or rerolled | Runes spiral around the pickaxe; key enchants glow purple | Magic swirl, deeper for key enchants |
 | SOCKET | Gem socketed | Gem snaps into the pickaxe, a ring of its colour pulses | Click and a shimmer |
 | BUY_GEAR | Helmet, backpack, gloves or boots | The item appears on the character with a sparkle outline | Equip sound by item (helmet clank, bag zip) |
-| BUY_CAVE | Cave gate opened | Gate segment lights up, the door rumbles open, the camera peeks in for 2 s, the cave's name card | Rumble and the new cave's music sting |
+| BUY_CAVE | Cave gate opened | The blocker lights up, shudders and breaks apart in dust, the camera peeks down the ramp for 2 s, the cave's name card | Rumble and the new cave's music sting |
 | BUY_LAYER | Depth layer opened | Stairs or a shaft opens with dust; layer 5 shakes the screen | Rumble |
 | BUY_DRONE | Drone placed | Drone unfolds, lights blink, first roll pops | Mechanical unfold and a beep |
 | BUY_ROBUX | Robux purchase | Gift-box opens, item pops out | Unwrap and a fanfare |

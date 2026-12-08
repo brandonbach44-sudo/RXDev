@@ -8,6 +8,7 @@
 --      DataService.onChanged(fn)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore)
@@ -21,6 +22,8 @@ type Profile = Types.Profile
 type Listener = (Player, Profile) -> ()
 
 local STORE_NAME = "PlayerData"
+-- In Studio, every cash change prints a ledger line naming the code that made it.
+local CASH_LEDGER = RunService:IsStudio()
 
 local DataService = {}
 
@@ -98,6 +101,16 @@ function DataService.update(player: Player, fn: (Profile) -> ()): boolean
 	end
 	local before = table.clone(data.currency)
 	fn(data)
+	if CASH_LEDGER and data.currency.cash ~= before.cash then
+		local source, line = debug.info(2, "sl")
+		local delta = data.currency.cash - before.cash
+		print(
+			`[Cash] {player.Name} {if delta > 0 then "+" else ""}{delta} -> {data.currency.cash} ({string.match(
+				source,
+				"[^%.]+$"
+			) or source}:{line})`
+		)
+	end
 	for name, amount in data.currency do
 		if (before :: any)[name] ~= amount then
 			Net.fire("CurrencyChanged", player, table.clone(data.currency))

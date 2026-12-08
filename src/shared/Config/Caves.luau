@@ -37,6 +37,7 @@ local list: { Cave } = {
 		mechanic = "appraiserStall",
 		specialNode = "mossy",
 		zones = { "Root Maze", "Dripping Hall", "Glowworm Grotto" },
+		gateTheme = "caveInRubble",
 	},
 	{
 		id = 3,
@@ -52,6 +53,7 @@ local list: { Cave } = {
 		mechanic = "geodes",
 		specialNode = "geode",
 		zones = { "Echo Hall", "Shard Bridge", "Prism Chamber" },
+		gateTheme = "crystalWall",
 	},
 	{
 		id = 4,
@@ -67,6 +69,7 @@ local list: { Cave } = {
 		mechanic = "heat",
 		specialNode = "lava",
 		zones = {},
+		gateTheme = "cooledLava",
 	},
 	{
 		id = 5,
@@ -82,6 +85,7 @@ local list: { Cave } = {
 		mechanic = "cold",
 		specialNode = "frozen",
 		zones = {},
+		gateTheme = "iceWall",
 	},
 	{
 		id = 6,
@@ -97,6 +101,7 @@ local list: { Cave } = {
 		mechanic = "tides",
 		specialNode = "clam",
 		zones = {},
+		gateTheme = "floodedGate",
 	},
 	{
 		id = 7,
@@ -112,6 +117,7 @@ local list: { Cave } = {
 		mechanic = "minecarts",
 		specialNode = "treasureChest",
 		zones = {},
+		gateTheme = "brokenTrack",
 	},
 	{
 		id = 8,
@@ -127,6 +133,7 @@ local list: { Cave } = {
 		mechanic = "luckMushrooms",
 		specialNode = "spore",
 		zones = {},
+		gateTheme = "fungusWall",
 	},
 	{
 		id = 9,
@@ -142,6 +149,7 @@ local list: { Cave } = {
 		mechanic = "wakeMeter",
 		specialNode = "goldPile",
 		zones = {},
+		gateTheme = "chainedBoulder",
 	},
 	{
 		id = 10,
@@ -157,6 +165,7 @@ local list: { Cave } = {
 		mechanic = "gravityFlip",
 		specialNode = "rift",
 		zones = {},
+		gateTheme = "voidSeal",
 	},
 	{
 		id = 11,
@@ -180,6 +189,7 @@ local list: { Cave } = {
 		mechanic = "meteors",
 		specialNode = "meteor",
 		zones = {},
+		gateTheme = "meteorRubble",
 	},
 	{
 		id = 12,
@@ -204,6 +214,7 @@ local list: { Cave } = {
 		mechanic = "heartbeat",
 		specialNode = "heart",
 		zones = {},
+		gateTheme = "runeDoor",
 	},
 }
 

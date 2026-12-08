@@ -51,6 +51,21 @@ export type FoolsGem = {
 	color: Color3,
 }
 
+-- The look of the blocker on the ramp into a cave (docs/gdd/08-caves.md, World layout and
+-- travel). Placeholders build every theme the same way; the art pass gives each its model.
+export type GateTheme =
+	"caveInRubble"
+	| "crystalWall"
+	| "cooledLava"
+	| "iceWall"
+	| "floodedGate"
+	| "brokenTrack"
+	| "fungusWall"
+	| "chainedBoulder"
+	| "voidSeal"
+	| "meteorRubble"
+	| "runeDoor"
+
 export type Cave = {
 	id: number,
 	name: string,
@@ -65,6 +80,7 @@ export type Cave = {
 	mechanic: string,
 	specialNode: string,
 	zones: { string }, -- layer 1 zone names
+	gateTheme: GateTheme?, -- the blocker into this cave; nil for Cave 1, which has no gate
 }
 
 export type Pickaxe = {

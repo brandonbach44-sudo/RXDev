@@ -5,11 +5,18 @@
 -- rumbles open). The server still checks positions, so walking through a sealed gate some
 -- other way only sends you back to the camp.
 --
--- Gates: workspace.World.Caves.Cave<N>.Gate (into Cave N) and Cave<N>.Layer<L>.Gate (down
--- into layer L). With streaming on, gates come and go as you move, so each is set up as it
--- streams in.
+-- Gates: workspace.World.Caves.Cave<N>.Gate (into Cave N, halfway down the ramp from Cave N - 1)
+-- and Cave<N>.Layer<L>.Gate (down into layer L). A gate is an invisible collider; the blocker
+-- you see is its child parts named "Piece" (themed by Config.Caves gateTheme), low enough to
+-- look over into the cave below. Buying it breaks the blocker apart: the pieces light up,
+-- shudder and burst away in dust, and a cave gate's camera peeks down the ramp for 2 s
+-- (BUY_CAVE; the name card and sound are in UnlockEffects). The gate's "LabelHeight" attribute
+-- places the price above the blocker. With streaming on, gates come and go as you move, so
+-- each is set up as it streams in.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -20,10 +27,20 @@ local SoundController = require(script.Parent.SoundController)
 local GateController = {}
 
 local OPEN_TRANSPARENCY = 0.9
+local PEEK_SECONDS = 2
+local PEEK_RANGE = 90 -- studs: the camera peeks only when you are near the gate you bought
 local LABEL = "GateLabel"
 local PROMPT = "GatePrompt"
 
-type Gate = { part: BasePart, cave: number, layer: number, closedTransparency: number, opened: boolean? }
+type Piece = { part: BasePart, cframe: CFrame, transparency: number, color: Color3, material: Enum.Material }
+type Gate = {
+	part: BasePart,
+	cave: number,
+	layer: number,
+	closedTransparency: number,
+	pieces: { Piece },
+	opened: boolean?,
+}
 
 local gates: { [BasePart]: Gate } = {}
 
@@ -73,7 +90,9 @@ local function label(gate: Gate): BillboardGui
 	local made = Instance.new("BillboardGui")
 	made.Name = LABEL
 	made.Size = UDim2.fromOffset(260, 70)
-	made.StudsOffsetWorldSpace = Vector3.new(0, gate.part.Size.Y / 2 + 2.5, 0)
+	local height = gate.part:GetAttribute("LabelHeight")
+	made.StudsOffsetWorldSpace =
+		Vector3.new(0, if type(height) == "number" then height else gate.part.Size.Y / 2 + 2.5, 0)
 	made.AlwaysOnTop = false
 	made.MaxDistance = 70
 	made.LightInfluence = 0
@@ -122,6 +141,97 @@ local function prompt(gate: Gate): ProximityPrompt
 	return made
 end
 
+local function dust(at: CFrame, size: Vector3, color: Color3)
+	local cloud = Instance.new("Part")
+	cloud.Anchored = true
+	cloud.CanCollide = false
+	cloud.CanQuery = false
+	cloud.CanTouch = false
+	cloud.Transparency = 1
+	cloud.Size = size
+	cloud.CFrame = at
+	cloud.Parent = workspace
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(color)
+	smoke.Size = NumberSequence.new(3, 7)
+	smoke.Transparency = NumberSequence.new(0.4, 1)
+	smoke.Lifetime = NumberRange.new(1, 1.8)
+	smoke.Speed = NumberRange.new(3, 8)
+	smoke.SpreadAngle = Vector2.new(180, 180)
+	smoke.Enabled = false
+	smoke.Parent = cloud
+	smoke:Emit(40)
+	local glitter = Instance.new("ParticleEmitter")
+	glitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	glitter.Color = ColorSequence.new(Color3.fromRGB(255, 215, 110))
+	glitter.LightEmission = 1
+	glitter.Size = NumberSequence.new(0.8, 0)
+	glitter.Lifetime = NumberRange.new(0.6, 1.2)
+	glitter.Speed = NumberRange.new(12, 24)
+	glitter.SpreadAngle = Vector2.new(180, 180)
+	glitter.Enabled = false
+	glitter.Parent = cloud
+	glitter:Emit(50)
+	Debris:AddItem(cloud, 2.5)
+end
+
+-- BUY_CAVE: the camera looks down the ramp past the broken blocker, then hands back.
+local function peek(gate: Gate)
+	local camera = workspace.CurrentCamera
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (camera and root) or (root.Position - gate.part.Position).Magnitude > PEEK_RANGE then
+		return
+	end
+	local look = gate.part.CFrame.LookVector
+	local base = gate.part.Position - Vector3.new(0, gate.part.Size.Y / 2, 0)
+	local from = base - look * 5 + Vector3.new(0, gate.part.Size.Y * 0.75, 0)
+	local target = CFrame.lookAt(from, base + look * 40 - Vector3.new(0, 12, 0))
+	local before = camera.CameraType
+	camera.CameraType = Enum.CameraType.Scriptable
+	TweenService:Create(camera, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { CFrame = target }):Play()
+	task.delay(PEEK_SECONDS + 0.6, function()
+		camera.CameraType = if before == Enum.CameraType.Scriptable then Enum.CameraType.Custom else before
+	end)
+end
+
+-- The blocker lights up, shudders, then bursts apart and fades.
+local function breakOpen(gate: Gate)
+	local centre = gate.part.Position
+	local glow = Color3.fromRGB(255, 210, 90)
+	for _, piece in gate.pieces do
+		TweenService:Create(piece.part, TweenInfo.new(0.25), { Color = glow }):Play()
+	end
+	for i, dx in { 0.35, -0.3, 0.25, -0.15, 0.1, 0 } do
+		task.delay(0.25 + i * 0.05, function()
+			for _, piece in gate.pieces do
+				piece.part.CFrame = piece.cframe * CFrame.new(dx, 0, 0)
+			end
+		end)
+	end
+	task.delay(0.6, function()
+		local rng = Random.new()
+		for _, piece in gate.pieces do
+			local out = piece.part.Position - centre
+			out = Vector3.new(out.X, 0, out.Z)
+			out = if out.Magnitude > 0.1 then out.Unit else gate.part.CFrame.LookVector
+			local offset = out * rng:NextNumber(5, 11)
+				+ gate.part.CFrame.LookVector * rng:NextNumber(2, 8)
+				+ Vector3.new(0, rng:NextNumber(-4, 3), 0)
+			local spin = CFrame.Angles(rng:NextNumber(-2, 2), rng:NextNumber(-2, 2), rng:NextNumber(-2, 2))
+			TweenService:Create(piece.part, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				CFrame = (piece.cframe + offset) * spin,
+				Transparency = 1,
+			}):Play()
+		end
+		dust(gate.part.CFrame, gate.part.Size, gate.pieces[1] and gate.pieces[1].color or Color3.fromRGB(160, 150, 140))
+		if gate.layer == 1 then
+			peek(gate)
+		end
+	end)
+end
+
 local function setOpen(gate: Gate, animate: boolean)
 	local part = gate.part
 	part.CanCollide = false
@@ -133,8 +243,16 @@ local function setOpen(gate: Gate, animate: boolean)
 	if promptObject then
 		promptObject:Destroy()
 	end
-	if animate then
-		-- BUY_CAVE / BUY_LAYER: the door shudders, then fades as it rumbles open.
+	if #gate.pieces > 0 then
+		if animate then
+			breakOpen(gate)
+		else
+			for _, piece in gate.pieces do
+				piece.part.Transparency = 1
+			end
+		end
+	elseif animate then
+		-- A plain door (no blocker pieces): it shudders, then fades as it rumbles open.
 		local start = part.CFrame
 		for i, dx in { 0.3, -0.25, 0.2, -0.1, 0 } do
 			task.delay(i * 0.06, function()
@@ -153,6 +271,13 @@ local function setSealed(gate: Gate)
 	gate.part.CanCollide = true
 	gate.part.Transparency = gate.closedTransparency
 	gate.opened = false
+	-- After a rebirth the blocker is whole again.
+	for _, piece in gate.pieces do
+		piece.part.CFrame = piece.cframe
+		piece.part.Transparency = piece.transparency
+		piece.part.Color = piece.color
+		piece.part.Material = piece.material
+	end
 	local text = (label(gate) :: any).Text :: TextLabel
 	local why = blocker(gate)
 	local cost = `${Format.commas(price(gate))}`
@@ -200,7 +325,20 @@ local function track(part: Instance)
 	if not cave or not Config.Caves.list[cave] or (layer == 1 and cave < 2) then
 		return
 	end
-	local gate: Gate = { part = part, cave = cave, layer = layer, closedTransparency = part.Transparency }
+	local pieces: { Piece } = {}
+	for _, child in part:GetChildren() do
+		if child:IsA("BasePart") and child.Name == "Piece" then
+			table.insert(pieces, {
+				part = child,
+				cframe = child.CFrame,
+				transparency = child.Transparency,
+				color = child.Color,
+				material = child.Material,
+			})
+		end
+	end
+	local gate: Gate =
+		{ part = part, cave = cave, layer = layer, closedTransparency = part.Transparency, pieces = pieces }
 	gates[part] = gate
 	apply(gate, false)
 end

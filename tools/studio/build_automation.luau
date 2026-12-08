@@ -4,7 +4,7 @@
 -- rebuilt the same way. Running it again replaces what it built.
 --
 -- Builds:
---   Cave<N>.Camp.DroneBay (N = 1 to 3): a drone bay console with 2 plot pads beside the camp,
+--   Cave<N>.Camp.DroneBay (every cave build_caves.luau has made): a drone bay console with 2 plot pads beside the camp,
 --     tagged "DroneBay" with a Cave attribute and a ProximityPrompt (AutomationService)
 --   GemPlaza.GeodeStation: a geode cracking table, tagged "GeodeStation" with a ProximityPrompt
 --     (GeodeService)
@@ -67,8 +67,12 @@ end
 
 -- Drone bays: a console and two plot pads, a few studs from each camp's arrival pad,
 -- on the far side of the lift rope (-X) from the sell cart (+X).
-for id = 1, 3 do
-	local camp = World.Caves[`Cave{id}`].Camp
+for id = 1, 12 do
+	local caveFolder = World.Caves:FindFirstChild(`Cave{id}`)
+	local camp = caveFolder and caveFolder:FindFirstChild("Camp")
+	if not (camp and camp:FindFirstChild("Arrival")) then
+		continue
+	end
 	local arrival = camp.Arrival.Position
 	local base = Vector3.new(arrival.X, arrival.Y - 0.5, arrival.Z) + Vector3.new(-15, 0, 0)
 	local console = part(camp, "DroneBay", Vector3.new(3, 3.5, 2), CFrame.new(base + Vector3.new(0, 1.75, 0)), Color3.fromRGB(70, 90, 110), Enum.Material.DiamondPlate)

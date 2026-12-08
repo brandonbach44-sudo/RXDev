@@ -1,6 +1,7 @@
 --!strict
 -- The mine is one linear descent (docs/gdd/08-caves.md, World layout and travel). Every cave
--- has a miner's camp at its entrance and a sealed gate at its far end; depth layers have
+-- has a miner's camp at its entrance; a ramp from its back slopes down to the next cave, with
+-- that cave's sealed gate halfway down. Depth layers are stacked under their cave and have
 -- their own gates. Gates are per player: open for owners (the client makes its copy of the
 -- door passable), sealed with the price for everyone else. The server checks positions every
 -- gateCheckSeconds and returns anyone past a gate they have not bought to the camp before it.
@@ -11,7 +12,7 @@
 --     Camp       Folder     the miner's camp: sell cart, lift rope, sign; its part named
 --                           "Arrival" is where players arrive and are returned to
 --                           (a Camp that is itself a BasePart also works)
---     Gate       BasePart   the door into Cave N, at the end of Cave N - 1 (N >= 2)
+--     Gate       BasePart   the door into Cave N, halfway down the ramp from Cave N - 1 (N >= 2)
 --     Area       BaseParts  invisible boxes covering the cave's entrance layer (any number)
 --     Layer<L>
 --       Gate     BasePart   the door down into layer L (L >= 2)

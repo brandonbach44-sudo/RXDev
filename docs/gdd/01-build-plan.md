@@ -381,7 +381,8 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 ### 8. All caves and exploration
 
-- Caves 4 to 12 with their zones, layers, special nodes and mechanics (heat, cold, tides, minecarts, mushrooms, wake meter, gravity flips, meteors, heartbeat).
+- Caves 4 to 12 with their zones, layers, special nodes and mechanics (heat, cold, tides, minecarts, mushrooms, wake meter, gravity flips, meteors, heartbeat). Their maps continue the straight line in `tools/studio/build_caves.luau` (raise `BUILT_CAVES`), and each blocker gets its `gateTheme` model.
+- Model drone vault sizes in the balance sim (`tools/balance`) before the later drones go live: a vault caps what a drone earns while you are away, so offline income depends on it.
 - Veins, glimmers, hidden pockets, Ping, Mimic and Golden Mimic rocks.
 - Explorer's Journal: zones, hidden areas, Lost Miner's Notes, Golden Ducks, easter eggs, challenges, teleport shrines, map.
 

@@ -25,14 +25,14 @@ Players move to a new cave by buying it with cash, nothing else. A weaker pickax
 
 Every cave is mined at its walls: rock faces, ledges, pillars and tunnels, with nodes set into the walls and floor rather than standing in the open. Each layer's map carries spawn points on its wall and floor surfaces, and each cave has its own node models (Mining tab).
 
-The mine is one linear journey downward. The mine entrance in Gem Plaza leads into Cave 1, and the far end of every cave holds a sealed **cave gate**. Paying the gate's price opens a tunnel down into the next cave, and that tunnel stays open forever. Players can always walk back up through every cave they have opened.
+The mine is one linear journey downward, and from the sky it is one straight line. The mine entrance in Gem Plaza leads into Cave 1. At the back of every cave a ramp slopes down to the next cave, which sits directly ahead and lower. Halfway down each ramp stands the **cave gate**: a blocker with the next cave's name and price, low enough that players can see the cave below over it. Each blocker has a theme that matches the cave behind it (cave-in rubble, a crystal wall, a chained boulder, a broken track and so on; `gateTheme` in the cave config). Paying the price breaks the blocker open, and it stays open forever. Players can always walk back up through every cave they have opened.
 
 ```
 Gem Plaza -> mine entrance -> Cave 1 -> gate -> Cave 2 -> gate -> ... -> Cave 12 -> The Endless Deep
 ```
 
 - **Miner's camps:** every cave's entrance has a small camp with a sell cart, a lantern and a map board, so players never walk back to the plaza just to sell. Upgrades, enchanting and the other stands stay in Gem Plaza.
-- **Depth layers** go down from each cave's entrance; each has its own sell cart at the top.
+- **Depth layers** are stacked under their cave, reached by a stairwell beside the hall near its entrance (Cave 1's is off the junction behind the quarry). Each layer's gate is at the top of its flight down. Each layer has its own sell cart at the top.
 - **Walking back:** early caves are short to walk through, so returning to the plaza is quick for the first few caves. From about Cave 4, the walk gets long, which is when the Waystone perk becomes worth buying.
 - **Waystone (perk):** an Explorer tier 1 perk costing 3 points. It adds a teleport button that sends the player to Gem Plaza or to the camp of any cave they have opened. Most players can afford it around Cave 3 or 4. The later Fast Travel perk adds depth layers and Journal teleport shrines to the list.
 - **Before Waystone:** each camp also has a one-way "lift to the surface" rope that takes the player back to Gem Plaza, so going up is never a chore; going back down means walking until Waystone.

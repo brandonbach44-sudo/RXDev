@@ -1,25 +1,53 @@
 --!nocheck
--- Placeholder maps for milestone 3, run once in Studio's Edit data model (Studio MCP
--- execute_luau). World content lives in the cloud-saved place, not git; this script is kept
--- so the placeholders can be rebuilt the same way. Running it again replaces what it built.
+-- Placeholder cave maps, run in Studio's Edit data model (Studio MCP execute_luau). World
+-- content lives in the cloud-saved place, not git; this script is kept so the placeholders
+-- can be rebuilt the same way. Running it again replaces what it built.
+--
+-- The mine is one straight line going forward (+Z) and down (docs/gdd/08-caves.md, World
+-- layout and travel). Seen from the sky, every cave sits on x = LINE_X, ahead of the last:
+--
+--   Gem Plaza -> Cave 1 quarry -> junction -> ramp -> Cave 2 hall -> ramp -> Cave 3 hall -> ...
+--
+-- * Each ramp falls CAVE_DROP studs over RAMP_RUN. Halfway down sits the gate into the next
+--   cave: an invisible collider named Gate with a themed blocker (child parts named "Piece",
+--   Config.Caves gateTheme) low enough to look over into the cave below. GateController
+--   breaks it open per player.
+-- * A cave's depth layers are stacked under its hall, reached by a two-lane stairwell beside
+--   it (east of the hall for Caves 2+; for Cave 1 behind the quarry, off the junction).
+--   Each flight falls LAYER_STEP / 2; each layer's gate is at the top of its first flight.
+-- * Cave n (n >= 2): hall floor at y = -14 - CAVE_DROP * (n - 1); south face at
+--   z = FIRST_HALL_Z + (n - 2) * (HALL_Z + 2 * T + RAMP_RUN). Caves 5 to 12 continue the
+--   same line: raise BUILT_CAVES and give them a palette.
 --
 -- Builds, in workspace.World (conventions: src/server/Services/TravelService.luau and
 -- src/server/Services/NodeService/init.luau):
---   Cave1:   Camp.Arrival, a lift rope, the corridor from the far tunnel to the Cave 2 gate,
---            and depth layers 2-5 off a junction in that corridor
---   Cave2-3: entrance gate, hall (layer 1) with a miner's camp (Arrival, sell cart, lift
---            rope, sign), depth layers 2-5 down ramps, Area boxes and NodeSpawns markers
+--   Cave1:      Area boxes, camp arrival and lift rope, the tunnel to the junction, the
+--               stairwell and layers 2-5
+--   Cave2..N:   Gate (on the ramp from the cave before), hall (layer 1) with a miner's camp
+--               (Arrival, sell cart, lift rope, sign), stairwell, layers 2-5, Area boxes and
+--               NodeSpawns markers
 --   GemPlaza.Forge: the Forge stand (tag "Forge")
--- Everything it makes is tagged "M3Build" so a rerun can clear it first.
+-- Cave 1's quarry, its hidden side tunnels and its back tunnel are part of the saved place and
+-- are left alone. Run tools/studio/build_automation.luau afterwards: it puts the drone bays
+-- beside the camps this script makes. Everything here is tagged "M3Build" so a rerun can clear
+-- it first.
 
 local CollectionService = game:GetService("CollectionService")
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local BUILD_TAG = "M3Build"
+local BUILT_CAVES = 4
 local T = 4 -- wall thickness
-local RAMP_LENGTH, RAMP_DROP = 20, 8
 local CORRIDOR_W, CORRIDOR_H = 12, 12
-local ROOM_DEPTH, ROOM_ACROSS, ROOM_H = 60, 44, 18
+local ROOM_ALONG, ROOM_ACROSS, ROOM_H = 60, 44, 18 -- layer rooms: along the stairwell, across it
 local HALL_X, HALL_Z, HALL_H = 90, 70, 24
+local LINE_X = -14 -- the line every cave sits on
+local CAVE_DROP, RAMP_RUN = 24, 64 -- each ramp: this much lower over this distance
+local RAMP_W, RAMP_H = 16, 16
+local FIRST_HALL_Z = 337 -- Cave 2's south face (Cave 1's junction ends at 273)
+local LAYER_STEP = 22 -- floor to floor between layers; one flight falls half of it
+local FLIGHT = 40 -- one flight's run
+local BLOCKER_H, LAYER_BLOCKER_H = 9, 7 -- blocker heights: you can see over them
 
 local World = workspace.World
 local Caves = World.Caves
@@ -43,6 +71,29 @@ local PALETTES = {
 		roof = Color3.fromRGB(44, 40, 70), light = Color3.fromRGB(170, 190, 255),
 		accent = Color3.fromRGB(140, 180, 255), accentMat = Enum.Material.Neon,
 	},
+	[4] = { -- Magma Veins: dark basalt split by glowing lava
+		wall = Color3.fromRGB(58, 46, 44), wallMat = Enum.Material.Basalt,
+		floor = Color3.fromRGB(72, 50, 42), floorMat = Enum.Material.CrackedLava,
+		roof = Color3.fromRGB(36, 28, 28), light = Color3.fromRGB(255, 150, 90),
+		accent = Color3.fromRGB(255, 110, 40), accentMat = Enum.Material.Neon,
+	},
+}
+
+-- Placeholder looks for each blocker theme (Config.Caves gateTheme); the art pass replaces
+-- them with models. style: heap (rubble), spikes (a wall of shards), boulder (a chained
+-- stone), planks (a broken track and boards).
+local THEMES = {
+	caveInRubble = { style = "heap", color = Color3.fromRGB(120, 108, 96), material = Enum.Material.Slate },
+	crystalWall = { style = "spikes", color = Color3.fromRGB(150, 190, 255), material = Enum.Material.Glass, glow = true },
+	cooledLava = { style = "heap", color = Color3.fromRGB(52, 42, 40), material = Enum.Material.Basalt, accent = Color3.fromRGB(255, 110, 40) },
+	iceWall = { style = "spikes", color = Color3.fromRGB(185, 225, 255), material = Enum.Material.Ice },
+	floodedGate = { style = "planks", color = Color3.fromRGB(70, 90, 100), material = Enum.Material.Metal },
+	brokenTrack = { style = "planks", color = Color3.fromRGB(120, 84, 50), material = Enum.Material.WoodPlanks },
+	fungusWall = { style = "heap", color = Color3.fromRGB(150, 90, 160), material = Enum.Material.Mud, accent = Color3.fromRGB(120, 255, 180) },
+	chainedBoulder = { style = "boulder", color = Color3.fromRGB(110, 96, 80), material = Enum.Material.Rock },
+	voidSeal = { style = "spikes", color = Color3.fromRGB(60, 30, 90), material = Enum.Material.Glass, glow = true },
+	meteorRubble = { style = "heap", color = Color3.fromRGB(80, 70, 70), material = Enum.Material.Basalt, accent = Color3.fromRGB(255, 200, 120) },
+	runeDoor = { style = "boulder", color = Color3.fromRGB(150, 60, 70), material = Enum.Material.Marble },
 }
 
 ---------------------------------------------------------------- helpers
@@ -166,7 +217,7 @@ end
 
 -- A box room: floor, roof, walls with gaps, wall and floor spawn markers, lanterns.
 -- `c` is the centre of the floor's top face. gaps = { N = {{offset, width}}, S = ..., E = ..., W = ... }
--- (N is +Z, E is +X). `clear` lists { pos, radius } where no floor rock may spawn.
+-- (N is +Z, E is +X); a gap with a `height` gets a lintel above it. `clear` lists { pos, radius } where no floor rock may spawn.
 local function room(geo, spawns, c, sx, sz, h, gaps, pal, clear)
 	part(geo, "Floor", Vector3.new(sx + 2 * T, 2, sz + 2 * T), CFrame.new(c - Vector3.new(0, 1, 0)), pal.floor, pal.floorMat)
 	part(geo, "Roof", Vector3.new(sx + 2 * T, 2, sz + 2 * T), CFrame.new(c + Vector3.new(0, h + 1, 0)), pal.roof, pal.wallMat)
@@ -206,6 +257,26 @@ local function room(geo, spawns, c, sx, sz, h, gaps, pal, clear)
 			while l <= to - 4 do
 				lantern(geo, face + along * (l - mid) + Vector3.new(0, h * 0.7, 0) + info.normal * 0.8, pal)
 				l += 24
+			end
+		end
+	end
+	-- Lintels: a gap with a height is a doorway, closed above it.
+	for side, list in gaps do
+		for _, g in list do
+			if g.height and g.height < h then
+				local above = h - g.height
+				local y = g.height + above / 2
+				local pos, size
+				if side == "N" then
+					pos, size = c + Vector3.new(g.offset, y, sz / 2 + T / 2), Vector3.new(g.width, above, T)
+				elseif side == "S" then
+					pos, size = c + Vector3.new(g.offset, y, -sz / 2 - T / 2), Vector3.new(g.width, above, T)
+				elseif side == "E" then
+					pos, size = c + Vector3.new(sx / 2 + T / 2, y, g.offset), Vector3.new(T, above, g.width)
+				else
+					pos, size = c + Vector3.new(-sx / 2 - T / 2, y, g.offset), Vector3.new(T, above, g.width)
+				end
+				part(geo, "Lintel", size, CFrame.new(pos), pal.wall, pal.wallMat)
 			end
 		end
 	end
@@ -262,117 +333,218 @@ local function corridor(geo, a, b, pal, w, h)
 	return dir
 end
 
-local function gate(parent, at, dir, h)
-	local pos = at + Vector3.new(0, (h or CORRIDOR_H) / 2, 0)
-	return part(parent, "Gate", Vector3.new(CORRIDOR_W, h or CORRIDOR_H, 1.5), CFrame.lookAt(pos, pos + dir),
-		Color3.fromRGB(150, 110, 60), Enum.Material.WoodPlanks)
-end
-
 -- An Area box covering everything between two corners (any order), floor to ceiling.
 local function area(parent, a, b)
 	local lo, hi = a:Min(b), a:Max(b)
 	invisible(parent, "Area", hi - lo, CFrame.new((lo + hi) / 2))
 end
 
--- Layers 2 to 5 of a cave: from `start` (a floor-top point on the outer face of a wall
--- opening) each layer is a gate, a ramp down and a room, heading along `dir` (+X or -X).
-local function layerChain(caveFolder, geo, start, dir, pal)
-	local point = start
-	for layer = 2, 5 do
-		local layerFolder = folder(caveFolder, `Layer{layer}`)
-		local spawns = folder(layerFolder, "NodeSpawns")
-		local rampEnd = point + dir * RAMP_LENGTH - Vector3.new(0, RAMP_DROP, 0)
-		corridor(geo, point, rampEnd, pal)
-		gate(layerFolder, point + dir * 1, dir)
-		local c = rampEnd + dir * (T + ROOM_DEPTH / 2)
-		local entrance, exit = if dir.X > 0 then "W" else "E", if dir.X > 0 then "E" else "W"
-		local gaps = { [entrance] = { { offset = 0, width = CORRIDOR_W } } }
-		if layer < 5 then
-			gaps[exit] = { { offset = 0, width = CORRIDOR_W } }
+
+-- A straight passage between two floor-top points: floor, walls and roof all follow its
+-- slope, so flights can stack closely in a stairwell.
+local function flight(geo, a, b, pal, w, h)
+	w, h = w or CORRIDOR_W, h or CORRIDOR_H
+	local d = b - a
+	local mid = (a + b) / 2
+	local cf = CFrame.lookAt(mid, mid + d)
+	local len = d.Magnitude + 1
+	part(geo, "Floor", Vector3.new(w + 2 * T, 2, len), cf * CFrame.new(0, -1, 0), pal.floor, pal.floorMat)
+	for _, s in { 1, -1 } do
+		part(geo, "Wall", Vector3.new(T, h + 2, len), cf * CFrame.new(s * (w / 2 + T / 2), h / 2, 0), pal.wall, pal.wallMat)
+	end
+	part(geo, "Roof", Vector3.new(w + 2 * T, 2, len), cf * CFrame.new(0, h + 1, 0), pal.roof, pal.wallMat)
+	lantern(geo, (cf * CFrame.new(w / 2 - 0.8, h - 2, 0)).Position, pal)
+end
+
+-- An Area box lying along a sloped passage.
+local function slopeArea(parent, a, b, w, h)
+	local d = b - a
+	local mid = (a + b) / 2
+	invisible(parent, "Area", Vector3.new(w, h, d.Magnitude), CFrame.lookAt(mid, mid + d) * CFrame.new(0, h / 2, 0))
+end
+
+-- The themed blocker: child parts named "Piece" under the gate collider, standing on its
+-- floor, at most `height` tall. Pieces never collide; the gate does.
+local function blocker(gatePart, themeId, height)
+	local theme = THEMES[themeId] or THEMES.caveInRubble
+	local w = gatePart.Size.X
+	local base = gatePart.CFrame * CFrame.new(0, -gatePart.Size.Y / 2, 0)
+	local function piece(size, cf, color, material, shape)
+		local p = part(gatePart, "Piece", size, cf, color or theme.color, material or theme.material, {
+			CanCollide = false, CanQuery = false, CanTouch = false,
+		})
+		if shape then
+			p.Shape = shape
 		end
-		local doorIn = c - dir * (ROOM_DEPTH / 2)
-		local doorOut = c + dir * (ROOM_DEPTH / 2)
-		room(geo, spawns, c, ROOM_DEPTH, ROOM_ACROSS, ROOM_H, gaps, pal, { { doorIn, 10 }, { doorOut, 10 } })
-		-- The layer begins just past its gate: the ramp and the room.
-		area(layerFolder, point + dir * 1.8 + Vector3.new(0, -RAMP_DROP - 1, -CORRIDOR_W / 2),
-			rampEnd + Vector3.new(0, CORRIDOR_H + RAMP_DROP, CORRIDOR_W / 2))
-		area(layerFolder, c - dir * (ROOM_DEPTH / 2 + T) - Vector3.new(0, 1, ROOM_ACROSS / 2 + T),
-			c + dir * (ROOM_DEPTH / 2 + T) + Vector3.new(0, ROOM_H, ROOM_ACROSS / 2 + T))
-		point = c + dir * (ROOM_DEPTH / 2 + T)
-		task.wait()
+		return p
+	end
+	if theme.style == "heap" then
+		for _ = 1, 22 do
+			local x = rng:NextNumber(-w / 2 + 1, w / 2 - 1)
+			local top = height * (1 - 0.4 * (math.abs(x) / (w / 2)) ^ 2)
+			local s = rng:NextNumber(2, 4.5)
+			local y = rng:NextNumber(s / 2, math.max(top - s / 2, s / 2))
+			piece(Vector3.new(s, s * rng:NextNumber(0.6, 1), s * rng:NextNumber(0.7, 1.2)),
+				base * CFrame.new(x, y, rng:NextNumber(-1, 1)) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)))
+		end
+		if theme.accent then
+			for _ = 1, 5 do
+				piece(Vector3.new(rng:NextNumber(2, 5), 0.3, 0.3),
+					base * CFrame.new(rng:NextNumber(-w / 3, w / 3), rng:NextNumber(1, height * 0.7), -2) * CFrame.Angles(0, 0, rng:NextNumber(-0.6, 0.6)),
+					theme.accent, Enum.Material.Neon)
+			end
+		end
+	elseif theme.style == "spikes" then
+		-- Shards with gaps between them, see-through, mostly below eye height.
+		local count = math.floor(w / 2.6)
+		for i = 1, count do
+			local x = -w / 2 + (i - 0.5) * w / count + rng:NextNumber(-0.4, 0.4)
+			local tall = height * rng:NextNumber(0.45, 1)
+			local shard = piece(Vector3.new(rng:NextNumber(1, 1.8), tall, rng:NextNumber(1, 1.8)),
+				base * CFrame.new(x, tall / 2 - 0.3, rng:NextNumber(-0.6, 0.6)) * CFrame.Angles(rng:NextNumber(-0.2, 0.2), rng:NextNumber(0, 6), rng:NextNumber(-0.2, 0.2)))
+			shard.Transparency = 0.35
+			if theme.glow then
+				local light = Instance.new("PointLight")
+				light.Color = theme.color
+				light.Range = 6
+				light.Brightness = 0.6
+				light.Parent = shard
+			end
+		end
+	elseif theme.style == "boulder" then
+		local d = math.min(w * 0.75, height)
+		piece(Vector3.new(d, d, d), base * CFrame.new(0, d / 2, 0), nil, nil, Enum.PartType.Ball)
+		for _, s in { 1, -1 } do
+			piece(Vector3.new(w * 0.95, 0.5, 0.5), base * CFrame.new(0, d * 0.55, -d / 2 - 0.3) * CFrame.Angles(0, 0, s * 0.35),
+				Color3.fromRGB(90, 90, 96), Enum.Material.DiamondPlate)
+		end
+	else -- planks
+		for i = 1, 3 do
+			piece(Vector3.new(w - 1, 0.8, 0.4), base * CFrame.new(0, i * height / 3.4, 0) * CFrame.Angles(0, 0, rng:NextNumber(-0.12, 0.12)))
+		end
+		for _, x in { -w / 4, w / 4 } do
+			piece(Vector3.new(0.6, 0.6, 8), base * CFrame.new(x, 0.6, -3) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.3, 0.3), 0),
+				Color3.fromRGB(110, 110, 118), Enum.Material.Metal)
+		end
+		piece(Vector3.new(5, 3.5, 4), base * CFrame.new(w / 5, 1.6, -2) * CFrame.Angles(0.3, 0.4, 1.2),
+			Color3.fromRGB(100, 70, 45), Enum.Material.WoodPlanks)
+	end
+	gatePart:SetAttribute("LabelHeight", -gatePart.Size.Y / 2 + height + 2.5)
+end
+
+-- A gate collider standing on floor point `at`, facing `dir`, filling the passage.
+local function gate(parent, at, dir, w, h, themeId, blockerHeight)
+	local pos = at + Vector3.new(0, h / 2, 0)
+	local g = part(parent, "Gate", Vector3.new(w, h, 1.5), CFrame.lookAt(pos, pos + dir),
+		Color3.fromRGB(150, 110, 60), Enum.Material.SmoothPlastic, { Transparency = 1 })
+	blocker(g, themeId, blockerHeight)
+	return g
+end
+
+-- The ramp from one cave down to the next, with the next cave's gate halfway. a and b are
+-- floor-top points on the outer faces of the two doorways; the lower half belongs to the next
+-- cave (its Area).
+local function caveRamp(caveFolder, geo, a, b, pal, themeId)
+	flight(geo, a, b, pal, RAMP_W, RAMP_H)
+	local slope = (b - a).Unit
+	local flat = Vector3.new(slope.X, 0, slope.Z)
+	local mid = (a + b) / 2
+	local clear = RAMP_H / flat.Magnitude - 0.5 -- floor to roof, straight up
+	gate(caveFolder, mid, flat.Unit, RAMP_W, clear, themeId, BLOCKER_H)
+	slopeArea(caveFolder, mid + slope * 1.5, b, RAMP_W, RAMP_H)
+end
+
+-- A cave's depth layers, stacked under it, and the stairwell down to them. D is the floor-top
+-- centre of the top landing; `along` (+-Z) is where the first flight runs and `away` (+-X)
+-- points from the layer rooms across the stairwell. The top landing is entered from the
+-- room side (a hall beside it) or, with entryOnAway, from the far side.
+local function stairwell(caveFolder, geo, pal, D, along, away, entryOnAway)
+	local function at(a, y, l)
+		return D + away * a + Vector3.new(0, y, 0) + along * l
+	end
+	local awaySide = if away.X > 0 then "E" else "W"
+	local roomSide = if away.X > 0 then "W" else "E"
+	local ahead = if along.Z > 0 then "N" else "S"
+	local behind = if along.Z > 0 then "S" else "N"
+	local outer, inner = 10 * away.X, -10 * away.X -- lane offsets along world X
+	local LANDING = CORRIDOR_W
+	local drop = LAYER_STEP / 2
+	local turnAt = FLIGHT + 2 * (LANDING / 2 + T) -- along: the turn landings' centre
+	local roomAlong = ROOM_ALONG / 2 - CORRIDOR_W / 2 - 2 -- along: the rooms' centre, inside the hall above
+	for k = 0, 4 do
+		local y = -LAYER_STEP * k
+		local gaps = { [ahead] = {} }
+		if k < 4 then
+			table.insert(gaps[ahead], { offset = outer, width = CORRIDOR_W })
+		end
+		if k > 0 then
+			table.insert(gaps[ahead], { offset = inner, width = CORRIDOR_W })
+			gaps[roomSide] = { { offset = 0, width = CORRIDOR_W } }
+		elseif entryOnAway then
+			gaps[awaySide] = { { offset = 0, width = CORRIDOR_W } }
+		else
+			gaps[roomSide] = { { offset = 0, width = CORRIDOR_W } }
+		end
+		room(geo, Instance.new("Folder"), at(0, y, 0), 32, LANDING, CORRIDOR_H, gaps, pal, {})
+		if k < 4 then
+			local layer = k + 2
+			local layerFolder = folder(caveFolder, `Layer{layer}`)
+			local spawns = folder(layerFolder, "NodeSpawns")
+			-- Down: the outer lane to the turn landing, the inner lane back to the next level.
+			room(geo, Instance.new("Folder"), at(0, y - drop, turnAt), 32, LANDING, CORRIDOR_H,
+				{ [behind] = { { offset = outer, width = CORRIDOR_W }, { offset = inner, width = CORRIDOR_W } } }, pal, {})
+			local a1, b1 = at(10, y, LANDING / 2 + T), at(10, y - drop, turnAt - LANDING / 2 - T)
+			local a2, b2 = at(-10, y - drop, turnAt - LANDING / 2 - T), at(-10, y - LAYER_STEP, LANDING / 2 + T)
+			flight(geo, a1, b1, pal)
+			flight(geo, a2, b2, pal)
+			gate(layerFolder, at(10, y, LANDING / 2 + T / 2), along, CORRIDOR_W, CORRIDOR_H, "caveInRubble", LAYER_BLOCKER_H)
+			-- The layer's room, under the one above, its door facing the stairwell.
+			local level = y - LAYER_STEP
+			local c = at(-(16 + T + ROOM_ACROSS / 2 + T), level, roomAlong)
+			local door = at(-(16 + T), level, 0)
+			room(geo, spawns, c, ROOM_ACROSS, ROOM_ALONG, ROOM_H,
+				{ [awaySide] = { { offset = -roomAlong * along.Z, width = CORRIDOR_W, height = CORRIDOR_H } } }, pal, { { door, 10 } })
+			-- The layer begins past its gate: both flights, the landings below and the room.
+			slopeArea(layerFolder, a1, b1, CORRIDOR_W, CORRIDOR_H)
+			slopeArea(layerFolder, a2, b2, CORRIDOR_W, CORRIDOR_H)
+			invisible(layerFolder, "Area", Vector3.new(32, CORRIDOR_H, LANDING), CFrame.new(at(0, y - drop + CORRIDOR_H / 2, turnAt)))
+			invisible(layerFolder, "Area", Vector3.new(32, CORRIDOR_H, LANDING), CFrame.new(at(0, level + CORRIDOR_H / 2, 0)))
+			invisible(layerFolder, "Area", Vector3.new(ROOM_ACROSS + 2 * T, ROOM_H, ROOM_ALONG + 2 * T), CFrame.new(c + Vector3.new(0, ROOM_H / 2, 0)))
+			task.wait()
+		end
 	end
 end
 
----------------------------------------------------------------- build
-
--- Clear an earlier run.
-for _, old in CollectionService:GetTagged(BUILD_TAG) do
-	old:Destroy()
-end
-for _, name in { "Cave2", "Cave3" } do
-	local old = Caves:FindFirstChild(name)
-	if old then
-		old:Destroy()
-	end
-end
-for layer = 2, 5 do
-	local old = Caves.Cave1:FindFirstChild(`Layer{layer}`)
-	if old then
-		old:Destroy()
-	end
+-- A hall's floor-top centre for cave n (n >= 2).
+local function hallCentre(n)
+	local south = FIRST_HALL_Z + (n - 2) * (HALL_Z + 2 * T + RAMP_RUN)
+	return Vector3.new(LINE_X, -14 - CAVE_DROP * (n - 1), south + T + HALL_Z / 2)
 end
 
--- Cave 1: camp arrival point and lift rope.
-local cave1 = Caves.Cave1
-local pal1 = PALETTES[1]
-local camp1 = folder(cave1, "Camp")
-invisible(camp1, "Arrival", Vector3.new(6, 1, 6), CFrame.new(3, -13.5, 104))
-local rope1 = part(camp1, "LiftRope", Vector3.new(0.6, 10, 0.6), CFrame.new(-8, -9, 108), Color3.fromRGB(150, 110, 70), Enum.Material.Fabric)
-CollectionService:AddTag(rope1, "LiftRope")
-prompt(rope1, "Ride up", "Lift to the surface")
-
--- Corridor from Cave 1's far tunnel (floor top -14, x = -14, ends at z = 242).
-workspace.Terrain:FillBlock(CFrame.new(-14, -7, 247), Vector3.new(12, 14, 14), Enum.Material.Air)
-local geo1 = folder(cave1, "DeepGeometry")
-corridor(geo1, Vector3.new(-14, -14, 240), Vector3.new(-14, -14, 268), pal1)
--- Junction with a west door to Cave 1's layers.
-local junction = Vector3.new(-14, -14, 279)
--- A throwaway spawns folder, never parented: the junction gets no rocks.
-room(geo1, Instance.new("Folder"), junction, 14, 14, CORRIDOR_H, {
-	S = { { offset = 0, width = CORRIDOR_W } },
-	N = { { offset = 0, width = CORRIDOR_W } },
-	W = { { offset = 0, width = CORRIDOR_W } },
-}, pal1, {})
-layerChain(cave1, geo1, junction + Vector3.new(-7 - T, 0, 0), Vector3.new(-1, 0, 0), pal1)
-corridor(geo1, Vector3.new(-14, -14, 290), Vector3.new(-14, -14, 324), pal1)
-
--- Caves 2 and 3: gate, hall (layer 1) with camp, then layers 2-5 to the east.
-local function buildCave(id, name, entranceZ)
+local function buildCave(id)
 	local pal = PALETTES[id]
+	local name = Config.Caves.list[id].name
 	local caveFolder = folder(Caves, `Cave{id}`)
 	local geo = folder(caveFolder, "Geometry")
 	local layer1 = folder(caveFolder, "Layer1")
 	local spawns = folder(layer1, "NodeSpawns")
-	local entrance = Vector3.new(-14, -14, entranceZ) -- floor top at the hall's south wall (outer face)
-	gate(caveFolder, entrance - Vector3.new(0, 0, 4), Vector3.zAxis)
-
-	local c = entrance + Vector3.new(0, 0, T + HALL_Z / 2)
+	local c = hallCentre(id)
 	local camp = c + Vector3.new(0, 0, -HALL_Z / 2 + 9)
+	local stairZ = -HALL_Z / 2 + 10 -- the stairwell door, near the entrance and the camp
 	local gaps = {
-		S = { { offset = 0, width = CORRIDOR_W } },
-		E = { { offset = 0, width = CORRIDOR_W } },
+		S = { { offset = 0, width = RAMP_W, height = RAMP_H + 1 } },
+		E = { { offset = stairZ, width = CORRIDOR_W, height = CORRIDOR_H } },
 	}
-	if id < 3 then
-		gaps.N = { { offset = 0, width = CORRIDOR_W } }
+	if id < BUILT_CAVES then
+		gaps.N = { { offset = 0, width = RAMP_W, height = RAMP_H + 1 } }
 	end
+	local south = c - Vector3.new(0, 0, HALL_Z / 2)
 	local north = c + Vector3.new(0, 0, HALL_Z / 2)
-	local east = c + Vector3.new(HALL_X / 2, 0, 0)
+	local east = c + Vector3.new(HALL_X / 2, 0, stairZ)
 	room(geo, spawns, c, HALL_X, HALL_Z, HALL_H, gaps, pal, {
-		{ camp, 16 }, { c - Vector3.new(0, 0, HALL_Z / 2), 10 }, { north, 10 }, { east, 10 },
+		{ camp, 16 }, { south, 10 }, { north, 10 }, { east, 10 },
 	})
-	-- Layer 1 begins just past the gate: the last bit of corridor and the hall.
-	area(caveFolder, entrance - Vector3.new(CORRIDOR_W / 2, 1, 3), entrance + Vector3.new(CORRIDOR_W / 2, CORRIDOR_H, 0))
-	area(caveFolder, c - Vector3.new(HALL_X / 2 + T, 1, HALL_Z / 2 + T), c + Vector3.new(HALL_X / 2 + T, HALL_H, HALL_Z / 2 + T))
+	invisible(caveFolder, "Area", Vector3.new(HALL_X + 2 * T, HALL_H, HALL_Z + 2 * T), CFrame.new(c + Vector3.new(0, HALL_H / 2, 0)))
 
 	-- Miner's camp: arrival pad, sell cart, lift rope, sign and lantern.
 	local campFolder = folder(caveFolder, "Camp")
@@ -387,15 +559,69 @@ local function buildCave(id, name, entranceZ)
 	prompt(rope, "Ride up", "Lift to the surface")
 	sign(campFolder, camp + Vector3.new(0, 2, 6), Vector3.new(0, 0, -1), string.upper(name))
 	lantern(campFolder, camp + Vector3.new(5, 4, 4), pal)
-
 	task.wait()
-	layerChain(caveFolder, geo, east + Vector3.new(T, 0, 0), Vector3.xAxis, pal)
-	return north + Vector3.new(0, 0, T)
+
+	stairwell(caveFolder, geo, pal, Vector3.new(c.X + HALL_X / 2 + T + 16 + T, c.Y, c.Z + stairZ), Vector3.zAxis, Vector3.xAxis, false)
+	return north + Vector3.new(0, 0, T) -- the floor-top point outside the north doorway
 end
 
-local after2 = buildCave(2, "Mossy Tunnels", 324)
-corridor(folder(Caves.Cave2, "Geometry"), after2, Vector3.new(-14, -14, 450), PALETTES[2])
-buildCave(3, "Crystal Caverns", 450)
+---------------------------------------------------------------- build
+
+-- Clear an earlier run.
+for _, old in CollectionService:GetTagged(BUILD_TAG) do
+	old:Destroy()
+end
+for id = 2, #Config.Caves.list do
+	local old = Caves:FindFirstChild(`Cave{id}`)
+	if old then
+		old:Destroy()
+	end
+end
+for _, name in { "Layer2", "Layer3", "Layer4", "Layer5", "DeepGeometry" } do
+	local old = Caves.Cave1:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+end
+
+-- Cave 1: Area boxes, camp arrival point and lift rope.
+local cave1 = Caves.Cave1
+local pal1 = PALETTES[1]
+-- The quarry and its tunnels: x -90..90, floor at -14 up to the rim, z 86..242.
+invisible(cave1, "Area", Vector3.new(182, 30, 158), CFrame.new(0, 0, 164))
+local camp1 = folder(cave1, "Camp")
+invisible(camp1, "Arrival", Vector3.new(6, 1, 6), CFrame.new(3, -13.5, 104))
+local rope1 = part(camp1, "LiftRope", Vector3.new(0.6, 10, 0.6), CFrame.new(-8, -9, 108), Color3.fromRGB(150, 110, 70), Enum.Material.Fabric)
+CollectionService:AddTag(rope1, "LiftRope")
+prompt(rope1, "Ride up", "Lift to the surface")
+
+-- From Cave 1's back tunnel (floor top -14, x = LINE_X, ends at z = 242): a short tunnel to a
+-- junction with the stairwell to its east, then the ramp down to Cave 2.
+workspace.Terrain:FillBlock(CFrame.new(LINE_X, -7, 247), Vector3.new(12, 14, 14), Enum.Material.Air)
+local geo1 = folder(cave1, "DeepGeometry")
+local junction = Vector3.new(LINE_X, -14, 262)
+corridor(geo1, Vector3.new(LINE_X, -14, 240), junction - Vector3.new(0, 0, 7 + T), pal1)
+-- A throwaway spawns folder, never parented: the junction gets no rocks.
+room(geo1, Instance.new("Folder"), junction, RAMP_W, 14, RAMP_H, {
+	S = { { offset = 0, width = CORRIDOR_W } },
+	N = { { offset = 0, width = RAMP_W } },
+	E = { { offset = 0, width = CORRIDOR_W, height = CORRIDOR_H } },
+}, pal1, {})
+invisible(cave1, "Area", Vector3.new(RAMP_W + 2 * T, RAMP_H, 30), CFrame.new(LINE_X, -14 + RAMP_H / 2, 254))
+-- Cave 1's layers: rooms east of the stairwell, behind the quarry.
+stairwell(cave1, geo1, pal1, junction + Vector3.new(RAMP_W / 2 + T + 16 + T, 0, 0), Vector3.zAxis, -Vector3.xAxis, true)
+
+-- Caves 2 onwards, each with the ramp down into it from the cave before.
+local exit = junction + Vector3.new(0, 0, 7 + T)
+local exitPal = pal1
+for id = 2, BUILT_CAVES do
+	local caveFolder = folder(Caves, `Cave{id}`)
+	local entrance = hallCentre(id) - Vector3.new(0, 0, HALL_Z / 2 + T)
+	caveRamp(caveFolder, folder(caveFolder, "Geometry"), exit, entrance, exitPal, Config.Caves.list[id].gateTheme)
+	task.wait()
+	exit = buildCave(id)
+	exitPal = PALETTES[id]
+end
 
 -- The Forge stand in Gem Plaza.
 local plaza = World.GemPlaza
@@ -406,12 +632,12 @@ prompt(forge, "Open", "Forge")
 sign(plaza, Vector3.new(-26, 7.5, 37.4), Vector3.new(0, 0, -1), "FORGE")
 
 local counts = {}
-for _, caveFolder in Caves:GetChildren() do
-	for _, layerFolder in caveFolder:GetChildren() do
-		local spawns = layerFolder:FindFirstChild("NodeSpawns")
-		if spawns then
-			table.insert(counts, `{caveFolder.Name}.{layerFolder.Name}={#spawns:GetChildren()}`)
-		end
+for id = 1, BUILT_CAVES do
+	local caveFolder = Caves[`Cave{id}`]
+	for layer = 1, 5 do
+		local layerFolder = caveFolder:FindFirstChild(`Layer{layer}`)
+		local spawns = layerFolder and layerFolder:FindFirstChild("NodeSpawns")
+		table.insert(counts, `{id}.{layer}={spawns and #spawns:GetChildren() or 0}`)
 	end
 end
 return table.concat(counts, " ")

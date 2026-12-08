@@ -1,29 +1,9 @@
 --!nocheck
 -- Milestone 5 world pieces, run once in Studio's Edit data model (Studio MCP execute_luau).
 -- World content lives in the cloud-saved place, not git; this keeps it rebuildable.
---   workspace.World.Caves.Cave1.Area   Cave 1's layer-1 box, so the client knows you are in
---                                      Cave 1 (Where.luau) and the gate check covers it too
+--   (Cave 1's Area boxes are built by tools/studio/build_caves.luau.)
 --   workspace.World.GemPlaza.EventBoard  the event board; each client fills it from the clock
 --                                        (src/client/UI/EventHUD.luau)
-local CS = game:GetService("CollectionService")
-local cave1 = workspace.World.Caves.Cave1
-local old = cave1:FindFirstChild("Area")
-if old then
-	old:Destroy()
-end
-local area = Instance.new("Part")
-area.Name = "Area"
-area.Anchored = true
-area.CanCollide = false
-area.CanQuery = false
-area.CanTouch = false
-area.Transparency = 1
--- The quarry and its tunnels: x -90..90, floor at -14 up to the rim, z 86..242.
-area.Size = Vector3.new(182, 30, 158)
-area.CFrame = CFrame.new(0, 0, 164)
-area.Parent = cave1
-CS:AddTag(area, "M3Build")
-
 local plaza = workspace.World.GemPlaza
 local oldBoard = plaza:FindFirstChild("EventBoard")
 if oldBoard then
