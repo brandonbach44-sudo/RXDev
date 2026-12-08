@@ -24,7 +24,7 @@ export type NodeLook = {
 	scale: { number }, -- { min, max } size of the whole node
 	depth: { number }, -- { min, max } studs the node sinks into the surface (before scale)
 	colorJitter: number, -- per-node brightness shift, as a fraction
-	rock: Color3, -- the placeholder bases' stone
+	rock: Color3, -- the cave's stone: placeholder bases, and the tint for imported grey bases
 	rockMaterial: Enum.Material,
 	hollow: Color3, -- the dark hollow a broken node leaves
 	sparkle: Color3, -- chips seen when someone else hits a sparkle node

@@ -22,3 +22,11 @@ Plan: Build Plan tab, "Art sourcing" section of the design doc.
 | rock_cave1_a | Tall layered sandstone slabs, flat back | done | to make |
 | rock_shared_a | Wide low slab ledge, neutral grey | done | to make |
 | rock_shared_b | Rounded chunky boulder, neutral grey (near front-on view; retry for a 3/4 view optional) | done | to make |
+| rock_shared_c | Jagged spur jutting out to a point, neutral grey, built-in flat back plate (must sit deep enough to hide it) | done | to make |
+| rock_cave1_b | Leaning column of evenly stacked cut slabs, grey (quarry look; tint sandy for Cave 1) | done | to make |
+| rock_shared_d | Craggy natural rock pillar, tall, neutral grey, large flat back block (must sit deep enough to hide it) | done | to make |
+| crystal_a | Hexagonal shard with pointed tip, pale near-white (Gemini) | done | to make |
+| crystal_b | Chunky hexagonal shard, blunt faceted tip, pale near-white (Gemini) | done | to make |
+| crystal_c | Double-terminated hexagonal shard, tilted, pale near-white (Gemini) | done | to make |
+| crystal_d | Cluster of two shards (tall + short leaning) on a pale broken base; base can be sunk into the rock (Gemini) | done | to make |
+| crystal_e | Medium hexagonal shard, chipped uneven tip, crack down one face, pale near-white (Gemini) | done | to make |

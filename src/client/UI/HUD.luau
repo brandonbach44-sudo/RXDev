@@ -4,6 +4,8 @@
 -- Flying coins go straight into the ScreenGui: a full-screen frame on top would eat clicks.
 -- Effects: SELL_COINS (coins fly into the counter, which counts up and pulses) and
 -- BAG_FULL (the bag bulges and turns red with a FULL tag, one warning thunk).
+-- On phone-sized screens the panels shrink to PHONE_SCALE (about half their area); the bag
+-- keeps a larger invisible tap area so it stays easy to hit.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -34,14 +36,51 @@ local STROKE_NORMAL = Color3.fromRGB(14, 12, 24)
 local STROKE_FULL = Color3.fromRGB(255, 80, 70)
 local STROKE_GOLD = Color3.fromRGB(255, 214, 90)
 local COIN_FLIGHT_SECONDS = 0.6 -- the counter starts counting as the first coins land
+local PHONE_SCALE = 0.7 -- 0.7 x 0.7 is about half the area
+local PHONE_MAX_HEIGHT = 500 -- a viewport this short or shorter is a phone in landscape
+local MIN_TAP = 48 -- smallest tap area on screen, in pixels
 local holdCountUntil = 0
 
-local function pulse(object: GuiObject, size: number?)
-	local scale = object:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+local function uiScale(object: GuiObject): UIScale
+	local found = object:FindFirstChildOfClass("UIScale")
+	if found then
+		return found
+	end
+	local scale = Instance.new("UIScale")
 	scale.Parent = object
-	scale.Scale = size or 1.15
-	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+	return scale
+end
+
+local function baseScale(object: GuiObject): number
+	return (uiScale(object):GetAttribute("Base") :: number?) or 1
+end
+
+local function pulse(object: GuiObject, size: number?)
+	local scale = uiScale(object)
+	local base = baseScale(object)
+	scale.Scale = base * (size or 1.15)
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = base })
 		:Play()
+end
+
+-- Shrinks the panels on phone-sized screens and keeps the bag's tap area at least MIN_TAP.
+local function fitToScreen()
+	local camera = workspace.CurrentCamera
+	local phone = camera.ViewportSize.Y <= PHONE_MAX_HEIGHT
+	local base = if phone then PHONE_SCALE else 1
+	local bag = (gui :: any).Bag :: GuiObject
+	for _, panel in { (gui :: any).Cash :: GuiObject, bag } do
+		local scale = uiScale(panel)
+		scale:SetAttribute("Base", base)
+		scale.Scale = base
+	end
+	local pad = bag:FindFirstChild("TapArea") :: TextButton?
+	if pad then
+		-- Padding in the bag's own (unscaled) units, so it reaches MIN_TAP on screen.
+		local short = math.min(bag.Size.X.Offset, bag.Size.Y.Offset) * base
+		local extra = math.max(MIN_TAP - short, 0) / base / 2 + 4
+		pad.Size = UDim2.new(1, extra * 2, 1, extra * 2)
+	end
 end
 
 -- Counts the shown cash up (or down) to the real value over 0.4 to 1.2 seconds. After a
@@ -188,6 +227,21 @@ function HUD.start(onBagPressed: () -> ())
 	end)
 	local bagButton = (gui :: any).Bag :: TextButton
 	bagButton.Activated:Connect(onBagPressed)
+
+	-- An invisible button a little larger than the bag, so a small bag is still easy to tap.
+	local pad = Instance.new("TextButton")
+	pad.Name = "TapArea"
+	pad.Text = ""
+	pad.BackgroundTransparency = 1
+	pad.AnchorPoint = Vector2.new(0.5, 0.5)
+	pad.Position = UDim2.fromScale(0.5, 0.5)
+	pad.ZIndex = bagButton.ZIndex + 5
+	pad.Parent = bagButton
+	pad.Activated:Connect(onBagPressed)
+
+	fitToScreen()
+	local camera = workspace.CurrentCamera
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
 end
 
 return HUD

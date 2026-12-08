@@ -14,7 +14,10 @@
 --   ReplicatedStorage.NodeModels.Bases.<name>     rock base: pivot on the surface, +Y out of it;
 --       one part named "Body" (hit target and health bar). Optional Attachments named
 --       "CrystalSocket" mark where crystals may grow (their +Y is the growth direction);
---       without them crystals are spread over Body's outer side.
+--       without them crystals are spread over Body's outer side. Make it neutral grey: it is
+--       recoloured with the cave's `rock` colour (put textures in a SurfaceAppearance so the
+--       tint applies; KeepColor = true opts a part out). A number attribute ExtraDepth on the
+--       model sinks it that many studs further, to hide a flat back plate.
 --   ReplicatedStorage.NodeModels.Crystals.<name>  crystal piece: pivot at its foot, grows
 --       along +Y, about 2 studs tall. Every part is tinted except those with the attribute
 --       KeepColor = true.
@@ -233,6 +236,22 @@ local function authored(kind: string, name: string): Model?
 	return nil
 end
 
+-- Imported rock bases are neutral grey; each cave recolours them with its rock colour.
+-- Plain parts take the colour; a SurfaceAppearance's colour map is tinted by it. Parts with
+-- the attribute KeepColor = true are left alone.
+local function tintRock(model: Model, color: Color3)
+	for _, item in model:GetDescendants() do
+		local holder = item.Parent
+		if item:IsA("BasePart") and not item:GetAttribute("KeepColor") then
+			item.Color = color
+		elseif item:IsA("SurfaceAppearance") and holder and not holder:GetAttribute("KeepColor") then
+			pcall(function()
+				(item :: any).Color = color
+			end)
+		end
+	end
+end
+
 local function makeBase(name: string, look: Look, rng: Random): (Model, BasePart)
 	local model = authored("Bases", name)
 	if model then
@@ -241,6 +260,7 @@ local function makeBase(name: string, look: Look, rng: Random): (Model, BasePart
 			then found
 			else model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 		if body then
+			tintRock(model, look.rock)
 			return model, body
 		end
 		model:Destroy()
@@ -326,15 +346,37 @@ function NodeModels.build(look: Look, rng: Random, frame: CFrame): Built
 	body.Name = "Body"
 	body.CanCollide = true
 
+	-- On a wall the surface bulges and leans, so the root is wider and reaches deeper into the
+	-- rock: the node then meets the wall all round instead of at its centre.
+	local root = model:FindFirstChild("Root")
+	if root and root:IsA("BasePart") and math.abs(frame.UpVector.Y) < 0.6 then
+		local width = root.Size.X
+		root.Size = Vector3.new(width * 1.3, width * 1.2, width * 1.3)
+		root.CFrame = CFrame.new(0, -width * 0.45, 0)
+	end
+
 	-- Slight colour shift for the whole base, kept relative to each part's own colour.
 	local shift = rng:NextNumber(-look.colorJitter, look.colorJitter)
 	local hueShift = rng:NextNumber(-look.colorJitter, look.colorJitter) * 0.25
+	local function shifted(color: Color3): Color3
+		local h, s, v = color:ToHSV()
+		return Color3.fromHSV((h + hueShift) % 1, s, math.clamp(v * (1 + shift), 0, 1))
+	end
 	for _, item in model:GetDescendants() do
 		if item:IsA("BasePart") then
-			local h, s, v = item.Color:ToHSV()
-			item.Color = Color3.fromHSV((h + hueShift) % 1, s, math.clamp(v * (1 + shift), 0, 1))
+			if not item:GetAttribute("KeepColor") then
+				item.Color = shifted(item.Color)
+			end
 			item.Anchored = true
 			item.CanTouch = false
+		elseif item:IsA("SurfaceAppearance") then
+			local holder = item.Parent
+			if holder and not holder:GetAttribute("KeepColor") then
+				pcall(function()
+					local appearance = item :: any
+					appearance.Color = shifted(appearance.Color)
+				end)
+			end
 		end
 	end
 
@@ -359,7 +401,9 @@ function NodeModels.build(look: Look, rng: Random, frame: CFrame): Built
 
 	-- Size and depth: the whole node sinks part-way into the wall or floor.
 	local scale = between(rng, look.scale)
-	local depth = between(rng, look.depth)
+	-- A base can ask to sit deeper (attribute ExtraDepth, studs), e.g. to hide a flat back plate.
+	local extra = model:GetAttribute("ExtraDepth")
+	local depth = between(rng, look.depth) + (if type(extra) == "number" then extra else 0)
 	model.WorldPivot = CFrame.identity
 	model:ScaleTo(scale)
 	local pivot = frame * CFrame.new(0, -depth * scale, 0)
