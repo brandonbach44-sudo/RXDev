@@ -11,6 +11,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 local RollReel = require(script.Parent.RollReel)
 
 local GeodeScreen = {}
@@ -25,7 +26,7 @@ local REASONS = {
 }
 
 local player = Players.LocalPlayer
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local content: ScrollingFrame
 local note: TextLabel
@@ -57,7 +58,7 @@ local function crack(button: TextButton, cave: number, count: number)
 end
 
 local function refresh()
-	if not gui.Enabled then
+	if not gui.Visible then
 		return
 	end
 	for _, child in content:GetChildren() do
@@ -129,26 +130,21 @@ end
 
 function GeodeScreen.open(station: BasePart)
 	openedAt = station
-	gui.Enabled = true
+	gui.Visible = true
 	SoundController.play("UI_CLICK")
 	refresh()
 	Widgets.pulse(panel, 1.05)
 end
 
 function GeodeScreen.close()
-	gui.Enabled = false
+	gui.Visible = false
 	openedAt = nil
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Geodes",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 5,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.screen("Geodes", "Menus")
 	panel = Widgets.panel({
+		Tint = "lilac",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.9, 0.8),
@@ -199,6 +195,8 @@ end
 
 function GeodeScreen.start()
 	build()
+	Theme.titleBar(panel, "lilac")
+	Theme.menu(gui, { panel = panel, close = GeodeScreen.close })
 	for _, station in CollectionService:GetTagged(STATION_TAG) do
 		hookStation(station)
 	end
@@ -218,7 +216,7 @@ function GeodeScreen.start()
 			local at = openedAt
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if gui.Enabled and at and root and (root.Position - at.Position).Magnitude > CLOSE_DISTANCE then
+			if gui.Visible and at and root and (root.Position - at.Position).Magnitude > CLOSE_DISTANCE then
 				GeodeScreen.close()
 			end
 		end

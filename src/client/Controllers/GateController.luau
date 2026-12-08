@@ -24,6 +24,7 @@ local Format = require(ReplicatedStorage.Shared.Util.Format)
 local Prices = require(ReplicatedStorage.Shared.Prices)
 local State = require(script.Parent.State)
 local SoundController = require(script.Parent.SoundController)
+local Theme = require(script.Parent.Parent.UI.Theme)
 
 local GateController = {}
 
@@ -101,12 +102,9 @@ local function label(gate: Gate): BillboardGui
 	text.Name = "Text"
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.FredokaOne
-	text.TextSize = 22
-	text.TextColor3 = Color3.fromRGB(255, 230, 150)
-	text.TextStrokeTransparency = 0.2
 	text.RichText = true
 	text.Parent = made
+	Theme.text(text, 24, "display", Theme.lightText(Theme.tints.gold))
 	made.Parent = gate.part
 	return made
 end

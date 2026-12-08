@@ -5,7 +5,6 @@
 -- page opens its fact card: tier, cave, odds at your luck, value, hardness, best copy, first
 -- find, mastery progress and the gem's fact. The header shows how many pages and sets are done.
 -- Placeholder layout, built in code. Fact texts are placeholders until written.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -15,6 +14,7 @@ local Format = require(ReplicatedStorage.Shared.Util.Format)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local BookScreen = {}
 
@@ -23,8 +23,7 @@ local SEEN = Color3.fromRGB(120, 118, 128)
 local PRIZED = Color3.fromRGB(255, 200, 60)
 local CARD = Vector2.new(96, 112)
 
-local player = Players.LocalPlayer
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local grid: ScrollingFrame
 local summary: TextLabel
@@ -306,7 +305,7 @@ local function secretPage(secret: any, order: number)
 end
 
 local function refresh()
-	if not gui.Enabled then
+	if not gui.Visible then
 		return
 	end
 	for _, child in grid:GetChildren() do
@@ -362,24 +361,19 @@ local function refresh()
 end
 
 function BookScreen.toggle()
-	gui.Enabled = not gui.Enabled
+	gui.Visible = not gui.Visible
 	factCard.Visible = false
 	SoundController.play("UI_CLICK")
-	if gui.Enabled then
+	if gui.Visible then
 		refresh()
 		Widgets.pulse(panel, 1.04)
 	end
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Book",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 6,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.screen("Book", "Menus")
 	panel = Widgets.panel({
+		Tint = "gold",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.94, 0.86),
@@ -458,6 +452,8 @@ end
 
 function BookScreen.start()
 	build()
+	Theme.titleBar(panel, "gold")
+	Theme.menu(gui, { panel = panel, close = BookScreen.toggle })
 	State.changed:Connect(function(what)
 		if what == "book" or what == "stats" or what == "secrets" then
 			refresh()

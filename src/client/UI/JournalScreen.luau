@@ -5,26 +5,24 @@
 -- challenges their best time. A fully discovered cave shows its +1% Gem Luck.
 -- Discoveries pop up as they happen: a title card for a new zone (ZONE_ENTER), a chime and the
 -- entry for everything else (JOURNAL, HIDDEN_FOUND).
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 local ExplorationHUD = require(script.Parent.ExplorationHUD)
 
 local Journal = Config.Journal
-local player = Players.LocalPlayer
 
 local JournalScreen = {}
 
 local KIND_ORDER = { "zone", "hidden", "note", "duck", "egg", "challenge" }
 
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local tabs: ScrollingFrame
 local title: TextLabel
@@ -65,7 +63,7 @@ local function redraw()
 		local owned = State.ownsCave(id)
 		local button = Widgets.button(
 			if owned then `{id}. {def.name}\n{countFound(id)}/{Journal.perCave}` else `{id}. ???`,
-			if id == cave then Widgets.GOLD elseif owned then Widgets.PANEL_LIGHT else Widgets.PANEL,
+			if id == cave then Theme.tints.teal.light elseif owned then Widgets.PANEL_LIGHT else Widgets.PANEL,
 			{
 				Size = UDim2.new(1, -8, 0, 46),
 				TextSize = 13,
@@ -180,11 +178,19 @@ local function titleCard(text: string, sub: string)
 	card.Text = `{text}\n<font size="18">{sub}</font>`
 	card.Visible = true
 	card.TextTransparency = 1
-	card.TextStrokeTransparency = 1
-	TweenService:Create(card, TweenInfo.new(0.5), { TextTransparency = 0, TextStrokeTransparency = 0.3 }):Play()
+	local stroke = card:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Transparency = 1
+		TweenService:Create(stroke, TweenInfo.new(0.5), { Transparency = 0 }):Play()
+	end
+	TweenService:Create(card, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
+	Theme.pop(card)
 	task.delay(2.5, function()
 		if card.Text == `{text}\n<font size="18">{sub}</font>` then
-			TweenService:Create(card, TweenInfo.new(0.8), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			TweenService:Create(card, TweenInfo.new(0.8), { TextTransparency = 1 }):Play()
+			if stroke then
+				TweenService:Create(stroke, TweenInfo.new(0.8), { Transparency = 1 }):Play()
+			end
 		end
 	end)
 end
@@ -226,32 +232,31 @@ local function onFound(id: string, detail: { [string]: any })
 end
 
 function JournalScreen.start()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Journal",
-		ResetOnSpawn = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		DisplayOrder = 5,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.screen("Journal", "Menus")
+	gui.Visible = true -- the panel itself opens and closes
 	panel = Widgets.panel({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.9, 0.8),
+		Size = UDim2.fromScale(0.9, 0.84),
 		Visible = false,
+		Tint = "teal",
 	}, gui)
-	Widgets.new("UISizeConstraint", { MaxSize = Vector2.new(760, 560) }, panel)
-	title = Widgets.label("", 20, {
-		Position = UDim2.fromOffset(12, 8),
-		Size = UDim2.new(1, -70, 0, 28),
+	Widgets.new("UISizeConstraint", { MaxSize = Vector2.new(820, 580) }, panel)
+	Theme.titleBar(panel, "teal")
+	title = Widgets.label("", 22, {
+		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -80, 0, 52),
 	}, panel)
 	local close = Widgets.button("X", Widgets.BAD, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 6),
-		Size = UDim2.fromOffset(Widgets.MIN_TAP, Widgets.MIN_TAP - 8),
+		Position = UDim2.new(1, -10, 0, 8),
+		Size = UDim2.fromOffset(40, 36),
+		Tint = "red",
 	}, panel)
 	close.Activated:Connect(JournalScreen.toggle)
 	tabs = Widgets.new("ScrollingFrame", {
-		Position = UDim2.fromOffset(8, 44),
-		Size = UDim2.new(0, 150, 1, -80),
+		Position = UDim2.fromOffset(8, 62),
+		Size = UDim2.new(0, 150, 1, -98),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 4,
@@ -260,8 +265,8 @@ function JournalScreen.start()
 	}, panel)
 	Widgets.list(tabs, 4)
 	list = Widgets.new("ScrollingFrame", {
-		Position = UDim2.fromOffset(166, 44),
-		Size = UDim2.new(1, -176, 1, -80),
+		Position = UDim2.fromOffset(166, 62),
+		Size = UDim2.new(1, -176, 1, -98),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
@@ -275,28 +280,22 @@ function JournalScreen.start()
 		Size = UDim2.new(1, -24, 0, 22),
 		TextColor3 = Widgets.MUTED,
 	}, panel)
-	card = Widgets.label("", 40, {
+	card = Widgets.label("", 44, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.3),
-		Size = UDim2.fromOffset(600, 100),
+		Position = UDim2.fromScale(0.5, 0.32),
+		Size = UDim2.fromOffset(640, 110),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = Color3.fromRGB(255, 240, 200),
-		TextStrokeTransparency = 0.3,
+		TextColor3 = Theme.lightText(Theme.tints.teal),
 		Visible = false,
-	}, gui)
-
-	-- Beside the Ping button (bottom right), so the top menu stays clear of the event banner.
-	local button = Widgets.button("Journal", Color3.fromRGB(230, 200, 140), {
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -92, 1, -170),
-		Size = UDim2.fromOffset(84, Widgets.MIN_TAP + 6),
-	}, gui)
-	button.Activated:Connect(JournalScreen.toggle)
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == Enum.KeyCode.J then
-			JournalScreen.toggle()
-		end
-	end)
+	}, Theme.layer("Popups"))
+	Theme.text(card, 44, "display", Theme.lightText(Theme.tints.teal))
+	Theme.glow(card, "teal")
+	Theme.menu(panel, {
+		close = JournalScreen.toggle,
+		first = function()
+			return tabs:FindFirstChildWhichIsA("GuiButton")
+		end,
+	})
 	Net.listen("JournalFound", onFound)
 	Net.listen("MimicCaught", function(_id: number, _golden: boolean, gained: number)
 		shards += gained

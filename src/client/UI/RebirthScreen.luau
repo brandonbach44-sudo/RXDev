@@ -16,6 +16,7 @@ local Format = require(ReplicatedStorage.Shared.Util.Format)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local RebirthScreen = {}
 
@@ -38,7 +39,7 @@ local REASONS = {
 }
 
 local player = Players.LocalPlayer
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local content: ScrollingFrame
 local resetButton: TextButton
@@ -81,7 +82,7 @@ local function buyToken(button: TextButton, id: string)
 end
 
 local function draw()
-	if not gui.Enabled then
+	if not gui.Visible then
 		return
 	end
 	for _, child in content:GetChildren() do
@@ -332,7 +333,7 @@ end
 
 function RebirthScreen.open(altar: BasePart?)
 	openedAt = altar
-	gui.Enabled = true
+	gui.Visible = true
 	confirming = false
 	SoundController.play("UI_CLICK")
 	task.spawn(function()
@@ -347,19 +348,14 @@ function RebirthScreen.open(altar: BasePart?)
 end
 
 function RebirthScreen.close()
-	gui.Enabled = false
+	gui.Visible = false
 	openedAt = nil
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Rebirth",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 6,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.screen("Rebirth", "Menus")
 	panel = Widgets.panel({
+		Tint = "violet",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.92, 0.86),
@@ -418,6 +414,8 @@ end
 
 function RebirthScreen.start()
 	build()
+	Theme.titleBar(panel, "violet")
+	Theme.menu(gui, { panel = panel, close = RebirthScreen.close })
 	for _, altar in CollectionService:GetTagged(ALTAR_TAG) do
 		hookAltar(altar)
 	end
@@ -436,7 +434,7 @@ function RebirthScreen.start()
 			local at = openedAt
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if gui.Enabled and at and root and (root.Position - at.Position).Magnitude > CLOSE_DISTANCE then
+			if gui.Visible and at and root and (root.Position - at.Position).Magnitude > CLOSE_DISTANCE then
 				RebirthScreen.close()
 			end
 		end

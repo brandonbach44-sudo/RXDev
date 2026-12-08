@@ -22,6 +22,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local RockController = require(script.Parent.RockController)
 local MiningController = require(script.Parent.MiningController)
 local State = require(script.Parent.State)
+local Controls = require(script.Parent.Controls)
 
 local InputController = {}
 
@@ -355,7 +356,31 @@ function InputController.setAutoMiner(mode: string?)
 	end
 end
 
+-- Hold E (keyboard) or R2 (gamepad): mine the rock under the cursor, or the nearest one.
+local function keyMineBegan()
+	if holding then
+		return
+	end
+	holding = true
+	holdInput = nil
+	local viewport = camera.ViewportSize
+	pointer = if Controls.gamepad() then viewport / 2 else UserInputService:GetMouseLocation()
+	holdStart = os.clock()
+	holdStartPointer = pointer
+	target = nil
+	step()
+end
+
+local function keyMineEnded()
+	if holding and holdInput == nil then
+		holding = false
+		stopWalking()
+		target = nil
+	end
+end
+
 function InputController.start()
+	Controls.onHold("mine", keyMineBegan, keyMineEnded)
 	UserInputService.InputBegan:Connect(onBegan)
 	UserInputService.InputChanged:Connect(onChanged)
 	UserInputService.InputEnded:Connect(onEnded)

@@ -6,7 +6,6 @@
 -- Feel (docs/gdd/03-game-feel.md, Perk tree): TREE_OPEN, NODE_HOVER, NODE_BUY, NODE_KEY,
 -- NODE_CAPSTONE, NODE_LOCKED and RESPEC. Placeholder look.
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -16,6 +15,7 @@ local Format = require(ReplicatedStorage.Shared.Util.Format)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local SkillTreeScreen = {}
 
@@ -38,8 +38,7 @@ local REASONS = {
 	unknown = "That didn't work",
 }
 
-local player = Players.LocalPlayer
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local pointsLabel: TextLabel
 local respecButton: TextButton
@@ -141,7 +140,7 @@ local function drawHeader()
 end
 
 local function refresh()
-	if not gui.Enabled then
+	if not gui.Visible then
 		return
 	end
 	drawHeader()
@@ -228,7 +227,7 @@ local function respec()
 		drawHeader()
 		task.delay(3, function()
 			confirmRespec = false
-			if gui.Enabled then
+			if gui.Visible then
 				drawHeader()
 			end
 		end)
@@ -263,7 +262,7 @@ function SkillTreeScreen.open()
 			State.perks = snapshot
 		end
 	end
-	gui.Enabled = true
+	gui.Visible = true
 	-- TREE_OPEN: the tree fades in from the centre outwards.
 	local scale = panel:FindFirstChildOfClass("UIScale") or Widgets.new("UIScale", {}, panel)
 	scale.Scale = 0.85
@@ -274,11 +273,11 @@ function SkillTreeScreen.open()
 end
 
 function SkillTreeScreen.close()
-	gui.Enabled = false
+	gui.Visible = false
 end
 
 function SkillTreeScreen.toggle()
-	if gui.Enabled then
+	if gui.Visible then
 		SkillTreeScreen.close()
 	else
 		SkillTreeScreen.open()
@@ -329,14 +328,9 @@ local function buildColumn(branch: string, index: number, body: ScrollingFrame)
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "SkillTree",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 6,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.screen("SkillTree", "Menus")
 	panel = Widgets.panel({
+		Tint = "violet",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.96, 0.92),
@@ -448,6 +442,8 @@ end
 
 function SkillTreeScreen.start()
 	build()
+	Theme.titleBar(panel, "violet")
+	Theme.menu(gui, { panel = panel, close = SkillTreeScreen.close })
 	for _, statue in CollectionService:GetTagged(STATUE_TAG) do
 		hookStatue(statue)
 	end

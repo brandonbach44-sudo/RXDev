@@ -7,7 +7,6 @@
 --     of the result's odds; shiny adds a gold flash; a duplicate shows the level ticking up.
 --   * GEODE_CRACK: one short spin per roll, each result popping in its tier colour.
 -- Results queue, so auto-hatching several rolls plays them one after another.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -17,6 +16,7 @@ local Format = require(ReplicatedStorage.Shared.Util.Format)
 local CompanionOdds = require(ReplicatedStorage.Shared.Odds.Companions)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local RollReel = {}
 
@@ -25,7 +25,7 @@ local CARD_W, CARD_H, GAP = 110, 130, 8
 local SPIN = { Stone = 0.7, Iron = 0.9, Gold = 1.4, Diamond = 2, Mythic = 2.6, Celestial = 3.2 }
 local REVEAL_SOUND = { [0] = "GEM_POP", [1] = "REVEAL_1", [2] = "REVEAL_2" }
 
-local gui: ScreenGui
+local gui: Frame
 local strip: Frame
 local window: Frame
 local title: TextLabel
@@ -166,12 +166,12 @@ local function run()
 	busy = true
 	while #queue > 0 do
 		skipping = false
-		gui.Enabled = true
+		gui.Visible = true
 		card.Visible = false
 		local job = table.remove(queue, 1) :: () -> ()
 		job()
 	end
-	gui.Enabled = false
+	gui.Visible = false
 	busy = false
 end
 
@@ -270,14 +270,7 @@ function RollReel.busy(): boolean
 end
 
 function RollReel.start()
-	gui = Widgets.new("ScreenGui", {
-		Name = "RollReel",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 20,
-		IgnoreGuiInset = true,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	gui = Theme.screen("RollReel", "Popups")
 	local shade = Widgets.new("TextButton", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.new(0, 0, 0),

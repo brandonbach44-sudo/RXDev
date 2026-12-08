@@ -13,6 +13,7 @@ local Format = require(ReplicatedStorage.Shared.Util.Format)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local DroneScreen = {}
 
@@ -32,7 +33,7 @@ local REASONS = {
 }
 
 local player = Players.LocalPlayer
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local title: TextLabel
 local content: Frame
@@ -91,7 +92,7 @@ local function button(parent: Instance, text: string, color: Color3, order: numb
 end
 
 local function refresh()
-	if not gui.Enabled then
+	if not gui.Visible then
 		return
 	end
 	title.Text = `Drone Bay · {Config.Caves.list[cave].name}`
@@ -185,7 +186,7 @@ function DroneScreen.open(bay: BasePart)
 	local id = bay:GetAttribute("Cave")
 	cave = if type(id) == "number" then id else 1
 	openedAt = bay
-	gui.Enabled = true
+	gui.Visible = true
 	SoundController.play("UI_CLICK")
 	task.spawn(function()
 		local drones = Net.invoke("GetDrones")
@@ -199,19 +200,14 @@ function DroneScreen.open(bay: BasePart)
 end
 
 function DroneScreen.close()
-	gui.Enabled = false
+	gui.Visible = false
 	openedAt = nil
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Drones",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 5,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.screen("Drones", "Menus")
 	panel = Widgets.panel({
+		Tint = "clear",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.9, 0.8),
@@ -263,6 +259,8 @@ end
 
 function DroneScreen.start()
 	build()
+	Theme.titleBar(panel, "clear")
+	Theme.menu(gui, { panel = panel, close = DroneScreen.close })
 	for _, bay in CollectionService:GetTagged(BAY_TAG) do
 		hookBay(bay)
 	end
@@ -278,7 +276,7 @@ function DroneScreen.start()
 			local at = openedAt
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if gui.Enabled and at and root and (root.Position - at.Position).Magnitude > CLOSE_DISTANCE then
+			if gui.Visible and at and root and (root.Position - at.Position).Magnitude > CLOSE_DISTANCE then
 				DroneScreen.close()
 			end
 		end

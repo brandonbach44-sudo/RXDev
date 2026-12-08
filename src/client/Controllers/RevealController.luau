@@ -20,6 +20,7 @@ local GemInfo = require(ReplicatedStorage.Shared.GemInfo)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local SoundController = require(script.Parent.SoundController)
+local Theme = require(script.Parent.Parent.UI.Theme)
 
 local RevealController = {}
 
@@ -36,10 +37,18 @@ local function label(gem: BasePart, tier: any, name: string, level: number, find
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 	gui.MaxDistance = 80
+	-- A glass chip in the gem's rarity tint (Crystal Glass pop-up).
 	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.Size = UDim2.fromScale(1, 1)
+	row.AnchorPoint = Vector2.new(0.5, 0.5)
+	row.Position = UDim2.fromScale(0.5, 0.5)
+	row.Size = UDim2.fromOffset(0, 30)
+	row.AutomaticSize = Enum.AutomaticSize.X
 	row.Parent = gui
+	Theme.panel(row, Theme.rarity(tier.color), "chip")
+	local rowPad = Instance.new("UIPadding")
+	rowPad.PaddingLeft = UDim.new(0, 5)
+	rowPad.PaddingRight = UDim.new(0, 10)
+	rowPad.Parent = row
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -62,11 +71,9 @@ local function label(gem: BasePart, tier: any, name: string, level: number, find
 	text.Size = UDim2.fromOffset(0, 24)
 	text.BackgroundTransparency = 1
 	text.Text = if finder then `{finder}: {tier.name} · {name}` else `{tier.name} · {name}`
-	text.Font = Enum.Font.FredokaOne
 	text.TextSize = if level >= 2 then 18 else 15
-	text.TextColor3 = tier.color
-	text.TextStrokeTransparency = 0.3
 	text.Parent = row
+	Theme.text(text, if level >= 2 then 18 else 15, "display", Theme.lightText(Theme.rarity(tier.color)))
 
 	gui.Parent = gem
 	return gui
@@ -82,11 +89,10 @@ local function popText(at: BasePart, text: string, color: Color3, size: number, 
 	textLabel.Size = UDim2.fromScale(1, 1)
 	textLabel.BackgroundTransparency = 1
 	textLabel.Text = text
-	textLabel.Font = Enum.Font.FredokaOne
 	textLabel.TextSize = size
-	textLabel.TextColor3 = color
-	textLabel.TextStrokeTransparency = 0.2
 	textLabel.Parent = gui
+	Theme.text(textLabel, size, "display", color)
+	Theme.glow(textLabel, Theme.rarity(color))
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.3
 	scale.Parent = textLabel

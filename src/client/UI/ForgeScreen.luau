@@ -16,6 +16,7 @@ local Prices = require(ReplicatedStorage.Shared.Prices)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local ForgeScreen = {}
 
@@ -24,7 +25,7 @@ local CLOSE_DISTANCE = Config.Economy.standRangeStuds + 8
 local ROW_HEIGHT = 64
 
 local player = Players.LocalPlayer
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local content: ScrollingFrame
 local cashLabel: TextLabel
@@ -338,7 +339,7 @@ local function drawTools(progress: { [string]: any })
 end
 
 local function refresh()
-	if not gui.Enabled then
+	if not gui.Visible then
 		return
 	end
 	cashLabel.Text = `${Format.commas(State.cash)}`
@@ -365,30 +366,25 @@ end
 
 function ForgeScreen.open(at: BasePart?)
 	openedAt = at
-	gui.Enabled = true
+	gui.Visible = true
 	SoundController.play("UI_CLICK")
 	refresh()
 	Widgets.pulse(panel, 1.05)
 end
 
 function ForgeScreen.close()
-	gui.Enabled = false
+	gui.Visible = false
 	openedAt = nil
 end
 
 function ForgeScreen.isOpen(): boolean
-	return gui.Enabled
+	return gui.Visible
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Forge",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 5,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.screen("Forge", "Menus")
 	panel = Widgets.panel({
+		Tint = "orange",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.92, 0.86),
@@ -469,6 +465,8 @@ end
 
 function ForgeScreen.start()
 	build()
+	Theme.titleBar(panel, "orange")
+	Theme.menu(gui, { panel = panel, close = ForgeScreen.close })
 	for _, forge in CollectionService:GetTagged(FORGE_TAG) do
 		hookForge(forge)
 	end
@@ -485,7 +483,7 @@ function ForgeScreen.start()
 			local at = openedAt
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if gui.Enabled and at and root and (root.Position - at.Position).Magnitude > CLOSE_DISTANCE then
+			if gui.Visible and at and root and (root.Position - at.Position).Magnitude > CLOSE_DISTANCE then
 				ForgeScreen.close()
 			end
 		end

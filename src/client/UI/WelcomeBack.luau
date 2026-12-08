@@ -2,7 +2,6 @@
 -- The welcome-back screen (OFFLINE_RETURN, docs/gdd/03-game-feel.md): after time away, the
 -- totals count up one by one (cash, drone gems, expeditions home), then a Collect button
 -- bounces. The server has already paid; Collect just closes it, with CASH_GAIN coins.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -10,10 +9,11 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local WelcomeBack = {}
 
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local lines: { TextLabel } = {}
 local collect: TextButton
@@ -39,7 +39,7 @@ local function show(summary: { [string]: any })
 		return -- the event and the join-time request can both arrive
 	end
 	shownAt = os.clock()
-	gui.Enabled = true
+	gui.Visible = true
 	collect.Visible = false
 	for _, label in lines do
 		label.Text = ""
@@ -68,14 +68,9 @@ local function show(summary: { [string]: any })
 end
 
 function WelcomeBack.start()
-	gui = Widgets.new("ScreenGui", {
-		Name = "WelcomeBack",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 15,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	gui = Theme.screen("WelcomeBack", "Menus")
 	panel = Widgets.panel({
+		Tint = "gold",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(360, 302),
@@ -102,8 +97,18 @@ function WelcomeBack.start()
 	}, panel)
 	collect.Activated:Connect(function()
 		SoundController.play("CASH_GAIN")
-		gui.Enabled = false
+		gui.Visible = false
 	end)
+	Theme.titleBar(panel, "gold")
+	Theme.menu(gui, {
+		panel = panel,
+		first = function()
+			return collect
+		end,
+		close = function()
+			gui.Visible = false
+		end,
+	})
 	Net.listen("OfflineEarnings", show)
 	task.spawn(function()
 		-- The summary may have gone out before this listener existed; ask once the profile is in.

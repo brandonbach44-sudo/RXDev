@@ -7,7 +7,6 @@
 --   * Signature Gem (or "my rarest find") and the keep-best switch
 -- Every button asks the server; the screen redraws from State when the answer arrives.
 -- Placeholder layout, built in code.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -17,6 +16,7 @@ local Format = require(ReplicatedStorage.Shared.Util.Format)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local VaultScreen = {}
 
@@ -24,8 +24,7 @@ local SORTS = { "Value", "Tier", "Cave", "Newest" }
 local MODES =
 	{ { id = "manual", label = "Manual" }, { id = "value", label = "Best value" }, { id = "rarest", label = "Rarest" } }
 
-local player = Players.LocalPlayer
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local header: TextLabel
 local pedestalRow: Frame
@@ -301,7 +300,7 @@ local function drawList()
 end
 
 local function refresh()
-	if not gui.Enabled then
+	if not gui.Visible then
 		return
 	end
 	header.Text = `Storage {Format.commas(State.storageUsed)}/{Format.commas(State.storageSize)}`
@@ -312,23 +311,18 @@ local function refresh()
 end
 
 function VaultScreen.toggle()
-	gui.Enabled = not gui.Enabled
+	gui.Visible = not gui.Visible
 	SoundController.play("UI_CLICK")
-	if gui.Enabled then
+	if gui.Visible then
 		refresh()
 		Widgets.pulse(panel, 1.04)
 	end
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Vault",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 6,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.screen("Vault", "Menus")
 	panel = Widgets.panel({
+		Tint = "cyan",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.96, 0.88),
@@ -383,7 +377,7 @@ local function build()
 	}, tools)
 	Widgets.round(search, 8)
 	search:GetPropertyChangedSignal("Text"):Connect(function()
-		if gui.Enabled then
+		if gui.Visible then
 			drawList()
 		end
 	end)
@@ -420,6 +414,8 @@ end
 
 function VaultScreen.start()
 	build()
+	Theme.titleBar(panel, "cyan")
+	Theme.menu(gui, { panel = panel, close = VaultScreen.toggle })
 	State.changed:Connect(function(what)
 		if what == "storage" or what == "vault" then
 			refresh()

@@ -1,21 +1,23 @@
 --!strict
--- Small UI builders shared by the screens made in code (Forge, progress bar), in the HUD's
--- style: Fredoka One, dark rounded panels with a thin outline. Placeholder look; the layouts
--- can move into Studio-built GUIs later without changing the screens' logic.
+-- Small UI builders shared by every screen made in code. They build the widget, then hand it
+-- to Theme ("Crystal Glass") for its look, so every screen follows the theme tokens. A colour
+-- passed for a panel or button picks the nearest theme tint (Theme.tint).
 local TweenService = game:GetService("TweenService")
+
+local Theme = require(script.Parent.Theme)
 
 local Widgets = {}
 
-Widgets.FONT = Enum.Font.FredokaOne
-Widgets.PANEL = Color3.fromRGB(30, 27, 44)
-Widgets.PANEL_LIGHT = Color3.fromRGB(46, 42, 66)
-Widgets.STROKE = Color3.fromRGB(14, 12, 24)
-Widgets.TEXT = Color3.fromRGB(245, 240, 255)
-Widgets.MUTED = Color3.fromRGB(160, 152, 185)
-Widgets.GOOD = Color3.fromRGB(90, 200, 120)
-Widgets.BAD = Color3.fromRGB(225, 70, 60)
-Widgets.GOLD = Color3.fromRGB(255, 205, 60)
-Widgets.DUST = Color3.fromRGB(185, 120, 255)
+Widgets.FONT = Enum.Font.FredokaOne -- replaced by Theme.fonts when the widget is themed
+Widgets.PANEL = Color3.fromRGB(34, 28, 74) -- row and track backgrounds inside glass panels
+Widgets.PANEL_LIGHT = Color3.fromRGB(60, 50, 120)
+Widgets.STROKE = Theme.text_.outline
+Widgets.TEXT = Theme.text_.color
+Widgets.MUTED = Theme.text_.muted
+Widgets.GOOD = Theme.tints.green.light
+Widgets.BAD = Color3.fromRGB(255, 110, 100)
+Widgets.GOLD = Theme.tints.gold.light
+Widgets.DUST = Theme.tints.lilac.light
 Widgets.MIN_TAP = 44 -- smallest button height, in pixels, so phones can hit it
 
 export type Props = { [string]: any }
@@ -38,22 +40,36 @@ end
 
 function Widgets.outline(object: GuiObject, color: Color3?, thickness: number?)
 	Widgets.new("UIStroke", {
-		Color = color or Widgets.STROKE,
-		Thickness = thickness or 2,
+		Color = color or Theme.tints.clear.stroke,
+		Thickness = thickness or Theme.stroke.thickness,
+		Transparency = Theme.stroke.transparency,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}, object)
 end
 
+-- A glass panel. props.Tint names a theme tint; a very dark BackgroundColor3 makes a track
+-- (a bar's background) instead: solid deep violet, rounded.
 function Widgets.panel(props: Props?, parent: Instance?): Frame
-	local frame = Widgets.new("Frame", {
-		BackgroundColor3 = Widgets.PANEL,
-		BorderSizePixel = 0,
-	}, nil)
-	for key, value in (props or {}) :: Props do
+	local p = table.clone(props or {}) :: Props
+	local tintName = p.Tint
+	p.Tint = nil
+	local color = p.BackgroundColor3
+	local track = typeof(color) == "Color3" and select(3, (color :: Color3):ToHSV()) < 0.15
+	local frame = Widgets.new("Frame", { BorderSizePixel = 0 }, nil)
+	for key, value in p do
 		(frame :: any)[key] = value
 	end
-	Widgets.round(frame)
-	Widgets.outline(frame)
+	if track then
+		frame.BackgroundColor3 = Theme.text_.outline
+		frame.BackgroundTransparency = 0.25
+		Widgets.round(frame, Theme.radius.chip)
+	else
+		local transparency = p.BackgroundTransparency
+		Theme.panel(frame, tintName or color, "panel")
+		if transparency and transparency > frame.BackgroundTransparency then
+			frame.BackgroundTransparency = math.min(transparency, 0.45)
+		end
+	end
 	frame.Parent = parent
 	return frame
 end
@@ -71,6 +87,14 @@ function Widgets.label(text: string, size: number, props: Props?, parent: Instan
 	for key, value in (props or {}) :: Props do
 		(label :: any)[key] = value
 	end
+	Theme.text(label, size)
+	-- A label with a dark background (a toast, a chip) turns into a glass chip.
+	if label.BackgroundTransparency < 1 then
+		local _, _, v = label.BackgroundColor3:ToHSV()
+		if v < 0.35 then
+			Theme.panel(label, "clear", "chip")
+		end
+	end
 	label.Parent = parent
 	return label
 end
@@ -86,11 +110,13 @@ function Widgets.button(text: string, color: Color3, props: Props?, parent: Inst
 		TextColor3 = Color3.fromRGB(20, 18, 28),
 		RichText = true,
 	}, nil)
-	for key, value in (props or {}) :: Props do
+	local p = table.clone(props or {}) :: Props
+	local tintName = p.Tint
+	p.Tint = nil
+	for key, value in p do
 		(button :: any)[key] = value
 	end
-	Widgets.round(button, 8)
-	Widgets.outline(button)
+	Theme.button(button, tintName or color, "chip")
 	button.Parent = parent
 	return button
 end

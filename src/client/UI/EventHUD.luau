@@ -9,7 +9,6 @@
 --     cave's Spotlight gem
 -- Everything is worked out from the shared UTC clock, so it matches the server and every other
 -- server. Built in code; placeholder looks.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -22,6 +21,7 @@ local State = require(Controllers.State)
 local Where = require(Controllers.Where)
 local SoundController = require(Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local EventHUD = {}
 
@@ -34,8 +34,7 @@ local EVENT_COLORS: { [string]: Color3 } = {
 }
 local NODE_NAMES: { [string]: string } = { meteor = "meteor nodes", bloom = "bloom nodes", blood = "blood nodes" }
 
-local player = Players.LocalPlayer
-local gui: ScreenGui
+local gui: Frame
 local banner: Frame
 local bannerTitle: TextLabel
 local bannerText: TextLabel
@@ -200,17 +199,15 @@ local function update()
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Events",
-		ResetOnSpawn = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.layer("Popups")
 
+	-- Top centre, under the gem banner's place.
 	banner = Widgets.panel({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 70),
-		Size = UDim2.fromOffset(340, 46),
-	}, gui)
+		Name = "EventBanner",
+		Size = UDim2.fromOffset(360, 50),
+		LayoutOrder = 2,
+		Tint = "violet",
+	}, Theme.slot("topCenter"))
 	bannerTitle = Widgets.label("", 17, {
 		Position = UDim2.fromOffset(0, 3),
 		Size = UDim2.new(1, 0, 0, 20),
@@ -225,8 +222,8 @@ local function build()
 	}, banner)
 	rushLabel = Widgets.label("", 22, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 120),
-		Size = UDim2.fromOffset(320, 30),
+		Position = UDim2.new(0.5, 0, 0, 236),
+		Size = UDim2.fromOffset(360, 34),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = GOLD,
 		TextStrokeTransparency = 0.2,
@@ -240,13 +237,14 @@ local function build()
 	}, gui)
 	Widgets.new("UIStroke", { Color = GOLD, Thickness = 6, Transparency = 0.2 }, rushBorder)
 
-	-- Mutation panel: left side, under the Book / Vault / Home buttons.
+	-- Mutation panel: top right, under the level card and the cave meters.
 	panel = Widgets.panel({
-		Position = UDim2.fromOffset(12, 130),
-		Size = UDim2.fromOffset(236, 60),
+		Name = "Here",
+		Size = UDim2.fromOffset(300, 60),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 0.15,
-	}, gui)
+		LayoutOrder = 5,
+		Tint = "clear",
+	}, Theme.slot("topRight"))
 	Widgets.pad(panel, 8)
 	Widgets.list(panel, 4)
 	Widgets.label("Here", 15, { Size = UDim2.new(1, 0, 0, 18), TextColor3 = GOLD, LayoutOrder = 1 }, panel)
@@ -265,21 +263,8 @@ local function build()
 	}, panel)
 end
 
-local function fitToScreen()
-	local phone = workspace.CurrentCamera.ViewportSize.Y <= 500
-	for _, frame in { banner, panel } do
-		local scale = frame:FindFirstChildOfClass("UIScale") or Widgets.new("UIScale", {}, frame)
-		scale:SetAttribute("Base", if phone then 0.75 else 1)
-		scale.Scale = if phone then 0.75 else 1
-	end
-	panel.Position = UDim2.fromOffset(12, if phone then 96 else 130)
-	banner.Position = UDim2.new(0.5, 0, 0, if phone then 52 else 70)
-end
-
 function EventHUD.start()
 	build()
-	fitToScreen()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
 	State.changed:Connect(function(what)
 		if what == "event" or what == "stats" or what == "book" then
 			lastPanel = ""

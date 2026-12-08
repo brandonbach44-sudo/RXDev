@@ -3,10 +3,9 @@
 --   * ROLL_BAR: under the XP bar, fills with every break toward the next Stone Roll and names the
 --     next bigger roll; it glows when 90% full
 --   * ROLL_EARNED: a roll icon in its kind's colour pops from the bar, pitched by roll tier
---   * the Companions button (key C) opens the Hatchery, with a badge for banked rolls; a geode
---     chip shows closed geodes waiting for a Geode Station
+--   * the Pets nav button (P) opens the Hatchery, with a badge for banked rolls; a geode chip
+--     shows closed geodes waiting for a Geode Station
 --   * hatch results play on the roll reel; an expedition coming home shows a toast
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -18,6 +17,8 @@ local State = require(Controllers.State)
 local SoundController = require(Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
 local RollReel = require(script.Parent.RollReel)
+local Theme = require(script.Parent.Theme)
+local HUD = require(script.Parent.HUD)
 
 local RollHUD = {}
 
@@ -30,7 +31,7 @@ local KIND_COLORS: { [string]: Color3 } = {
 	Celestial = Color3.fromRGB(255, 240, 180),
 }
 
-local gui: ScreenGui
+local gui: Frame
 local bar: Frame
 local fill: Frame
 local barText: TextLabel
@@ -71,7 +72,8 @@ local function showBar()
 	barText.Text = `Stone Roll {math.floor(share * 100)}% · {nextKind} in {Format.short(math.ceil(nextLeft))}`
 	local stroke = bar:FindFirstChildOfClass("UIStroke")
 	if stroke then
-		stroke.Color = if share >= 0.9 then Widgets.GOLD else Widgets.STROKE
+		stroke.Color = if share >= 0.9 then Theme.tints.gold.light else Theme.tints.pink.stroke
+		stroke.Transparency = if share >= 0.9 then 0 else Theme.stroke.transparency
 	end
 	local banked = 0
 	for _, count in State.rollBanked do
@@ -104,8 +106,8 @@ local function rollEarned(kind: string)
 		ZIndex = 10,
 	}, gui)
 	Widgets.round(icon, 15)
-	local from = bar.AbsolutePosition + bar.AbsoluteSize / 2
-	local to = button.AbsolutePosition + button.AbsoluteSize / 2
+	local from = Theme.toLayer("Popups", bar.AbsolutePosition + bar.AbsoluteSize / 2)
+	local to = Theme.toLayer("Popups", button.AbsolutePosition + button.AbsoluteSize / 2)
 	icon.Position = UDim2.fromOffset(from.X, from.Y)
 	local up = TweenService:Create(icon, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Position = UDim2.fromOffset(from.X, from.Y - 40),
@@ -125,74 +127,62 @@ local function rollEarned(kind: string)
 	end)
 end
 
-function RollHUD.start(openHatchery: () -> ())
-	gui = Widgets.new("ScreenGui", {
-		Name = "Rolls",
-		ResetOnSpawn = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
-	-- Top right, under the XP bar.
+function RollHUD.start(_openHatchery: () -> ())
+	gui = Theme.layer("Popups")
+	-- Top right, under the level card: the roll bar (pink, for Pets).
 	bar = Widgets.panel({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -126, 0, 52),
-		Size = UDim2.fromOffset(200, 18),
-		BackgroundColor3 = Color3.fromRGB(20, 18, 24),
+		Name = "RollBar",
+		Size = UDim2.fromOffset(300, 26),
+		LayoutOrder = 2,
+		Tint = "pink",
 		ClipsDescendants = true,
-	}, gui)
+	}, Theme.slot("topRight"))
+	Theme.panel(bar, "pink", "chip")
 	fill = Widgets.new("Frame", {
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Color3.fromRGB(200, 150, 255),
+		BackgroundColor3 = Theme.tints.pink.light,
+		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
 	}, bar)
-	Widgets.round(fill)
-	barText = Widgets.label("", 12, {
+	Widgets.round(fill, Theme.radius.chip)
+	barText = Widgets.label("", 14, {
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeTransparency = 0.4,
 		ZIndex = 2,
 	}, bar)
 
-	-- Right side, under Auto and Invite: Companions, then the geode chip.
-	button = Widgets.button("Companions", Color3.fromRGB(200, 150, 255), {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0.42, 3 * Widgets.MIN_TAP / 2 + 20),
-		Size = UDim2.fromOffset(110, Widgets.MIN_TAP),
-	}, gui)
-	button.TextSize = 15
-	badge = Widgets.label("0", 14, {
+	-- The Pets nav button carries the banked-roll badge.
+	button = HUD.navButton("pets") :: TextButton
+	badge = Widgets.label("0", 15, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.new(1, -4, 1, -6),
+		Size = UDim2.fromOffset(26, 26),
 		BackgroundTransparency = 0,
-		BackgroundColor3 = Widgets.BAD,
+		BackgroundColor3 = Theme.tints.pink.light,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
-		ZIndex = 3,
+		ZIndex = 6,
 	}, button)
-	Widgets.round(badge, 12)
-	geodeChip = Widgets.label("", 14, {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0.42, 5 * Widgets.MIN_TAP / 2 + 28),
-		Size = UDim2.fromOffset(110, 26),
+	Widgets.round(badge, 13)
+	geodeChip = Widgets.label("", 15, {
+		Size = UDim2.fromOffset(150, 32),
 		BackgroundTransparency = 0,
 		BackgroundColor3 = Widgets.PANEL,
-		TextColor3 = Color3.fromRGB(200, 170, 255),
 		TextXAlignment = Enum.TextXAlignment.Center,
+		LayoutOrder = 3,
 		Visible = false,
-	}, gui)
-	Widgets.round(geodeChip, 8)
+	}, Theme.slot("right"))
+	Theme.panel(geodeChip, "lilac", "chip")
 	toast = Widgets.label("", 18, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 110),
-		Size = UDim2.fromOffset(420, 30),
-		BackgroundTransparency = 0.2,
+		Position = UDim2.new(0.5, 0, 0, 196),
+		Size = UDim2.fromOffset(460, 36),
+		BackgroundTransparency = 0,
 		BackgroundColor3 = Widgets.PANEL,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
 	}, gui)
-	Widgets.round(toast, 8)
 
-	button.Activated:Connect(openHatchery)
 	showBar()
 	showGeodes()
 	State.changed:Connect(function(what)

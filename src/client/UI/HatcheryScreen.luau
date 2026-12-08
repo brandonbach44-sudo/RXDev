@@ -6,10 +6,8 @@
 --     with level, shiny and Rainbow marks; Equip, Feed Commons and Rainbow fusion.
 --   * Expeditions: trips out with their countdown and Claim, and a form to send a spare
 --     companion to an owned cave for 1, 4 or 8 hours.
--- Opens from the HUD's Companions button (key C). Placeholder layout, built in code.
-local Players = game:GetService("Players")
+-- Opens from the HUD's Companions button (P). Placeholder layout, built in code.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local GemInfo = require(ReplicatedStorage.Shared.GemInfo)
@@ -19,6 +17,7 @@ local CompanionOdds = require(ReplicatedStorage.Shared.Odds.Companions)
 local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
 
 local HatcheryScreen = {}
 
@@ -38,8 +37,7 @@ local REASONS = {
 	unknown = "That didn't work",
 }
 
-local player = Players.LocalPlayer
-local gui: ScreenGui
+local gui: Frame
 local panel: Frame
 local content: ScrollingFrame
 local toast: TextLabel
@@ -410,7 +408,7 @@ end
 ---------------------------------------------------------------- frame
 
 function HatcheryScreen.refresh()
-	if not gui.Enabled then
+	if not gui.Visible then
 		return
 	end
 	for name, button in tabButtons do
@@ -433,9 +431,9 @@ function HatcheryScreen.refresh()
 end
 
 function HatcheryScreen.toggle()
-	gui.Enabled = not gui.Enabled
+	gui.Visible = not gui.Visible
 	SoundController.play("UI_CLICK")
-	if gui.Enabled then
+	if gui.Visible then
 		HatcheryScreen.refresh()
 		Widgets.pulse(panel, 1.05)
 	end
@@ -443,7 +441,7 @@ end
 
 function HatcheryScreen.open(which: string?)
 	tab = which or tab
-	if not gui.Enabled then
+	if not gui.Visible then
 		HatcheryScreen.toggle()
 	else
 		HatcheryScreen.refresh()
@@ -451,14 +449,9 @@ function HatcheryScreen.open(which: string?)
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Hatchery",
-		ResetOnSpawn = false,
-		Enabled = false,
-		DisplayOrder = 5,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.screen("Hatchery", "Menus")
 	panel = Widgets.panel({
+		Tint = "pink",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.92, 0.86),
@@ -509,21 +502,18 @@ end
 
 function HatcheryScreen.start()
 	build()
+	Theme.titleBar(panel, "pink")
+	Theme.menu(gui, { panel = panel, close = HatcheryScreen.toggle })
 	State.changed:Connect(function(what)
 		if what == "companions" or what == "rolls" or (what == "bag" and tab == "Companions") then
 			HatcheryScreen.refresh()
-		end
-	end)
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == Enum.KeyCode.C then
-			HatcheryScreen.toggle()
 		end
 	end)
 	-- Expedition countdowns tick while the tab is open.
 	task.spawn(function()
 		while true do
 			task.wait(1)
-			if gui.Enabled and tab == "Expeditions" then
+			if gui.Visible and tab == "Expeditions" then
 				HatcheryScreen.refresh()
 			end
 		end

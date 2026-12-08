@@ -21,6 +21,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local SoundController = require(script.Parent.SoundController)
+local Theme = require(script.Parent.Parent.UI.Theme)
 
 local UnlockEffects = {}
 
@@ -28,7 +29,7 @@ local player = Players.LocalPlayer
 local FONT = Enum.Font.FredokaOne
 local GOLD = Color3.fromRGB(255, 205, 60)
 
-local gui: ScreenGui
+local gui: Frame
 local cardBusyUntil = 0
 
 local function root(): BasePart?
@@ -42,40 +43,41 @@ local function card(title: string, subtitle: string?, color: Color3, seconds: nu
 	local hold = seconds or 1.6
 	cardBusyUntil = os.clock() + wait + hold + 0.4
 	task.delay(wait, function()
-		local frame = Instance.new("Frame")
+		-- A glass card tinted by the moment's colour: pops in (0.8 -> 1.05 -> 1), holds, fades.
+		local frame = Instance.new("CanvasGroup")
 		frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		frame.Position = UDim2.fromScale(0.5, 0.3)
-		frame.Size = UDim2.fromOffset(520, 90)
-		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.fromOffset(0, if subtitle and subtitle ~= "" then 104 else 76)
+		frame.AutomaticSize = Enum.AutomaticSize.X
 		frame.Parent = gui
-		local scale = Instance.new("UIScale")
-		scale.Scale = 0.4
-		scale.Parent = frame
+		local tint = Theme.rarity(color)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 32)
+		pad.PaddingRight = UDim.new(0, 32)
+		pad.Parent = frame
+		Theme.glassGroup(frame, tint, "panel")
 		local main = Instance.new("TextLabel")
-		main.Size = UDim2.new(1, 0, 0, 52)
+		main.Size = UDim2.fromOffset(0, 60)
+		main.AutomaticSize = Enum.AutomaticSize.X
+		main.Position = UDim2.fromOffset(0, 8)
 		main.BackgroundTransparency = 1
-		main.Font = FONT
 		main.TextSize = 44
-		main.TextColor3 = color
-		main.TextStrokeTransparency = 0.1
 		main.Text = title
 		main.Parent = frame
+		Theme.text(main, 44, "display", Color3.new(1, 1, 1))
+		Theme.glow(main, tint)
 		local sub = Instance.new("TextLabel")
-		sub.Position = UDim2.fromOffset(0, 52)
-		sub.Size = UDim2.new(1, 0, 0, 30)
+		sub.Position = UDim2.fromOffset(0, 66)
+		sub.Size = UDim2.fromOffset(0, 28)
+		sub.AutomaticSize = Enum.AutomaticSize.X
 		sub.BackgroundTransparency = 1
-		sub.Font = FONT
-		sub.TextSize = 22
-		sub.TextColor3 = Color3.fromRGB(240, 236, 255)
-		sub.TextStrokeTransparency = 0.2
+		sub.TextSize = 20
 		sub.Text = subtitle or ""
 		sub.Parent = frame
-		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
-			:Play()
+		Theme.text(sub, 20, "body", Theme.lightText(tint))
+		Theme.pop(frame)
 		task.wait(hold)
-		local info = TweenInfo.new(0.4)
-		TweenService:Create(main, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		TweenService:Create(sub, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		TweenService:Create(frame, TweenInfo.new(0.4), { GroupTransparency = 1 }):Play()
 		Debris:AddItem(frame, 0.45)
 	end)
 end
@@ -384,11 +386,7 @@ local function onReturned(cave: number, reason: string)
 end
 
 function UnlockEffects.start()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "Moments"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 10
-	gui.Parent = player:WaitForChild("PlayerGui")
+	gui = Theme.layer("Popups")
 	Net.listen("LevelUp", onLevelUp)
 	Net.listen("Purchased", onPurchased)
 	Net.listen("ReturnedToCamp", onReturned)

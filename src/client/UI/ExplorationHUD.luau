@@ -1,15 +1,13 @@
 --!strict
 -- HUD for exploration (milestone 8):
---   * Ping button (and the F key) with its cooldown: Prospector's Ping.
+--   * Ping button (F, or Y on a gamepad) with its cooldown: Prospector's Ping, bottom right.
 --   * Cave meters, shown only where they apply: heat and cold (with the slow), luck mushroom
 --     stacks and time left, the dragon's wake meter, tide, haunted lanterns, gravity, and perfect
 --     heartbeats in a row with a beat pulse.
 --   * Banners: Mimic caught, Golden Mimic announcements, meteors falling, the dragon stirring,
 --     a minecart ride; and a countdown while a Journal challenge runs.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -17,14 +15,16 @@ local ExplorationController = require(script.Parent.Parent.Controllers.Explorati
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local State = require(script.Parent.Parent.Controllers.State)
 local Widgets = require(script.Parent.Widgets)
+local Theme = require(script.Parent.Theme)
+local Controls = require(script.Parent.Parent.Controllers.Controls)
 
 local X = Config.Exploration
-local player = Players.LocalPlayer
 
 local ExplorationHUD = {}
 
-local gui: ScreenGui
+local gui: Frame
 local pingButton: TextButton
+local pingText: TextLabel
 local meters: Frame
 local rows: { [string]: TextLabel } = {}
 local banner: Frame
@@ -41,9 +41,7 @@ local function showBanner(text: string, color: Color3?, seconds: number?)
 	bannerText.Text = text
 	bannerText.TextColor3 = color or Widgets.TEXT
 	banner.Visible = true
-	banner.Position = UDim2.new(0.5, 0, 0, 104)
-	TweenService:Create(banner, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 120) })
-		:Play()
+	Theme.pop(banner)
 	local shown = bannerText.Text
 	task.delay(seconds or 3, function()
 		if bannerText.Text == shown then
@@ -131,50 +129,60 @@ local function pressPing()
 end
 
 local function build()
-	gui = Widgets.new("ScreenGui", {
-		Name = "Exploration",
-		ResetOnSpawn = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, player:WaitForChild("PlayerGui"))
+	gui = Theme.layer("Popups")
 
-	pingButton = Widgets.button("Ping", Color3.fromRGB(120, 220, 255), {
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -12, 1, -170),
-		Size = UDim2.fromOffset(72, Widgets.MIN_TAP + 6),
-	}, gui)
-	pingButton.Activated:Connect(pressPing)
+	-- Bottom right, first in the row with Sell and Menu.
+	pingButton = Widgets.button("", Theme.tints.cyan.light, {
+		Name = "Ping",
+		Size = UDim2.fromOffset(0, 56),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 1,
+		Tint = "cyan",
+	}, Theme.slot("bottomRight"))
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 12)
+	pad.PaddingRight = UDim.new(0, 16)
+	pad.Parent = pingButton
+	Widgets.list(pingButton, 10, true).VerticalAlignment = Enum.VerticalAlignment.Center
+	Controls.hint(pingButton, "ping", 30).LayoutOrder = 1
+	pingText = Widgets.label("Ping", 20, {
+		Size = UDim2.fromOffset(0, 56),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 2,
+	}, pingButton)
 
+	-- Top right, under the level card and roll bar: the cave meters.
 	meters = Widgets.panel({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 180),
-		Size = UDim2.fromOffset(240, 0),
+		Name = "Meters",
+		Size = UDim2.fromOffset(300, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 0.25,
+		LayoutOrder = 4,
 		Visible = false,
-	}, gui)
-	Widgets.pad(meters, 6)
+		Tint = "clear",
+	}, Theme.slot("topRight"))
+	Widgets.pad(meters, 8)
 	Widgets.list(meters, 2)
 
 	banner = Widgets.panel({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 120),
-		Size = UDim2.fromOffset(380, 40),
+		Position = UDim2.new(0.5, 0, 0, 196),
+		Size = UDim2.fromOffset(460, 44),
 		Visible = false,
+		Tint = "clear",
 	}, gui)
-	bannerText = Widgets.label("", 18, {
+	bannerText = Widgets.label("", 19, {
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextScaled = true,
 	}, banner)
-	Widgets.pad(banner, 6)
+	Widgets.pad(banner, 8)
 
-	challengeLabel = Widgets.label("", 26, {
+	challengeLabel = Widgets.label("", 30, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 166),
-		Size = UDim2.fromOffset(300, 32),
+		Position = UDim2.new(0.5, 0, 0, 248),
+		Size = UDim2.fromOffset(300, 36),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeTransparency = 0.2,
-		TextColor3 = Widgets.GOLD,
+		TextColor3 = Theme.tints.gold.light,
 		Visible = false,
 	}, gui)
 end
@@ -224,9 +232,8 @@ function ExplorationHUD.start()
 	task.spawn(function()
 		while true do
 			local left = pingReadyAt - os.clock()
-			pingButton.Text = if left > 0 then `{math.ceil(left)}s` else "Ping"
-			pingButton.AutoButtonColor = left <= 0
-			pingButton.BackgroundColor3 = if left > 0 then Widgets.PANEL_LIGHT else Color3.fromRGB(120, 220, 255)
+			pingText.Text = if left > 0 then `Ping {math.ceil(left)}s` else "Ping"
+			pingButton.BackgroundTransparency = if left > 0 then 0.45 else Theme.panelTransparency
 			if challengeEnds then
 				local remaining = challengeEnds - workspace:GetServerTimeNow()
 				challengeLabel.Visible = remaining > 0
@@ -237,11 +244,7 @@ function ExplorationHUD.start()
 			task.wait(0.1)
 		end
 	end)
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == Enum.KeyCode.F then
-			pressPing()
-		end
-	end)
+	Controls.on("ping", pressPing)
 end
 
 return ExplorationHUD
