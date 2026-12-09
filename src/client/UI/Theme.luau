@@ -95,18 +95,18 @@ Theme.minScale = 0.55 -- small phone screens stop shrinking here
 
 -- Image ids for the art pass ("" shows the placeholder glyph).
 Theme.icons = {
-	cash = "",
-	prisms = "",
-	dust = "",
-	book = "",
-	vault = "",
-	pets = "",
-	skills = "",
-	journal = "",
-	bag = "",
-	sell = "",
+	cash = "rbxassetid://85213408962163",
+	prisms = "rbxassetid://90886787625362",
+	dust = "rbxassetid://97205062170067",
+	book = "rbxassetid://116073344573855",
+	vault = "rbxassetid://72998978432504",
+	pets = "rbxassetid://81959467102450",
+	skills = "rbxassetid://81620824796036",
+	journal = "rbxassetid://117701171054770",
+	bag = "rbxassetid://136848772717117",
+	sell = "rbxassetid://90704117303809",
 	menu = "",
-	ping = "",
+	ping = "rbxassetid://75810109398591",
 	level = "",
 }
 Theme.glyphs = {

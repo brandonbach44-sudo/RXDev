@@ -86,10 +86,14 @@ function HUD.hintChip(name: string, text: string, tint: string, action: string, 
 	}, Theme.slot("bottomRight"))
 	local content = row(button, Theme.minTouch, 8, 12, 8)
 	Controls.hint(content, action, 24).LayoutOrder = 1
+	-- The action's icon, when it has one (Theme.icons).
+	if ((Theme.icons :: any)[name:lower()] or "") ~= "" then
+		Theme.icon(content, name:lower(), 22, (Theme.tints :: any)[tint].light).LayoutOrder = 2
+	end
 	local label = Widgets.label(text, 16, {
 		Size = UDim2.fromOffset(0, Theme.minTouch),
 		AutomaticSize = Enum.AutomaticSize.X,
-		LayoutOrder = 2,
+		LayoutOrder = 3,
 	}, content)
 	return button, label
 end
@@ -233,16 +237,19 @@ local function build()
 		Tint = "orange",
 	}, Theme.slot("bottomCenter"))
 	Theme.panel(bag, "orange", "panel")
+	local bagIcon = Theme.icon(bag, "bag", 24, Theme.tints.orange.light)
+	bagIcon.AnchorPoint = Vector2.new(0, 0.5)
+	bagIcon.Position = UDim2.new(0, 12, 0.5, 0)
 	Widgets.label("BAG", 12, {
-		Position = UDim2.fromOffset(16, 0),
-		Size = UDim2.new(0, 40, 1, 0),
+		Position = UDim2.fromOffset(40, 0),
+		Size = UDim2.new(0, 36, 1, 0),
 		TextColor3 = Theme.lightText(Theme.tints.orange),
 	}, bag)
 	local track = Widgets.panel({
 		Name = "Bar",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 54, 0.5, 0),
-		Size = UDim2.new(1, -150, 0, 12),
+		Position = UDim2.new(0, 76, 0.5, 0),
+		Size = UDim2.new(1, -172, 0, 12),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		ClipsDescendants = true,
 	}, bag)
