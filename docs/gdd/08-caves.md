@@ -104,7 +104,7 @@ Fully discovering a cave gives +1% Gem Luck permanently, so 12 caves give +12%. 
 
 | Cave | Zones (layer 1) | Hidden area | Easter egg | Challenge |
 | --- | --- | --- | --- | --- |
-| 1 Sunlit Quarry | Quarry Floor, Crane Yard, Waterfall Ledge | The room behind the waterfall; the old crane cab | A rubber duck dangling from the crane hook | Climb the scaffolding tower to the top |
+| 1 Sunlit Quarry | Crane Yard, First Cut, Sandstone Steps | The old crane cab; the room behind the waterfall | A duck on the crane hook (the Golden Duck sits on the scaffolding) | Climb the scaffolding tower to the top |
 | 2 Mossy Tunnels | Root Maze, Dripping Hall, Glowworm Grotto | A passage behind a curtain of roots | A frog choir that sings if you stand still for 10 seconds | Escape the Root Maze against the clock |
 | 3 Crystal Caverns | Echo Hall, Shard Bridge, Prism Chamber | The Prism Chamber, opened by playing the singing crystals in order | A crystal that reflects you wearing a crown | Cross the Shard Bridge without touching the glowing tiles |
 | 4 Magma Veins | Lava Falls, Forge Ruins, Obsidian Altar | The obsidian altar, reached by a minecart over the lava | A marshmallow stick by a lava pool you can toast | Lava-rock hopping course |
@@ -143,3 +143,40 @@ Each cave has a Guardian: a giant ore creature that players mine together. It wa
 ## World events in caves
 
 A world event is always running in every cave, and a new one starts every 15 minutes: Meteor Shower (x2 rare nodes), Miner's Frenzy (x2 speed and XP), Crystal Bloom (x2 quality and size luck) and Blood Moon (x2 mutation chance). Three of them spawn their own glowing event nodes, the only source of their event mutations and secrets. Each event also doubles one Spotlight gem per cave. The full list is on the Variants and Mutations tab.
+
+## Cave rework
+
+Caves are being rebuilt one at a time, starting with Cave 1. Odds, rock counts, prices, rebirth and the economy do not change; only the place itself does. Caves 2–12 keep their current maps until their turn.
+
+### Cave 1: Sunlit Quarry, the open pit
+
+- **Shape:** a big terraced quarry under open sky, about 300 × 190 studs at the rim and 90 deep (rim cliff +24 down to the Quarry Floor at -72). It sits between Gem Plaza and Cave 2. Players arrive on the rim from the plaza and work down a spiral haul road: 14 studs wide (room for two players), sloping about 14°, winding clockwise around the pit one terrace at a time.
+- **Layers are levels of the pit:** Layer 1 is the rim (free with the cave). Layers 2–4 are three terraces, each 18 studs lower than the last and 16–40 studs wide; they are wider on the long sides of the pit. Layer 5 is the Quarry Floor. A themed blocker on the haul road opens when its layer is bought: a rockslide (2), a wooden barricade (3), a fallen crane arm (4) and a collapsed scaffold (5).
+- **Crane Yard** (zone, on the rim): cranes, scaffolding and a small site office.
+- **Blasting galleries:** two short tunnels cut into the back wall of each terrace. Each is 30–50 studs long with one bend and ends in a small room. They are darker, lit by lanterns, with rocks in their walls.
+- **Waterfall Ledge** (zone, terrace 3): a waterfall pours from the rim down a sheer notch into a pool on the Quarry Floor. A narrow wet ledge at terrace 3's height leads to the hidden room behind the falls.
+- **Quarry Floor** (zone, layer 5): rubble and the pool. On the far side, a dark tunnel runs level to Cave 2's gate, then climbs to Cave 2's hall.
+- **Easter-egg spot:** one awkward cranny high on terrace 2's west wall, left empty for now. It is marked with the `EasterEggSpot` attribute (Cave1.QuarryMarks).
+- **Shape details:** terrace edges wobble by about 15% except near the haul road; each terrace's back wall rises and falls a few studs. There are three rock spurs, two rim overhangs, and a slumped stretch of terrace 3's west side, crossed by a plank bridge. The Quarry Floor has four boulders and a rock pillar.
+- **Haul-road stretches stay level:** the flat stretches between ramps keep their terrace's height, so no lower level can open a hole beside the road.
+- **Journal, in pit order** (zone n is on layer ⌈n/3⌉):
+  - Rim: Crane Yard, First Cut, Sandstone Steps.
+  - Terrace 2: Pulley Hall, Dusty Store, Timber Run.
+  - Terrace 3: Waterfall Ledge, Lamp Gallery, Amber Seam.
+  - Terrace 4: Old Sump, Echo Pit, Foreman's Ledge.
+  - Floor: Quarry Floor, Bedrock Shelf, Root Cellar.
+- **Hidden areas, notes and extras:**
+  - Hidden area 1 is the crane cab on the rim, reached up the scaffolding challenge and across a plank walkway. Hidden area 2 is the room behind the waterfall, with its chest.
+  - Notes: note 5 is in the site office, notes 1–3 are in the west galleries' end rooms on terraces 2–4, and note 4 is by the pool.
+  - The Golden Duck sits on a scaffold plank and the easter egg hangs on the crane hook.
+- **Pockets:** one per layer, behind a cracked wall:
+  - the rim, in the north cliff;
+  - terraces 2–4, in the end rooms of the east galleries;
+  - the floor, in its east wall.
+- **Areas:** one height band per layer across the whole pit, so standing on a terrace puts you in its layer. Cave 2's Area starts at its gate at the end of the floor tunnel.
+- **Camp:** on the rim beside the mine entrance.
+- **Walls:** uneven, layered Terrain rock (Slate and Rock with Sandstone bands). Terraces vary in width and have rockfall heaps and ledges.
+- **Lighting:** bright sun in the pit; the galleries and the hidden room are darker, with warm lantern light.
+- **Props:** stylised low-poly models from ModelLibrary or the free Creator Store (docs/assets.md). These include cranes, scaffolding, plank walkways and stairs, mine carts and rails along the haul road, dynamite crates, barrels, wheelbarrows, a drill rig, gallery supports and lanterns, safety fences on terrace edges, signposts, rubble, and bushes and small trees on the rim. No prop may block the haul road, the rocks in the walls or the spawn points.
+- **Props** are built from parts in the low-poly style (docs/assets.md). The style-matching free models are generator-script ProceduralModels and were rejected.
+- Built by `tools/studio/build_cave1_quarry.luau` (terrain), `build_cave1_world.luau` (Areas, gates, camp, waterfall, props), then `build_exploration.luau` and `place_nodes.luau` (both set to Cave 1 only). Rocks: about 145–285 wall spawns per layer, about 10% floor, and 12 in each pocket.

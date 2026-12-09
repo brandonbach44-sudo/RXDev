@@ -36,23 +36,24 @@ type CaveEntry = {
 local caves: { CaveEntry } = {
 	{
 		zones = {
-			"Quarry Floor",
+			-- In pit order (zone n is on layer ceil(n / 3)): the rim, terraces 2-4, the floor.
 			"Crane Yard",
-			"Waterfall Ledge",
+			"First Cut",
 			"Sandstone Steps",
 			"Pulley Hall",
 			"Dusty Store",
 			"Timber Run",
+			"Waterfall Ledge",
 			"Lamp Gallery",
-			"Old Sump",
 			"Amber Seam",
+			"Old Sump",
 			"Echo Pit",
 			"Foreman's Ledge",
+			"Quarry Floor",
 			"Bedrock Shelf",
 			"Root Cellar",
-			"First Cut",
 		},
-		hidden = { "The room behind the waterfall", "The old crane cab" },
+		hidden = { "The old crane cab", "The room behind the waterfall" }, -- the rim, terrace 3
 		notes = {
 			"Day one. The quarry gives up quartz like bread. I want what is under it.",
 			"The crane men laugh at me. They say the rock ends at the bottom. It never ends.",

@@ -15,9 +15,17 @@
 --   * Floor markers (about 10%): only right against a wall, corners first - small clusters,
 --     never in open floor space.
 --   * Where a room has fewer than MIN_WALL wall markers, rock pillars are added in clear floor
---     space (and Cave 1's open quarry always gets PILLARS_QUARRY of them), then it samples
+--     space, then it samples
 --     again.
+--
+-- Cave 1 (the open-pit quarry) has several Area boxes per layer, each a height band holding one
+-- level of the pit: every box is sampled, the floor is found per grid column (a column whose
+-- ground is not inside the box is skipped), no pillars are added, and a layer keeps at most
+-- MAX_MARKERS markers (a random subsample).
 -- Returns a per-layer summary: wall markers / floor markers (and pillars added).
+--
+-- ONLY limits the run to some caves; set _G.PLACE_NODES_LAYERS = { 2, 3 } before running to do
+-- only those layers (a whole quarry can take longer than one Studio MCP call allows).
 
 local CollectionService = game:GetService("CollectionService")
 
@@ -30,8 +38,11 @@ local RAY = 60
 local FLOOR_SHARE = 0.1
 local MIN_WALL = 60 -- per main room: 40 rocks plus room to respawn elsewhere and for Mimics to run
 local MIN_WALL_POCKET = 14 -- a pocket opens 10 rocks
+local MIN_POCKET_SPAWNS = 12 -- fewer than this and a pocket keeps the markers it was built with
 local FRONT_CLEAR = 2.6 -- studs in front of a wall node that must be open
-local PILLARS_QUARRY = 4
+local MAX_MARKERS = 360
+local ONLY = { [1] = true } -- nil: every cave
+local LAYERS = _G.PLACE_NODES_LAYERS or { 1, 2, 3, 4, 5 }
 local PILLAR = Vector3.new(6, 14, 6)
 
 local Caves = workspace.World.Caves
@@ -153,6 +164,19 @@ local function keepouts(caveFolder)
 				table.insert(list, { pos = d.Position, r = 6 })
 			elseif d.Name == "FalseWall" then
 				table.insert(list, { pos = d.Position, r = 9 })
+			elseif d.Name == "JournalItem" or d.Name == "Chest" then
+				table.insert(list, { pos = d.Position, r = 3.5 })
+			end
+		elseif d.Name == "NodeSpawns" and d.Parent and d.Parent.Parent and d.Parent.Parent.Name == "Pockets" then
+			-- A pocket room's own spawns: the layer's markers stay out of it.
+			local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+			for _, m in d:GetChildren() do
+				lo = lo:Min(m.Position)
+				hi = hi:Max(m.Position)
+			end
+			if lo.X < math.huge then
+				local box = { CFrame = CFrame.new((lo + hi) / 2), Size = (hi - lo) + Vector3.new(6, 10, 6) }
+				table.insert(list, { box = box, margin = 1 })
 			end
 		end
 	end
@@ -165,7 +189,10 @@ local function blocked(list, pos)
 			if insideBox(k.box, pos, k.margin) then
 				return true
 			end
-		elseif (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(k.pos.X, 0, k.pos.Z)).Magnitude < k.r and math.abs(pos.Y - k.pos.Y) < 12 then
+		elseif
+			(Vector3.new(pos.X, 0, pos.Z) - Vector3.new(k.pos.X, 0, k.pos.Z)).Magnitude < k.r
+			and math.abs(pos.Y - k.pos.Y) < 12
+		then
 			return true
 		end
 	end
@@ -179,24 +206,38 @@ for i = 0, 15 do
 end
 
 -- Wall hits inside `box` (the room), with their floor below. Returns { pos, normal, floorY }.
+-- `floorY` nil: find the floor under each grid column inside the box.
 local function wallHits(box, floorY, avoid)
 	local hits = {}
 	local half = box.Size / 2
 	for gx = -half.X + 2, half.X - 2, GRID do
 		for gz = -half.Z + 2, half.Z - 2, GRID do
 			local base = box.CFrame:PointToWorldSpace(Vector3.new(gx, 0, gz))
-			for _, h in HEIGHTS do
+			local columnFloor = floorY
+			if not columnFloor then
+				local top = Vector3.new(base.X, box.Position.Y + half.Y - 0.5, base.Z)
+				local down = workspace:Raycast(top, Vector3.new(0, -box.Size.Y, 0), geometryParams)
+				columnFloor = down and down.Normal.Y > 0.6 and down.Position.Y
+			end
+			for _, h in if columnFloor then HEIGHTS else {} do
+				local floorY = columnFloor
 				local origin = Vector3.new(base.X, floorY + h, base.Z)
 				-- Only cast from open air.
 				if #workspace:GetPartBoundsInBox(CFrame.new(origin), Vector3.one * 0.5, overlap) == 0 then
 					for _, dir in DIRS do
 						local r = workspace:Raycast(origin, dir * RAY, geometryParams)
 						if r and math.abs(r.Normal.Y) < 0.35 and insideBox(box, r.Position, 1) then
-							table.insert(hits, { pos = r.Position, normal = Vector3.new(r.Normal.X, r.Normal.Y * 0.3, r.Normal.Z).Unit })
+							table.insert(hits, {
+								pos = r.Position,
+								normal = Vector3.new(r.Normal.X, r.Normal.Y * 0.3, r.Normal.Z).Unit,
+							})
 						end
 					end
 				end
 			end
+		end
+		if gx % (GRID * 6) < GRID then
+			task.wait()
 		end
 	end
 	-- Keep the good ones, spaced out.
@@ -214,7 +255,8 @@ local function wallHits(box, floorY, avoid)
 		return a.pos.Y < b.pos.Y
 	end)
 	for _, hit in hits do
-		local below = workspace:Raycast(hit.pos + hit.normal * 1.2, Vector3.new(0, -(MAX_HEIGHT + 3), 0), geometryParams)
+		local below =
+			workspace:Raycast(hit.pos + hit.normal * 1.2, Vector3.new(0, -(MAX_HEIGHT + 3), 0), geometryParams)
 		local height = if below then hit.pos.Y - below.Position.Y else math.huge
 		if
 			below
@@ -277,7 +319,8 @@ end
 local function addPillar(parent, box, floorY, avoid, color, material)
 	local half = box.Size / 2
 	for _ = 1, 40 do
-		local local_ = Vector3.new(rng:NextNumber(-half.X + 10, half.X - 10), 0, rng:NextNumber(-half.Z + 10, half.Z - 10))
+		local local_ =
+			Vector3.new(rng:NextNumber(-half.X + 10, half.X - 10), 0, rng:NextNumber(-half.Z + 10, half.Z - 10))
 		local base = box.CFrame:PointToWorldSpace(local_)
 		local at = Vector3.new(base.X, floorY, base.Z)
 		local clear = #workspace:GetPartBoundsInBox(
@@ -288,8 +331,13 @@ local function addPillar(parent, box, floorY, avoid, color, material)
 		if clear and not blocked(avoid, at) then
 			local p = Instance.new("Part")
 			p.Name = "Pillar"
-			p.Size = Vector3.new(PILLAR.X * rng:NextNumber(0.85, 1.2), math.min(PILLAR.Y, box.Size.Y - 1), PILLAR.Z * rng:NextNumber(0.85, 1.2))
-			p.CFrame = CFrame.new(at + Vector3.new(0, p.Size.Y / 2, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+			p.Size = Vector3.new(
+				PILLAR.X * rng:NextNumber(0.85, 1.2),
+				math.min(PILLAR.Y, box.Size.Y - 1),
+				PILLAR.Z * rng:NextNumber(0.85, 1.2)
+			)
+			p.CFrame = CFrame.new(at + Vector3.new(0, p.Size.Y / 2, 0))
+				* CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
 			p.Color = color
 			p.Material = material
 			p.Anchored = true
@@ -327,7 +375,31 @@ local function floorOf(box)
 	return if r then r.Position.Y else box.Position.Y - box.Size.Y / 2
 end
 
-local function place(folder, box, floorY, avoid, minWall, pillarParent, color, material, forcePillars)
+-- Spaced-out wall hits across several boxes (one level of the quarry), capped at `cap`.
+local function wallHitsMany(boxes, avoid, cap)
+	local all = {}
+	for _, box in boxes do
+		for _, hit in wallHits(box, nil, avoid) do
+			local ok = true
+			for _, k in all do
+				if (k.pos - hit.pos).Magnitude < SPACING then
+					ok = false
+					break
+				end
+			end
+			if ok then
+				table.insert(all, hit)
+			end
+		end
+		task.wait()
+	end
+	while #all > cap do
+		table.remove(all, rng:NextInteger(1, #all))
+	end
+	return all
+end
+
+local function place(folder, box, floorY, avoid, minWall, pillarParent, color, material, forcePillars, keepIfFewer)
 	local added = 0
 	for _ = 1, forcePillars or 0 do
 		if addPillar(pillarParent, box, floorY, avoid, color, material) then
@@ -335,7 +407,7 @@ local function place(folder, box, floorY, avoid, minWall, pillarParent, color, m
 		end
 	end
 	refreshParams()
-	local walls = wallHits(box, floorY, avoid)
+	local walls = if typeof(box) == "table" then wallHitsMany(box, avoid, MAX_MARKERS) else wallHits(box, floorY, avoid)
 	local tries = 0
 	while #walls < minWall and tries < 6 and pillarParent do
 		if addPillar(pillarParent, box, floorY, avoid, color, material) then
@@ -346,10 +418,21 @@ local function place(folder, box, floorY, avoid, minWall, pillarParent, color, m
 		walls = wallHits(box, floorY, avoid)
 		task.wait()
 	end
+	local floors = floorSpots(walls, math.floor(#walls * FLOOR_SHARE / (1 - FLOOR_SHARE) + 0.5), avoid)
+	if keepIfFewer and #walls + #floors < keepIfFewer then
+		local w, f = 0, 0
+		for _, m in folder:GetChildren() do
+			if m:GetAttribute("Surface") == "Wall" then
+				w += 1
+			else
+				f += 1
+			end
+		end
+		return w, f, 0
+	end
 	for _, old in folder:GetChildren() do
 		old:Destroy()
 	end
-	local floors = floorSpots(walls, math.floor(#walls * FLOOR_SHARE / (1 - FLOOR_SHARE) + 0.5), avoid)
 	for _, w in walls do
 		marker(folder, w.pos, w.normal, "Wall")
 	end
@@ -361,8 +444,27 @@ end
 
 ---------------------------------------------------------------- run
 
+local function inRun(instance)
+	if not ONLY then
+		return true
+	end
+	for c in ONLY do
+		local caveFolder = Caves:FindFirstChild(`Cave{c}`)
+		if caveFolder and instance:IsDescendantOf(caveFolder) then
+			-- Only the layers being redone.
+			for _, l in LAYERS do
+				local holder = if l == 1 then caveFolder else caveFolder:FindFirstChild(`Layer{l}`)
+				local exploration = holder and holder:FindFirstChild("Exploration")
+				if instance.Parent == holder or instance.Parent == exploration then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
 for _, old in CollectionService:GetTagged(TAG) do
-	if old:IsA("BasePart") and old.Name == "Pillar" then
+	if old:IsA("BasePart") and old.Name == "Pillar" and inRun(old) then
 		old:Destroy()
 	end
 end
@@ -372,20 +474,32 @@ overlap.FilterDescendantsInstances = excluded(true)
 local summary = {}
 for c = 1, 12 do
 	local caveFolder = Caves:FindFirstChild(`Cave{c}`)
-	if not caveFolder then
+	if not caveFolder or (ONLY and not ONLY[c]) then
 		continue
 	end
+	local quarry = c == 1
 	local avoid = keepouts(caveFolder)
 	local color, material = wallLook(caveFolder)
 	local row = {}
-	for l = 1, 5 do
+	for _, l in LAYERS do
 		local layerFolder = caveFolder:FindFirstChild(`Layer{l}`)
 		local holder = if l == 1 then caveFolder else layerFolder
 		local box = holder and mainRoom(holder)
 		local spawns = layerFolder and layerFolder:FindFirstChild("NodeSpawns")
 		if box and spawns then
 			local parent = holder:FindFirstChild("Exploration") or holder
-			local w, f, added = place(spawns, box, floorOf(box), avoid, MIN_WALL, parent, color, material, if c == 1 and l == 1 then PILLARS_QUARRY else 0)
+			local w, f, added
+			if quarry then
+				local boxes = {}
+				for _, a in holder:GetChildren() do
+					if a.Name == "Area" and a:IsA("BasePart") then
+						table.insert(boxes, a)
+					end
+				end
+				w, f, added = place(spawns, boxes, nil, avoid, 0, nil, color, material, 0)
+			else
+				w, f, added = place(spawns, box, floorOf(box), avoid, MIN_WALL, parent, color, material, 0)
+			end
 			-- Hidden pockets: their own small rooms.
 			local pockets = layerFolder:FindFirstChild("Pockets")
 			local pw, pf = 0, 0
@@ -403,12 +517,28 @@ for c = 1, 12 do
 					pocketBox.Size = (hi - lo) + Vector3.new(8, 10, 8)
 					pocketBox.CFrame = CFrame.new((lo + hi) / 2 + Vector3.new(0, 4, 0))
 					local pocketAvoid = { { pos = wall.Position, r = 2.5 } }
-					local a, b = place(pSpawns, pocketBox, floorOf(pocketBox), pocketAvoid, MIN_WALL_POCKET, nil, color, material, 0)
+					local a, b = place(
+						pSpawns,
+						pocketBox,
+						floorOf(pocketBox),
+						pocketAvoid,
+						MIN_WALL_POCKET,
+						nil,
+						color,
+						material,
+						0,
+						MIN_POCKET_SPAWNS
+					)
 					pw += a
 					pf += b
 				end
 			end
-			table.insert(row, `{l}:{w}w/{f}f` .. (if added > 0 then `+{added}p` else "") .. (if pw > 0 then ` (pocket {pw}w/{pf}f)` else ""))
+			table.insert(
+				row,
+				`{l}:{w}w/{f}f`
+					.. (if added > 0 then `+{added}p` else "")
+					.. (if pw > 0 then ` (pocket {pw}w/{pf}f)` else "")
+			)
 		end
 		task.wait()
 	end

@@ -21,7 +21,7 @@ local list: { Cave } = {
 		requiresRebirths = 0,
 		mechanic = "tutorial",
 		specialNode = "shiny",
-		zones = { "Quarry Floor", "Crane Yard", "Waterfall Ledge" },
+		zones = { "Crane Yard", "First Cut", "Sandstone Steps" },
 	},
 	{
 		id = 2,

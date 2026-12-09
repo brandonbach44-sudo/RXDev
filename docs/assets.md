@@ -22,7 +22,7 @@ HUD icons and the Crystal Glass UI.
 
 Lights, Supports & Structures, Carts & Rails, Crates & Barrels, Tools & Machinery,
 Plants & Nature, Crystals & Rocks, Water & Effects, Misc, and `_Later` (kept for later
-milestones, not for cave dressing): `_Later/Equipment` and `_Later/Companions`.
+milestones, not for cave dressing): `_Later/Equipment`, `_Later/Companions` and `_Later/Plaza`.
 
 ## Models kept
 
@@ -40,10 +40,9 @@ the asset ID is that mesh's. Part-built models have no mesh, so their source is 
 | diamond gem | Crystals & Rocks | Zombies1Million2 | 11856249275 | cut gem, 10×6×10 |
 | Meshes/ico_sphere | Crystals & Rocks | Zombies1Million2 | 11926848797 | faceted red ball, 50×53×53 |
 | Meshes/organic_gemPile01 | Crystals & Rocks | budgetFox | 5195542239 | large pink cluster, 80×85×56 |
-| Pink Crystal | Crystals & Rocks | budgetFox | 5195542239 | same mesh as the gem pile, smaller (13×16×10); decide keep or delete |
-| Meshy_3de4f6bb_20260818221701 | Tools & Machinery | Loulou061102 | 140512486242662 | small blue ore lump (AI-made), 2×1×2; may belong in Crystals & Rocks |
-| Lemonade stand | Supports & Structures | unknown (part-built) | — | 35 parts, Plaza use |
-| Shop | Supports & Structures | XAXA (lantern mesh) | 3255273871 | 138 parts, lantern and "SHOP" sign, Plaza use |
+| Meshy_3de4f6bb_20260818221701 | Crystals & Rocks | Loulou061102 | 140512486242662 | small blue ore lump (AI-made), 2×1×2 |
+| Lemonade stand | _Later/Plaza | unknown (part-built) | — | 35 parts, cartoony stall |
+| Shop | _Later/Plaza | XAXA (lantern mesh) | 3255273871 | 138 parts, lantern and "SHOP" sign |
 | Blocky Pickaxe Set | _Later/Equipment | unknown (part-built) | — | 18 pickaxes, 225 parts |
 | Pickaxes (8 tools) | _Later/Equipment | unknown (part-built) | — | Wooden to Aquatic Crystalline |
 | Model shovel/Pickaxe (5 tools) | _Later/Equipment | willozzy_dev, 1SamDev | 12453312252, 14225724022 | its Iron Pickaxe held a `require()` loader script (deleted) |
@@ -55,7 +54,45 @@ the asset ID is that mesh's. Part-built models have no mesh, so their source is 
 | PetPack | _Later/Companions | mixed (B3VEL, LuaBearyGood, others) | — | 97 pets, 990 parts |
 
 Removed on 2026-12-09: both UIverse UI kits, defaultAccessory, Friendly_Raptor,
-Cartoon_Spinosaurus and CRYSTAL.obj (style clash or unused).
+Cartoon_Spinosaurus and CRYSTAL.obj (style clash or unused), and Pink Crystal (same mesh as
+the gem pile, glossy look clashes).
+
+## Cave 1 (Sunlit Quarry) props
+
+Built from parts by `tools/studio/build_cave1_world.luau` in the stylised low-poly look: flat
+colours, SmoothPlastic, Wood, Metal and Slate, chunky shapes. One copy of each is kept in
+ModelLibrary.
+
+| Name | Folder | Creator | Asset ID | Notes |
+| --- | --- | --- | --- | --- |
+| Barrel, Crate, TNTCrate | Crates & Barrels | part-built (Claude) | — | 5–12 parts each |
+| Wheelbarrow, DrillRig, Crane | Tools & Machinery | part-built (Claude) | — | the big crane is about 120 parts, with a cab |
+| MineCart | Carts & Rails | part-built (Claude) | — | 12 parts, loaded with ore or empty |
+| Lantern, LanternPost | Lights | part-built (Claude) | — | warm PointLight |
+| Support, Scaffold, SiteOffice | Supports & Structures | part-built (Claude) | — | gallery timber frame, pole scaffold, plank hut |
+| Signpost | Misc | part-built (Claude) | — | SurfaceGui text |
+| Rubble, Bush, Tree | Plants & Nature | part-built (Claude) | — | ball-leaf trees, rock piles |
+
+The rails, sleepers, safety fences, plank bridge, walkway and waterfall are built in place and
+are not kept in ModelLibrary.
+
+### Rejected for Cave 1 (2026-12-09)
+
+These free cube3D Creator Store models matched the style, but they are ProceduralModels. Their
+generator ModuleScripts build the parts, and without the scripts each one shows a red "OOF!"
+placeholder. They were deleted, not kept.
+
+| Name | Creator | Asset ID |
+| --- | --- | --- |
+| Lattice Crane | cube3D | 123324558858934 |
+| Tnt Crate | cube3D | 110552392844978 |
+| Mining Rig | cube3D | 113379989448904 |
+| Palisade Fence | cube3D | 83268641698291 |
+| Crane Boom | cube3D | 111493801716877 |
+| Cross Signpost | cube3D | 135664089937693 |
+| Drilling Tower | cube3D | 100349674651095 |
+| Industrial Crane | cube3D | 120841256369732 |
+| Handling Tower | cube3D | 72098397931264 |
 
 ## Images
 
