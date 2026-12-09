@@ -248,7 +248,7 @@ local DEFINITIONS: { [string]: Definition } = {
 	MechanicState = { kind = "event", toServer = false }, -- ({ heat, cold, stacks, stackUntil, wake, ... })
 	MechanicEvent = { kind = "event", toServer = false }, -- (name, detail) roar, meteors, minecart, ...
 	JournalFound = { kind = "event", toServer = false }, -- (discoveryId, { prisms, rolls, reward, fullCave })
-	ChallengeState = { kind = "event", toServer = false }, -- (discoveryId, endsAt) or (discoveryId, nil, seconds?)
+	ChallengeState = { kind = "event", toServer = false }, -- (discoveryId, endsAt) or (discoveryId, nil, seconds?); seconds -1: failed
 	Announcement = { kind = "event", toServer = false }, -- (text, color)
 }
 

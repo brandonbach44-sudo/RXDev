@@ -206,9 +206,11 @@ function ExplorationHUD.start()
 		if endsAt then
 			SoundController.play("CHALLENGE")
 			showBanner(`Challenge: {discovery and discovery.name or ""}! Reach the flag`, Widgets.GOLD)
-		elseif seconds then
+		elseif seconds and seconds >= 0 then
 			SoundController.play("CHALLENGE", { pitch = 1.2 })
 			showBanner(`Challenge done in {seconds} s!`, Widgets.GOOD, 4)
+		elseif seconds then
+			showBanner("Cracked! Start again from the pad", Widgets.BAD)
 		else
 			showBanner("Out of time! Try again", Widgets.BAD)
 		end

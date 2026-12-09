@@ -278,3 +278,139 @@ do not let `build_caves.luau` wipe Caves 1 to 3.
   Crystal rule working) all function; the geode heart, five notes, the duck and the egg marker exist.
 - It plays on touch (hold to mine) and PC; the camera does not clip; no new console errors; the check
   loop passes.
+
+## As built (2026-12-09)
+
+### Where things are
+
+- **Layout:** the King's centre K is (−14, 690). Angles below run from +x toward +z, so 270° is
+  south (the entrance) and 90° is north. The rock mass fills x −228 to 200, z 516 to 876, and
+  nothing south of z 516 (Cave 2) was touched. The dome is radius 140, open from −224 up to
+  about −92.
+- **Rings:**
+
+  | Layer | Deck top | Inner edge (radius) |
+  | --- | --- | --- |
+  | L1 | −130 (a horseshoe from 292° round to 248°, open to the south) | 112 |
+  | L2 | −152 | 96 |
+  | L3 | −174 | 74 |
+  | L4 | −196 | 54 |
+  | L5 | −218 | 60, the fence round the throne |
+
+  The ring decks run out to radius 143, and each deck is 22 studs below the one above. Terrain is
+  carved 6 studs under every floor part, because floors at 2 or 4 studs over terrain broke the
+  pathfinding mesh.
+- **Spiral stair** (at radius 158, cut in the wall, 16 wide and 22 high):
+
+  | Flight | Angles | Layers |
+  | --- | --- | --- |
+  | 1 | 330°→400° | L1→L2 |
+  | 2 | 60°→130° | L2→L3 |
+  | 3 | 150°→220° | L3→L4 |
+  | 4 | 240°→310° | L4→L5 |
+  | Hum access | 335°→395° | L5 down to −248, then radially in under the floor to the Hum Chamber |
+
+  The Hum Chamber is centred (−14, −256, 700), radius 34. The exit tunnel runs x −24 to −4,
+  north to z 874.
+- **Cave 4 and later:** moved as one block by **(0, −100, +220)**. That is `CAVE4_OFFSET` in
+  `build_caves.luau`, which also skips Caves 1–3 (`REWORKED`). The move was done once by
+  `tools/studio/move_caves_4_12.luau` (8,379 parts; the `MovedBy` attribute on `Cave4` guards
+  against a second run). Cave 4's gate is now at (−14, −259.7, 905) and its ramp top at about
+  (−14, −256, 872), level with the exit tunnel. Nothing else in Cave 4 changed.
+- **Chime Gate:** the ledge is x −26 to −2, z 544 to 568, at −130. The gate is at (−14, −130,
+  569), 16 wide and 22 high, and the sign hangs on it. It has seven tuned crystals with `Chime`
+  pitches 0.75 to 1.29, and ten rows of bridge tiles (rails and glints) that rise into place
+  0.25 s apart. The walkable deck is `ChimeBridgeDeck`, invisible and tagged `ChimeStep`. It runs
+  z 568 to 598 to the landing (x −36 to 8, z 598 to 626). `GateController` gained a `Chime`
+  attribute on pieces (pitched `CHIME` as each one moves) and a `PeekSeconds` attribute on the gate
+  (4.2 s here: the camera follows the bridge). A player who bought the cave earlier gets every
+  piece set straight to its open pose.
+- **Echo Hall:**
+  - Glass bridges run east and west from the landing to the ring at z 612.
+  - The camp is at the north end (the Arrival at (−14, −130, 811), the sell cart at (−5, 813)).
+  - The Shard Bridge is 12 rows of 3 tiles from x −126 to −78 at z 690, to the shoulder platform
+    (x −78 to −62). Its 14 glowing tiles are named `ChallengeFail`: touching one ends the
+    challenge, which `JournalService` now handles.
+- **Rooms in the wall:**
+
+  | Room | Layer | Angle | Notes |
+  | --- | --- | --- | --- |
+  | Prism Chamber | L1 | 135° | The vault is behind it at radius 179 to 198; the `VaultDoor` is at (−137, −122, 813) |
+  | Violet Hollow | L2 | 225° | The geode heart is behind it at radius 185 to 203 |
+  | Halo Cave | L4 | 0° | Round a rock pillar of radius 3 |
+  | Crystal Throat | L4 | 45° | Moved from 95° because there is no rock north of z 876; radius 136 to 201, narrowing 26 to 14 |
+  | Pockets | L1, L3, L4, L5 | 200°, 300°, 60°, 180° | |
+- **Islands near the King:**
+  - The basin terrace in his lap (x −34 to 6, z 630 to 650, L3), on a bridge from the ring.
+  - The Singing Ledge balcony at his hands (x 42 to 64, z 680 to 700, L3).
+- **Blockers** (each at the top of its flight):
+
+  | Layer | Position | Blocker |
+  | --- | --- | --- |
+  | L2 | (112, 617) | crystal bars rise 18 |
+  | L3 | (59, 816) | the selenite halves slide 8 each way |
+  | L4 | (−140, 763) | the fallen crystal bursts |
+  | L5 | (−87, 563) | the red-veined door sinks 21 inside a ring of nine lit crystals |
+- **The King:** `KingStatue`, 62 parts, about 70 × 120 × 69 including the throne. Its pivot is
+  (−14, −218, 690), facing −z (the ledge). None of its parts collide, take queries or touch. The
+  crown jewel and chest glow are separate parts in `Dressing.Lights` (tagged `BreathingLight`).
+- **Secrets:**
+  - **Vault** (`3.hidden.1`): its Hidden box has `Rocks = true`, so it gets 10 rock spawns and the
+    Echo Crystal rule (`c.place == "3.hidden.1"` with the PrismPick) works there. The five
+    `SingingCrystal`s (with `Order` and `Pitch`) are placed out of order; struck in order they
+    open the `VaultDoor` for that player (`CrystalCaveController`). The beams' colours give the
+    order.
+  - **Geode heart** (`3.hidden.2`): its cracked wall is also layer 2's pocket.
+  - **Duck:** in a `DuckCrystal` at (−117, −172, 646), in the Quartz Forest.
+  - **Easter egg:** `EasterEggSpot` at (−31, −174, 647), on the basin's edge.
+  - **Notes:**
+    1. (−120, −130, 761), by the Prism Chamber.
+    2. (−152, −130, 820), in the vault.
+    3. (−126, −152, 560), by the geode heart.
+    4. (2, −174, 634), at Mirror Pool.
+    5. (−2, −256, 684), in the Hum Chamber.
+- **Pockets:** one per layer (a cracked Glacier wall), each with 12 spawns.
+- **Spawns:** L1 239, L2 376, L3 381, L4 400, L5 400 spawn points. These are spots to place rocks;
+  the per-layer rock counts in config are unchanged.
+- **Parts:**
+
+  | Group | Parts |
+  | --- | --- |
+  | Structure (floors, curbs, edge walls, volumes) | 869 |
+  | Dressing | 744 |
+  | King | 62 |
+  | Gate | 56 |
+  | Everything else | 220 |
+  | **Total without spawn markers** | **1,951** |
+  | Spawn markers | 1,856 |
+  | **Total** | **3,807** |
+
+  Cave 2 has 2,092 parts without its spawn markers.
+
+### Self-check (`tools/studio/check_cave3_route.luau`)
+
+The check uses an agent of radius 2 and height 5, with jumping allowed.
+
+- **Main route, all gates open:** every leg found a path:
+  - Cave 2's exit → the ledge → the Chime bridge → the landing → the east bridge → the camp.
+  - Flights 1–4 and the ring between each pair.
+  - L5 → the Hum access → the Hum Chamber → the exit tunnel → Cave 4's gate → into Cave 4.
+- **Side legs:** these also found a path:
+  - the west bridge, the Shard Bridge and the shoulder;
+  - the Prism Chamber;
+  - the Glass Narrows and Violet Hollow;
+  - the workshop, the basin terrace, the Singing Ledge and the Quartz Forest;
+  - the Halo Cave and the end of the Crystal Throat;
+  - the Glass Root and all five pockets.
+- **Passage size:** no point on the main route is under 10 × 14. The narrowest are the Chime and
+  Echo bridges at 10.2 wide; the lowest headroom is 17.8.
+- **One gate closed:** with only that gate shut, no path was found past the Chime Gate (ledge to
+  landing) or past any of the four layer blockers (from layer k to k + 1).
+- **Curbs:** all 216 edge walls are 20 tall, against a jump of about 7. Rays out from every
+  ring's inner edge (every 2°, 1 to 19 studs up) hit a curb everywhere except the 17 points where
+  a bridge or platform carries on. The two ends of the horseshoe are closed too.
+- **King:** none of his 62 parts collide, take queries or touch. The nearest walkable point is
+  11.5 studs from him: the basin terrace, by his hand. Because he does not collide, the rule's
+  first option holds, and nobody can stand on him.
+- **Areas:** every spawn point is inside its own layer's Area or flight, and none is in another
+  layer's flight.

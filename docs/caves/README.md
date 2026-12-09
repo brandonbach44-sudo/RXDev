@@ -9,13 +9,14 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 | --- | --- | --- |
 | 1 Sunlit Quarry | `cave01-sunlit-quarry.md` | Built (as-built notes and lessons) |
 | 2 Mossy Tunnels | `cave02-mossy-tunnels.md` | Built (as-built notes at the end) |
-| 3 Crystal Caverns | `cave03-crystal-caverns.md` | Designed, not built |
+| 3 Crystal Caverns | `cave03-crystal-caverns.md` | Built (as-built notes at the end) |
 | 4 to 12 | not written yet | Follow the same shape when their turn comes |
 
 ## Rules for every cave
 
 - **Each cave is its own place.** Its own shape, personality and layout; no two caves share a
-  floor plan. Cave 1 is an open pit, Cave 2 is a root maze following a stream.
+  floor plan. Cave 1 is an open pit, Cave 2 is a root maze following a stream, Cave 3 is a
+  crystal cathedral stepping down around a sleeping giant.
 - **Each cave has a unique entrance set piece.** Players still buy their way in at the gate
   (price and `gateTheme` from config), but the gate and the way in are different every time.
 - **Do not touch the game's numbers.** Prices, odds, rock health, node counts, rebirth and the

@@ -23,6 +23,11 @@
 -- ground is not inside the box is skipped), no pillars are added, and a layer keeps at most
 -- MAX_MARKERS markers (a random subsample). Cave 2 (the root maze) is sampled the same way:
 -- each layer is several halls at stepped floors, one Area box per hall or group of halls.
+-- Cave 3 (the crystal cathedral) too: each layer is one height band over the dome; columns over
+-- the void find a lower deck and are skipped. Curbs and their invisible walls (Railings) are
+-- never rock. Parts named "LayerVolume" (attribute Layer) mark space that belongs to one layer
+-- only: no other layer's markers go in them. A "Hidden" box with Rocks = true (Cave 3's vault,
+-- where the Echo Crystal is mined) is not kept clear.
 -- Returns a per-layer summary: wall markers / floor markers (and pillars added).
 --
 -- ONLY limits the run to some caves; set _G.PLACE_NODES_LAYERS = { 2, 3 } before running to do
@@ -42,7 +47,7 @@ local MIN_WALL_POCKET = 14 -- a pocket opens 10 rocks
 local MIN_POCKET_SPAWNS = 12 -- fewer than this and a pocket keeps the markers it was built with
 local FRONT_CLEAR = 2.6 -- studs in front of a wall node that must be open
 local MAX_MARKERS = 360
-local ONLY = { [2] = true } -- nil: every cave
+local ONLY = { [3] = true } -- nil: every cave
 local LAYERS = _G.PLACE_NODES_LAYERS or { 1, 2, 3, 4, 5 }
 local PILLAR = Vector3.new(6, 14, 6)
 
@@ -77,7 +82,7 @@ end
 
 -- Raycast params: geometry only (walls, floors, pillars, terrain) for finding faces; and
 -- everything solid for checking a node has room in front.
-local PROP_FOLDERS = { "Journal", "Mechanics", "Pockets", "Camp", "NodeSpawns", "Dressing" }
+local PROP_FOLDERS = { "Journal", "Mechanics", "Pockets", "Camp", "NodeSpawns", "Dressing", "Railings" }
 -- Parts in the Exploration folders that are not rock (the corner rooms' walls are).
 local NOT_ROCK = { FalseWall = true, Chest = true, ChestLid = true }
 local function excluded(includeProps)
@@ -157,7 +162,7 @@ local function keepouts(caveFolder)
 				table.insert(list, { pos = d.Position, r = 6 })
 			elseif d.Name == "Gate" then
 				table.insert(list, { pos = d.Position, r = 10 })
-			elseif d.Name == "Hidden" then
+			elseif d.Name == "Hidden" and not d:GetAttribute("Rocks") then
 				table.insert(list, { box = d, margin = 2 })
 			elseif d.Name == "Wall" and d:GetAttribute("Pocket") then
 				table.insert(list, { pos = d.Position, r = 9 })
@@ -478,7 +483,7 @@ for c = 1, 12 do
 	if not caveFolder or (ONLY and not ONLY[c]) then
 		continue
 	end
-	local quarry = c == 1 or c == 2 -- hand-built caves: several Area boxes per layer
+	local quarry = c <= 3 -- hand-built caves: several Area boxes per layer
 	local avoid = keepouts(caveFolder)
 	local color, material = wallLook(caveFolder)
 	local row = {}
@@ -487,6 +492,13 @@ for c = 1, 12 do
 		local holder = if l == 1 then caveFolder else layerFolder
 		local box = holder and mainRoom(holder)
 		local spawns = layerFolder and layerFolder:FindFirstChild("NodeSpawns")
+		-- Space that belongs to another layer (Cave 3's stair flights, behind their blockers).
+		local layerAvoid = table.clone(avoid)
+		for _, v in caveFolder:GetDescendants() do
+			if v.Name == "LayerVolume" and v:IsA("BasePart") and v:GetAttribute("Layer") ~= l then
+				table.insert(layerAvoid, { box = v, margin = 0 })
+			end
+		end
 		if box and spawns then
 			local parent = holder:FindFirstChild("Exploration") or holder
 			local w, f, added
@@ -497,9 +509,9 @@ for c = 1, 12 do
 						table.insert(boxes, a)
 					end
 				end
-				w, f, added = place(spawns, boxes, nil, avoid, 0, nil, color, material, 0)
+				w, f, added = place(spawns, boxes, nil, layerAvoid, 0, nil, color, material, 0)
 			else
-				w, f, added = place(spawns, box, floorOf(box), avoid, MIN_WALL, parent, color, material, 0)
+				w, f, added = place(spawns, box, floorOf(box), layerAvoid, MIN_WALL, parent, color, material, 0)
 			end
 			-- Hidden pockets: their own small rooms.
 			local pockets = layerFolder:FindFirstChild("Pockets")

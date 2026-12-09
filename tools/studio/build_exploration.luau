@@ -32,14 +32,20 @@
 -- in mossContent from Cave2.CaveMarks: zones on its halls (MOSS_ZONES), the room behind the
 -- root curtain and the frog's cellar as hidden areas, notes, the duck in a puddle, the Root
 -- Maze challenge, and a pocket off each layer. Its egg is only a reserved spot for now.
+--
+-- Cave 3 is the crystal cathedral (build_cave3_cathedral.luau, build_cave3_world.luau), laid
+-- out in crystalContent from Cave3.CaveMarks: zones on the ring galleries and rooms
+-- (CRYSTAL_ZONES), the Prism Chamber vault and the geode heart as hidden areas, notes, the
+-- duck in a crystal, the Shard Bridge challenge, and a pocket off each layer (layer 2's is the
+-- geode heart). Its egg is only a reserved spot for now.
 
 local CollectionService = game:GetService("CollectionService")
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local TAG = "M8Build"
--- Caves to (re)build; set to nil to rebuild every cave. Caves 1 and 2 are reworked by hand
+-- Caves to (re)build; set to nil to rebuild every cave. Caves 1 to 3 are reworked by hand
 -- (docs/gdd/08-caves.md, Cave rework; docs/caves/); the other caves keep what they have.
-local ONLY = { [2] = true }
+local ONLY = { [3] = true }
 local T = 4 -- wall thickness used by build_caves
 local CORNER_X, CORNER_Z, CORNER_H = 16, 14, 10
 local rng = Random.new(8)
@@ -1157,6 +1163,178 @@ local function mossContent(caveFolder, journalFolder, entries)
 	end
 end
 
+---------------------------------------------------------------- Cave 3: the crystal cathedral
+
+-- Cave 3 is a dome round the Sleeping King (build_cave3_cathedral.luau, build_cave3_world.luau):
+-- ring galleries round an axis at (-14, 690), decks at these heights. Each zone is a list of
+-- boxes: { "arc", layer, fromDeg, toDeg, r0, r1 } (split into chunks of 30 degrees or less)
+-- or { "mark", name } (a CaveMarks room, its Size) or { "box", x0, x1, z0, z1, layer }. The
+-- first box of a zone is its teleport shrine, so it stands on open floor.
+local CRYSTAL_AXIS = Vector3.new(-14, 0, 690)
+local CRYSTAL_Y = { -130, -152, -174, -196, -218 }
+local CRYSTAL_ZONES = {
+	{ { "box", -36, 8, 598, 626, 1 }, { "arc", 1, 292, 460, 112, 143 } }, -- 1 Echo Hall
+	{ { "arc", 1, 160, 248, 112, 143 }, { "box", -128, -62, 682, 698, 1 } }, -- 2 Shard Bridge
+	{ { "mark", "PrismChamber" }, { "arc", 1, 100, 160, 112, 143 } }, -- 3 Prism Chamber
+	{ { "arc", 2, 0, 130, 96, 143 } }, -- 4 Chime Gallery
+	{ { "arc", 2, 130, 210, 96, 143 } }, -- 5 Glass Narrows
+	{ { "arc", 2, 210, 360, 96, 143 }, { "mark", "VioletHollow" } }, -- 6 Violet Hollow
+	{ { "box", -34, 6, 630, 650, 3 }, { "arc", 3, 240, 300, 74, 143 } }, -- 7 Mirror Pool
+	{ { "arc", 3, 150, 240, 74, 143 } }, -- 8 Quartz Forest
+	{ { "arc", 3, 300, 510, 74, 143 }, { "box", 42, 64, 680, 700, 3 } }, -- 9 Singing Ledge
+	{ { "arc", 4, 180, 300, 54, 143 } }, -- 10 Refraction Deep
+	{ { "arc", 4, 300, 400, 54, 143 }, { "mark", "HaloCave" } }, -- 11 Halo Cave
+	{ { "arc", 4, 40, 180, 54, 143 }, { "mark", "CrystalThroat" } }, -- 12 Crystal Throat
+	{ { "arc", 5, 270, 390, 60, 143 } }, -- 13 Prism Bedrock
+	{ { "arc", 5, 30, 270, 60, 143 } }, -- 14 Glass Root
+	{ { "box", -46, 18, 668, 732, 0 }, { "box", -24, -4, 732, 872, 0 } }, -- 15 Hum Chamber, the exit
+}
+
+local function crystalContent(caveFolder, journalFolder, entries)
+	local marks = caveFolder:FindFirstChild("CaveMarks")
+	if not marks then
+		warn("[build_exploration] Cave3.CaveMarks is missing: run build_cave3_cathedral.luau and build_cave3_world.luau first")
+		return
+	end
+	local function mark(name, filter)
+		for _, m in marks:GetChildren() do
+			if m.Name == name and (not filter or filter(m)) then
+				return m
+			end
+		end
+		error(`Cave3.CaveMarks.{name} is missing`)
+	end
+	-- Layer folders and their NodeSpawns are shared containers (see mossContent).
+	local function shared(parent, name)
+		local f = parent:FindFirstChild(name)
+		if not f then
+			f = Instance.new("Folder")
+			f.Name = name
+			f.Parent = parent
+		end
+		return f
+	end
+	for layer = 1, 5 do
+		shared(shared(caveFolder, `Layer{layer}`), "NodeSpawns")
+	end
+	local function polarFrame(r, deg, y)
+		local t = math.rad(deg)
+		local radial = Vector3.new(math.cos(t), 0, math.sin(t))
+		return CFrame.fromMatrix(CRYSTAL_AXIS + radial * r + Vector3.new(0, y, 0), radial, Vector3.yAxis)
+	end
+
+	-- Zones.
+	for i, boxes in CRYSTAL_ZONES do
+		local id = `3.zone.{i}`
+		local name = entries[id] and entries[id].name or ""
+		local function zone(size, cf)
+			local z = ghost(journalFolder, "Zone", size, cf)
+			z:SetAttribute("Discovery", id)
+			z:SetAttribute("ZoneName", name)
+		end
+		for _, b in boxes do
+			if b[1] == "arc" then
+				local top = CRYSTAL_Y[b[2]]
+				local span = b[4] - b[3]
+				local n = math.ceil(span / 30)
+				local step = span / n
+				for k = 0, n - 1 do
+					local mid = b[3] + (k + 0.5) * step
+					local len = 2 * b[6] * math.sin(math.rad(step / 2)) + 2
+					zone(Vector3.new(b[6] - b[5], ZONE_H, len), polarFrame((b[5] + b[6]) / 2, mid, top - 1 + ZONE_H / 2))
+				end
+			elseif b[1] == "mark" then
+				local m = mark(b[2])
+				local size = m:GetAttribute("Size") or Vector3.new(40, 16, 28)
+				zone(Vector3.new(size.X, ZONE_H, size.Z), m.CFrame * CFrame.new(0, ZONE_H / 2 - 1, 0))
+			else
+				local top = if b[6] == 0 then -256 else CRYSTAL_Y[b[6]]
+				zone(Vector3.new(b[3] - b[2], ZONE_H, b[5] - b[4]), CFrame.new((b[2] + b[3]) / 2, top - 1 + ZONE_H / 2, (b[4] + b[5]) / 2))
+			end
+		end
+	end
+
+	-- Hidden area 1: the Prism Chamber vault (the Echo Crystal's place, Odds/Secrets.luau),
+	-- behind the door the singing crystals open. Hidden area 2: the geode heart, behind the
+	-- glinting seam in Violet Hollow (layer 2's pocket wall: break it to get in).
+	for _, h in { { "Vault", "3.hidden.1" }, { "GeodeHeart", "3.hidden.2" } } do
+		local m = mark(h[1])
+		local size = m:GetAttribute("Size")
+		local box = ghost(journalFolder, "Hidden", Vector3.new(size.X, 14, size.Z), m.CFrame * CFrame.new(0, 7, 0))
+		box:SetAttribute("Discovery", h[2])
+		if h[1] == "Vault" then
+			box:SetAttribute("Rocks", true) -- place_nodes puts layer 1 rocks in it (the Echo Crystal)
+		end
+		chest(journalFolder, (m.CFrame * CFrame.new(size.X / 2 - 3, 0, 0)).Position)
+	end
+
+	-- Notes: by the Prism Chamber (1), in the vault (2), in Violet Hollow by the seam (3), on
+	-- the basin terrace (4), in the Hum Chamber under the throne (5).
+	local notes = {
+		polarFrame(128, 146, CRYSTAL_Y[1]).Position,
+		(mark("Vault").CFrame * CFrame.new(2, 0, 6)).Position,
+		(mark("VioletHollow").CFrame * CFrame.new(14, 0, 12)).Position,
+		Vector3.new(2, CRYSTAL_Y[3], 634),
+		mark("HumChamber").Position + Vector3.new(12, 0, -16),
+	}
+	for i, at in notes do
+		note(journalFolder, `3.note.{i}`, at)
+	end
+
+	-- The duck, frozen inside a crystal in the Quartz Forest. The crown-reflection egg is not
+	-- built yet: its spot is CaveMarks.EasterEggSpot at the basin's edge, left empty.
+	local duckAt = polarFrame(112, 203, CRYSTAL_Y[3]).Position + Vector3.new(0, 1.2, 0)
+	duck(journalFolder, "3.duck", duckAt)
+	part(journalFolder, "DuckCrystal", Vector3.new(3, 4.2, 3), CFrame.new(duckAt + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0, math.rad(30), 0), Color3.fromRGB(200, 225, 255), Enum.Material.Glass, {
+		Transparency = 0.55,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+
+	-- The challenge: cross the Shard Bridge without touching a glowing tile (each glowing
+	-- tile is a ChallengeFail part; the cathedral script built them).
+	do
+		local id = "3.challenge"
+		local s, f = mark("ShardStart").Position, mark("ShardFinish").Position
+		local pad = part(journalFolder, "ChallengeStart", Vector3.new(5, 0.4, 5), CFrame.new(s + Vector3.new(0, 0.2, 0)), Color3.fromRGB(90, 200, 255), Enum.Material.Neon, { CanCollide = false })
+		pad:SetAttribute("Discovery", id)
+		prompt(pad, "Start", entries[id].name)
+		label(pad, "CHALLENGE", Color3.fromRGB(170, 220, 255))
+		local goal = ghost(journalFolder, "ChallengeFinish", Vector3.new(12, 10, 16), CFrame.new(f + Vector3.new(2, 5, 0)))
+		goal:SetAttribute("Discovery", id)
+		local flag = part(journalFolder, "FinishPost", Vector3.new(0.5, 7, 0.5), CFrame.new(f + Vector3.new(6, 3.5, 7)), Color3.fromRGB(240, 240, 255), Enum.Material.Glass, { CanCollide = false })
+		part(flag, "Flag", Vector3.new(0.1, 1.2, 2), CFrame.new(f + Vector3.new(6, 6.2, 8)), Color3.fromRGB(120, 170, 255), Enum.Material.Fabric, { CanCollide = false })
+	end
+
+	-- Pockets: a cracked crystal wall across each pocket's way in, spawn points in its room.
+	local wallColor, wallMat = Color3.fromRGB(120, 116, 168), Enum.Material.Glacier
+	for _, m in marks:GetChildren() do
+		if m.Name ~= "PocketRoom" then
+			continue
+		end
+		local layer = m:GetAttribute("Layer")
+		local entry, entrySize, dir = m:GetAttribute("Entry"), m:GetAttribute("EntrySize"), m:GetAttribute("Dir")
+		local floorY = entry.Y
+		local at = Vector3.new(entry.X, floorY + 6.5, entry.Z)
+		local opening = CFrame.lookAt(at, at + dir)
+		local layerFolder = shared(caveFolder, `Layer{layer}`)
+		local pocketFolder = folder(folder(layerFolder, "Pockets"), "Pocket1")
+		pocketWall(pocketFolder, opening, Vector2.new(entrySize.X + 1, 13), 3, layer, wallColor, wallMat)
+		local pocketSpawns = folder(pocketFolder, "NodeSpawns")
+		local side = dir:Cross(Vector3.yAxis)
+		local centre = Vector3.new(m.Position.X, floorY, m.Position.Z)
+		for gx = -1, 1 do
+			for gz = -1, 1 do
+				marker(pocketSpawns, centre + side * gx * 3.5 + dir * gz * 3, Vector3.yAxis, "Floor")
+			end
+		end
+		for _, sOff in { -3.5, 0, 3.5 } do
+			marker(pocketSpawns, centre + dir * 5 + side * sOff + Vector3.new(0, 1.5, 0), -dir, "Wall")
+		end
+	end
+end
+
 ---------------------------------------------------------------- build
 
 local function rebuilding(instance)
@@ -1197,6 +1375,11 @@ for cave = 1, #Config.Caves.list do
 	if cave == 2 then
 		mossContent(caveFolder, journalFolder, entries)
 		table.insert(counts, "2=moss")
+		continue
+	end
+	if cave == 3 then
+		crystalContent(caveFolder, journalFolder, entries)
+		table.insert(counts, "3=crystal")
 		continue
 	end
 	for layer = 1, 5 do

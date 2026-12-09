@@ -214,7 +214,7 @@ Reveals follow the Celebration levels above (`REVEAL_0` to `REVEAL_6`), plus the
 | ENCHANT | Enchant added or rerolled | Runes spiral around the pickaxe; key enchants glow purple | Magic swirl, deeper for key enchants |
 | SOCKET | Gem socketed | Gem snaps into the pickaxe, a ring of its colour pulses | Click and a shimmer |
 | BUY_GEAR | Helmet, backpack, gloves or boots | The item appears on the character with a sparkle outline | Equip sound by item (helmet clank, bag zip) |
-| BUY_CAVE | Cave gate opened | The blocker lights up, shudders and breaks apart in dust, the camera peeks down the ramp for 2 s, the cave's name card. Cave 2's Root Gate: the roots shudder and pull back, the door swings open, and the camera peeks through the opening | Rumble and the new cave's music sting; the Root Gate adds a soft leafy rustle (no sound asset yet) |
+| BUY_CAVE | Cave gate opened | The blocker lights up, shudders and breaks apart in dust, the camera peeks down the ramp for 2 s, the cave's name card. Cave 2's Root Gate: the roots shudder and pull back, the door swings open, and the camera peeks through the opening. Cave 3's Chime Gate: the seven tuned crystals rise out of the way one after another, then a crystal bridge grows across the gap row by row (about 3 s) while the camera follows it toward the King | Rumble and the new cave's music sting; the Root Gate adds a soft leafy rustle (no sound asset yet); the Chime Gate plays a rising scale of notes (`CHIME`, one per crystal and bridge row) |
 | BUY_LAYER | Depth layer opened | Stairs or a shaft opens with dust; layer 5 shakes the screen | Rumble |
 | BUY_DRONE | Drone placed | Drone unfolds, lights blink, first roll pops | Mechanical unfold and a beep |
 | BUY_ROBUX | Robux purchase | Gift-box opens, item pops out | Unwrap and a fanfare |
@@ -296,6 +296,8 @@ Reveals follow the Celebration levels above (`REVEAL_0` to `REVEAL_6`), plus the
 | GUARDIAN_CORE | Core phase | Collapses, core opens with a glow, "x3 DAMAGE" banner | Power-up whoosh |
 | GUARDIAN_DEFEAT | Defeated | Shatters into a shower of gems over everyone who helped | Explosion and coin rain |
 | ANNOUNCE | Server or global announcement | Banner across the top with the player's name and the find | Announcement chime, by level |
+| CAVE_CHIME | Crystal Caverns: walking the Chime bridge or past a hanging chime, striking a singing crystal | The struck crystal flares; the five singing crystals hum louder as you near | `CHIME`, pitched per crystal (the singing crystals play their own notes; five in order opens the Prism Chamber vault) |
+| SHARD_CRACK | Crystal Caverns: touching a glowing tile on the Shard Bridge during its challenge | The tile flashes white and the challenge fails ("Cracked! Start again from the pad") | `SHARD_CRACK`, a glassy crack |
 
 ### Menus, HUD and Vault
 

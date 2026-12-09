@@ -15,7 +15,8 @@
 --   parts named "Zone" or "Hidden" with a "Discovery" attribute: invisible boxes
 --   parts tagged "JournalItem" with a "Discovery" attribute and a ProximityPrompt
 --   parts named "ChallengeStart" (with a ProximityPrompt) and "ChallengeFinish", each with a
---   "Discovery" attribute
+--   "Discovery" attribute; optional parts named "ChallengeFail" with the same attribute end a
+--   run when touched (Cave 3's glowing Shard Bridge tiles: "Cross the Shard Bridge clean")
 --
 -- API: JournalService.record(player, id), JournalService.placeOf(player) -> hidden area id?,
 --      JournalService.shrine(player, id)
@@ -262,6 +263,15 @@ local function loadWorld()
 			end
 		elseif part.Name == "ChallengeFinish" then
 			finishes[id] = part
+		elseif part.Name == "ChallengeFail" then
+			part.Touched:Connect(function(hit)
+				local player = Players:GetPlayerFromCharacter(hit.Parent)
+				local challenge = player and challenges[player]
+				if player and challenge and challenge.id == id then
+					challenges[player] = nil
+					Net.fire("ChallengeState", player, id, nil, -1) -- -1: failed, not out of time
+				end
+			end)
 		elseif part.Name == "ChallengeStart" then
 			local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
 			if prompt then

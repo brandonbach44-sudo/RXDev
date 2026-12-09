@@ -111,6 +111,26 @@ each is kept in ModelLibrary.
 Roots, glowworms, the Mother Root, the gates and blockers are built in place and are not kept in
 ModelLibrary.
 
+## Cave 3 (Crystal Caverns) props
+
+Built from parts by `tools/studio/build_cave3_world.luau` in the same low-poly look: faceted Glass
+and Neon crystals, no textures. One copy of each is kept in ModelLibrary (attributes `Cave = 3`,
+`Source`).
+
+| Name | Folder | Creator | Asset ID | Notes |
+| --- | --- | --- | --- | --- |
+| QuartzSpire, FluoriteCrystal, CrystalRoot, GarnetSeam | Crystals & Rocks | part-built (Claude) | — | a glass shaft and a neon tip; the colours follow the cave's gems |
+| SingingCrystal | Crystals & Rocks | part-built (Claude) | — | one of the five in the Prism Chamber; attributes `Order` and `Pitch` |
+| CrystalChime | Crystals & Rocks | part-built (Claude) | — | a hanging glass chime on a cord; rings as players pass (`CrystalChime` tag) |
+| GeodeHeart, PrismJewel, LapisPlate, MirrorPlate | Crystals & Rocks | part-built (Claude) | — | the geode shell with its pulsing glow; the crown's prism on its pedestal; gold-flecked armour plates; the Glass Narrows mirrors (these collide) |
+| GemCutterWorkshop | Tools & Machinery | part-built (Claude) | — | a cutting wheel on a stand, benches, a crate and a lantern |
+| DuckCrystal, WebPatch | Misc | part-built (Claude) | — | the crystal the Journal duck is frozen in; the Crystal Throat's pale web patches |
+
+The Sleeping King (`Cave3.KingStatue`, 62 parts) is a placeholder that will be replaced by a custom
+model, so it is not kept in ModelLibrary. The Chime Gate, the blockers, the bridges, the curbs,
+the selenite wands, the light beams, the basin and the lights are built in place and are not kept
+in ModelLibrary either.
+
 ## Images
 
 | Name | Asset ID | Used for |

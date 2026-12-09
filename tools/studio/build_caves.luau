@@ -50,10 +50,13 @@ local CAVE_DROP, RAMP_RUN = 24, 64 -- each ramp: this much lower over this dista
 local RAMP_W, RAMP_H = 16, 16
 local FIRST_HALL_Z = 337 -- Cave 2's south face (Cave 1's junction ends at 273)
 -- Caves reworked by hand (docs/caves/): this script neither clears nor rebuilds them.
-local REWORKED = { [1] = true, [2] = true }
+local REWORKED = { [1] = true, [2] = true, [3] = true }
 -- Cave 2 became a 260 x 220 landscape, so Caves 3-12 moved back and down as one block
 -- (tools/studio/move_caves_3_12.luau); their halls, ramps and layers keep this offset.
 local LATER_CAVES_OFFSET = Vector3.new(0, -94, 96)
+-- Cave 3 became a crystal dome about 430 across, so Caves 4-12 moved again, as one block
+-- (tools/studio/move_caves_4_12.luau), on top of LATER_CAVES_OFFSET.
+local CAVE4_OFFSET = Vector3.new(0, -100, 220)
 local LAYER_STEP = 22 -- floor to floor between layers; one flight falls half of it
 local FLIGHT = 40 -- one flight's run
 local BLOCKER_H, LAYER_BLOCKER_H = 9, 7 -- blocker heights: you can see over them
@@ -848,11 +851,16 @@ local function stairwell(caveFolder, geo, pal, D, along, away, entryOnAway)
 	end
 end
 
+-- How far cave n's placeholder layout moved from where this script first put it.
+local function offsetOf(n)
+	return (if n >= 3 then LATER_CAVES_OFFSET else Vector3.zero) + (if n >= 4 then CAVE4_OFFSET else Vector3.zero)
+end
+
 -- A hall's floor-top centre for cave n (n >= 2).
 local function hallCentre(n)
 	local south = FIRST_HALL_Z + (n - 2) * (HALL_Z + 2 * T + RAMP_RUN)
 	local c = Vector3.new(LINE_X, -14 - CAVE_DROP * (n - 1), south + T + HALL_Z / 2)
-	return if n >= 3 then c + LATER_CAVES_OFFSET else c
+	return c + offsetOf(n)
 end
 
 local function buildCave(id)
@@ -1008,10 +1016,9 @@ local exitPal = pal1
 for id = 2, BUILT_CAVES do
 	if REWORKED[id] then
 		-- Its own scripts build it; the next ramp starts where the placeholder hall's north
-		-- doorway was (for Cave 2: its exit ledge's ramp mouth, (-14, -132, 511)).
-		exit = hallCentre(id)
-			+ Vector3.new(0, 0, HALL_Z / 2 + T)
-			+ (if id == 2 then LATER_CAVES_OFFSET else Vector3.zero)
+		-- doorway was, moved with the caves after it (Cave 2: its exit ledge's ramp mouth,
+		-- (-14, -132, 511); Cave 3: the end of the Hum Chamber's exit tunnel, (-14, -256, 873)).
+		exit = hallCentre(id) + Vector3.new(0, 0, HALL_Z / 2 + T) + offsetOf(id + 1) - offsetOf(id)
 		exitPal = PALETTES[id]
 		continue
 	end

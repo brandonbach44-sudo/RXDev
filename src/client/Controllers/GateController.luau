@@ -19,6 +19,9 @@
 --   HingeAt (Vector3) + HingeTurn (degrees): swings about a vertical axis through HingeAt
 --   OpenCFrame (CFrame): slides and turns to this
 --   OpenDelay (seconds, default 0), OpenTransparency (default: unchanged)
+--   Chime (a pitch): the piece rings a crystal note (CHIME) as it starts to move
+-- A gate's "PeekSeconds" attribute makes its peek camera follow the way ahead for that long
+-- instead of the 2 s look down the ramp (Cave 3's Chime Gate: the bridge grows).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
@@ -49,6 +52,7 @@ type Piece = {
 	pose: ((alpha: number) -> CFrame)?, -- where it stands when open, part way (alpha 0..1)
 	openTransparency: number?,
 	delay: number,
+	chime: number?,
 }
 type Gate = {
 	part: BasePart,
@@ -201,11 +205,22 @@ local function peek(gate: Gate)
 	local look = gate.part.CFrame.LookVector
 	local base = gate.part.Position - Vector3.new(0, gate.part.Size.Y / 2, 0)
 	local from = base - look * 5 + Vector3.new(0, gate.part.Size.Y * 0.75, 0)
-	local target = CFrame.lookAt(from, base + look * 40 - Vector3.new(0, 12, 0))
+	local follow = gate.part:GetAttribute("PeekSeconds")
+	local seconds = if type(follow) == "number" then follow else PEEK_SECONDS
+	local target = if type(follow) == "number"
+		then CFrame.lookAt(from, base + look * 6 - Vector3.new(0, 4, 0))
+		else CFrame.lookAt(from, base + look * 40 - Vector3.new(0, 12, 0))
 	local before = camera.CameraType
 	camera.CameraType = Enum.CameraType.Scriptable
 	TweenService:Create(camera, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { CFrame = target }):Play()
-	task.delay(PEEK_SECONDS + 0.6, function()
+	if type(follow) == "number" then
+		-- Follow the way ahead as it opens (the growing bridge), then hand back.
+		task.delay(0.6, function()
+			local ahead = CFrame.lookAt(from + look * 8, base + look * 40 - Vector3.new(0, 3, 0))
+			TweenService:Create(camera, TweenInfo.new(follow, Enum.EasingStyle.Sine), { CFrame = ahead }):Play()
+		end)
+	end
+	task.delay(seconds + 0.6, function()
 		camera.CameraType = if before == Enum.CameraType.Scriptable then Enum.CameraType.Custom else before
 	end)
 end
@@ -252,7 +267,12 @@ local function breakOpen(gate: Gate)
 		local burst = false
 		for _, piece in gate.pieces do
 			if piece.pose then
-				task.delay(piece.delay, moveToPose, piece, 1.1)
+				task.delay(piece.delay, function()
+					moveToPose(piece, 1.1)
+					if piece.chime then
+						SoundController.play("CHIME", { at = piece.part, pitch = piece.chime })
+					end
+				end)
 				continue
 			end
 			burst = true
@@ -395,6 +415,7 @@ local function track(part: Instance)
 			end
 			local fade = child:GetAttribute("OpenTransparency")
 			local delay = child:GetAttribute("OpenDelay")
+			local chime = child:GetAttribute("Chime")
 			table.insert(pieces, {
 				part = child,
 				cframe = closed,
@@ -404,6 +425,7 @@ local function track(part: Instance)
 				pose = pose,
 				openTransparency = if type(fade) == "number" then fade else nil,
 				delay = if type(delay) == "number" then delay else 0,
+				chime = if type(chime) == "number" then chime else nil,
 			})
 		end
 	end
