@@ -11,7 +11,8 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 | 2 Mossy Tunnels | `cave02-mossy-tunnels.md` | Built (as-built notes at the end) |
 | 3 Crystal Caverns | `cave03-crystal-caverns.md` | Built (as-built notes at the end) |
 | 4 Magma Veins | `cave04-magma-veins.md` | Designed, not built |
-| 5 to 12 | not written yet | Follow the same shape when their turn comes |
+| 5 Frostbite Depths | `cave05-frostbite-depths.md` | Designed, not built |
+| 6 to 12 | not written yet | Follow the same shape when their turn comes |
 
 ## Rules for every cave
 
