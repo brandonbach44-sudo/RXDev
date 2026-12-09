@@ -170,10 +170,15 @@ Do the same for Cave 2:
 
 ## Build order
 
-1. **Terrain blockout only** (stream, halls, layers, Root Gate tunnel, spiral root, Mother Root
-   chamber, exit ledge), with the nodes and Areas not yet touched. **Stop here.** Show screenshots:
-   top-down of each layer, the stream route end to end, the Root Gate, the spiral, the Maze, and
-   the Mother Root. Wait for the go-ahead.
+1. **Terrain blockout first** (stream, halls, layers, Root Gate tunnel, spiral root, Mother Root
+   chamber, exit ledge). Do not stop for review; keep going. The owner checks the finished cave in
+   Studio. Verify it yourself instead of with screenshots:
+   - run a `PathfindingService` path (agent radius about 2, height 5, jumping allowed) from the
+     camp to the Old Well and on to the exit ledge, with every layer blocker open, and fix any
+     failure; also confirm the Root Gate's inside is reachable from Cave 1's floor tunnel;
+   - raycast every passage's width and height against the 10 x 14 stud minimum;
+   - check no hole or gap sits beside the route and no part of the route is floating.
+   Put the results in your final report.
 2. Props, blockers, lighting, camp and Appraiser's stall, secrets, hidden areas, notes, duck,
    `Cave2.CaveMarks`, then the `mossContent` step above.
 3. Set `ONLY` in `tools/studio/build_exploration.luau` and `place_nodes.luau` to Cave 2, run both.

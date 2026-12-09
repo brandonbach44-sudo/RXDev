@@ -35,8 +35,10 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 
 ## How a cave is built
 
-1. Terrain blockout only, then **stop** and show screenshots (top-down per layer, the route end to
-   end, the entrance, the signature spaces). Wait for the go-ahead.
+1. Terrain blockout first, then keep going without stopping for review (screenshots are not
+   used). Self-check the route instead: a PathfindingService path from the cave's start to its
+   exit with every blocker open, passage width and height raycasts, and no holes or floating
+   route pieces. Report the results at the end.
 2. Props, blockers, lighting, camp, secrets, marker parts in `CaveN.<Name>Marks`.
 3. Register places in `tools/studio/build_exploration.luau` (zones, hidden areas, notes, pockets,
    Areas), then set `ONLY` there and in `place_nodes.luau` to that cave and run both.

@@ -16,7 +16,7 @@ build pipeline and what to reuse or avoid when building the next caves.
 
 ## What worked
 
-- A terrain blockout checkpoint before any props caught shape problems early.
+- Building the terrain blockout before any props caught shape problems early.
 - One height band per layer, so standing at a height puts you in that layer's Area.
 - Themed blockers on the route; the next level visible over them.
 - Marker parts for everything the exploration script needs, so the world and the Journal stay in
