@@ -1,0 +1,76 @@
+# Assets
+
+Models and images the game uses that are not built in code. Models live in the cloud-saved
+Roblox place under `ServerStorage.ModelLibrary`, not in git; this file records where each came
+from.
+
+## Style rule
+
+The whole game is **stylised low-poly / cartoony**: flat or simply shaded colours, chunky
+readable shapes, faceted crystals. It matches the blocky pickaxes, the low-poly crystals, the
+HUD icons and the Crystal Glass UI.
+
+- Do not add realistic or photo-textured models (realistic animals, gradient "rainbow" crystals,
+  scanned rocks).
+- One consistent look per cave: prefer models from the same creator or pack.
+- Every model has its scripts deleted before it goes into ModelLibrary; skip any model that
+  needs scripts to work.
+- Free models only. Keep each prop under about 10k triangles and 200 parts.
+- Anything added goes into the right ModelLibrary folder and gets a row below.
+
+## ModelLibrary folders
+
+Lights, Supports & Structures, Carts & Rails, Crates & Barrels, Tools & Machinery,
+Plants & Nature, Crystals & Rocks, Water & Effects, Misc, and `_Later` (kept for later
+milestones, not for cave dressing): `_Later/Equipment` and `_Later/Companions`.
+
+## Models kept
+
+Source: these were inserted from the Toolbox before cataloguing, and none of them recorded
+their Toolbox asset ID. "Creator" is the creator of the model's mesh (from its mesh asset), and
+the asset ID is that mesh's. Part-built models have no mesh, so their source is unknown.
+
+| Name | Folder | Creator (mesh) | Asset ID (mesh) | Notes |
+| --- | --- | --- | --- | --- |
+| Crystal 1 | Crystals & Rocks | Ninjaruton | 434581172 | blue cluster, about 5×10×7 studs |
+| Crystal 2 | Crystals & Rocks | unknown | — | glass union, about 8×8×7 |
+| Crystal 3 | Crystals & Rocks | unknown | — | union, about 5×6×4 |
+| Dark Crystal | Crystals & Rocks | unknown | — | small glowing orb (2 unions), 4×4×4 |
+| Purple_Crystal_Tree | Crystals & Rocks | Sailornaut29 | 136230349953379 | very large, 35×64×35 |
+| diamond gem | Crystals & Rocks | Zombies1Million2 | 11856249275 | cut gem, 10×6×10 |
+| Meshes/ico_sphere | Crystals & Rocks | Zombies1Million2 | 11926848797 | faceted red ball, 50×53×53 |
+| Meshes/organic_gemPile01 | Crystals & Rocks | budgetFox | 5195542239 | large pink cluster, 80×85×56 |
+| Pink Crystal | Crystals & Rocks | budgetFox | 5195542239 | same mesh as the gem pile, smaller (13×16×10); decide keep or delete |
+| Meshy_3de4f6bb_20260818221701 | Tools & Machinery | Loulou061102 | 140512486242662 | small blue ore lump (AI-made), 2×1×2; may belong in Crystals & Rocks |
+| Lemonade stand | Supports & Structures | unknown (part-built) | — | 35 parts, Plaza use |
+| Shop | Supports & Structures | XAXA (lantern mesh) | 3255273871 | 138 parts, lantern and "SHOP" sign, Plaza use |
+| Blocky Pickaxe Set | _Later/Equipment | unknown (part-built) | — | 18 pickaxes, 225 parts |
+| Pickaxes (8 tools) | _Later/Equipment | unknown (part-built) | — | Wooden to Aquatic Crystalline |
+| Model shovel/Pickaxe (5 tools) | _Later/Equipment | willozzy_dev, 1SamDev | 12453312252, 14225724022 | its Iron Pickaxe held a `require()` loader script (deleted) |
+| Dark Pickaxe MG Sub | _Later/Equipment | unknown (unions) | — | |
+| DarkPickaxe | _Later/Equipment | Roblox | 22147051 | |
+| Golden pickaxe | _Later/Equipment | Roblox | 22147051 | accessory |
+| Fantasy Pickaxe | _Later/Equipment | unvailen | 80847821886829 | |
+| Meshy_77b5b347_20260816222611 | _Later/Equipment | Loulou061102 | 128657754874741 | small AI-made pickaxe |
+| PetPack | _Later/Companions | mixed (B3VEL, LuaBearyGood, others) | — | 97 pets, 990 parts |
+
+Removed on 2026-12-09: both UIverse UI kits, defaultAccessory, Friendly_Raptor,
+Cartoon_Spinosaurus and CRYSTAL.obj (style clash or unused).
+
+## Images
+
+| Name | Asset ID | Used for |
+| --- | --- | --- |
+| icon_cash | 85213408962163 | Cash panel |
+| icon_prisms | 90886787625362 | Prisms chip |
+| icon_dust | 97205062170067 | Dust chip |
+| icon_book | 116073344573855 | Book nav button |
+| icon_vault | 72998978432504 | Vault nav button |
+| icon_pets | 81959467102450 | Pets nav button |
+| icon_skills | 81620824796036 | Skills nav button |
+| icon_journal | 117701171054770 | Journal nav button |
+| icon_bag | 136848772717117 | Bag bar |
+| icon_sell | 90704117303809 | Sell chip |
+| icon_ping | 75810109398591 | Ping chip |
+
+All 11 icons were uploaded by Earl31946 and are set in `Theme.icons` (`src/client/UI/Theme.luau`).
