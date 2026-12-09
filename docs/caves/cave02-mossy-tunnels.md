@@ -198,3 +198,83 @@ Do the same for Cave 2:
   and the easter-egg marker exist.
 - It plays on touch (hold to mine) and PC; passages are wide enough; the camera does not clip.
 - Cave 3 is still reachable, with only its gate or ramp moved. Check loop passes; no new errors.
+
+## As built (2026-12-09)
+
+### Where things are
+
+- **Footprint:** x −184 to 140, z 252 to 520, about 320 × 260 studs. That is larger than planned,
+  because the maze lanes, the 8-stud stream with a bank on each side and the 64-stud Old Well
+  chamber needed the room. The descent is 60 studs: the gate floor is about −72, and the layer
+  floors are −84, −96, −104 to −112 (the stair), −120 and −132.
+- **Room for Cave 2:** Caves 3–12 were moved as one block by (0, −94, +96). Their layouts are
+  unchanged. Cave 3's ramp top moved from (−14, −38, 415) to (−14, −132, 511), level with Cave 2's
+  exit ledge. `workspace.FallenPartsDestroyHeight` is now −1000, because Cave 12 sits deeper.
+  `build_caves.luau` has `LATER_CAVES_OFFSET` and skips reworked caves (`REWORKED`).
+- **Root Gate:** at (−14, 259), at the end of Cave 1's floor tunnel. The hollow root is centred
+  at (−14, 282): a shaft of radius 19, with steps spiralling down and five lit bark gaps. The camp
+  is at its foot: the Arrival at (−14, 314), the sell cart with the Appraiser's stall around it
+  at (0, 308.5), and the drone bay at (10, 322).
+- **Layer blockers:**
+  - root curtain at (−140, 340);
+  - log jam at (76, 408);
+  - fallen arch at (38, 473);
+  - grate at (−58, 430).
+- **Open poses:** `GateController` now supports pieces that move aside and stay, instead of
+  bursting. A piece gets `HingeAt` + `HingeTurn` (to swing) or `OpenCFrame` (to slide), plus
+  optional `OpenDelay` and `OpenTransparency`. The Root Gate, the root curtain and the grate use
+  them. The log jam and the fallen arch burst as before.
+- **Fast travel:** each layer has a small Area with `FastTravel = true` on flat ground near its
+  entrance, and `TravelService` lands there. The other caves have no marked Area, so they still
+  land on their first Area.
+- **Secrets:**
+  - Hidden area 1 (`HiddenRoom1` mark): east of the Lichen Wall, behind the root curtain at
+    x 100. It has a chest.
+  - Hidden area 2 (`Cellar` mark): west of the Old Well, along a ledge, with frogs and a chest.
+  - Talking mushroom (attribute `TalkingMushroom`, no logic): the nook at the west end of Fern
+    Hollow.
+  - Duck (`DuckPuddle`): a Puddle Walk puddle.
+  - `EasterEggSpot`: a flooded alcove at Still Water, left empty.
+  - Notes:
+    1. Glowworm Grotto (112, 327).
+    2. Spring Pool bank (112, 490).
+    3. Mushroom nook (−160, 396).
+    4. Rootknot Deep (20, 448).
+    5. Exit ledge (−16, 502).
+  - The challenge starts at `MazeStart` (the maze mouth) and finishes at `MazeExit`.
+- **Pockets:** one `PocketRoom` mark per layer, with `Entry`/`EntrySize` attributes. Each has a
+  cracked wall with 9 floor and 3 wall spawns.
+- **Rocks:** each layer has 60–180 wall spawns and 7–20 floor spawns. The playtest spawned 201
+  rocks in Cave 2, which is 40 per layer as configured.
+
+### Route check (`tools/studio/check_cave2_route.luau`, gates open)
+
+The check uses an agent of radius 2 and height 5, with jumping allowed. All legs found a path:
+
+- Cave 1 tunnel → Root Gate → spiral → camp → maze exit.
+- Fern Hollow → Puddle Walk → Lichen Wall → Moss Stair → Tangle Bend → Rootknot Deep → Still
+  Water → Green Bedrock → Old Well → exit ledge → Cave 3's gate.
+- Side legs: Dripping Hall, Grotto, a maze dead end, the mushroom nook, hidden room 1, Spring Pool,
+  the egg alcove, Fungus Bank, Dark Loam, the cellar (3 jumps), and pockets 1–5.
+
+The narrowest point on the main route is 9.9 studs, in the spiral, where the steps hug the
+shaft wall. The lowest is 14.0 studs, under the Root Gate's lintel. An earlier run found
+10.8 studs where the route cut the corner from the Old Well chamber into its exit tunnel. That
+corner is now carved to full height. The spots the check still flags are expected:
+
+- drops beside the mossy steps;
+- the stream channel west of Fern Hollow;
+- the Old Well's deep pool beside the route, which has rim stones;
+- the Still Water pool, which the path swims.
+
+A second check after the move went from Cave 2's exit ledge through every gate and layer of
+Caves 3–12, ending at Cave 12's arrival. All of it passed with no jumps, and every spawn marker
+in Caves 2–12 sits inside its layer's Areas.
+
+### Not done / left for later
+
+- No ambient drip or stream sounds; Cave 1 has none either.
+- The Root Gate's leafy rustle has no sound asset yet; it plays the BUY_CAVE rumble.
+- No Guardian (Moss Golem) logic.
+- The frog choir egg is a marker only.
+- The talking mushroom's riddles are not hooked up.

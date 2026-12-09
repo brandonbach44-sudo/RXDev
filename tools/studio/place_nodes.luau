@@ -21,7 +21,8 @@
 -- Cave 1 (the open-pit quarry) has several Area boxes per layer, each a height band holding one
 -- level of the pit: every box is sampled, the floor is found per grid column (a column whose
 -- ground is not inside the box is skipped), no pillars are added, and a layer keeps at most
--- MAX_MARKERS markers (a random subsample).
+-- MAX_MARKERS markers (a random subsample). Cave 2 (the root maze) is sampled the same way:
+-- each layer is several halls at stepped floors, one Area box per hall or group of halls.
 -- Returns a per-layer summary: wall markers / floor markers (and pillars added).
 --
 -- ONLY limits the run to some caves; set _G.PLACE_NODES_LAYERS = { 2, 3 } before running to do
@@ -41,7 +42,7 @@ local MIN_WALL_POCKET = 14 -- a pocket opens 10 rocks
 local MIN_POCKET_SPAWNS = 12 -- fewer than this and a pocket keeps the markers it was built with
 local FRONT_CLEAR = 2.6 -- studs in front of a wall node that must be open
 local MAX_MARKERS = 360
-local ONLY = { [1] = true } -- nil: every cave
+local ONLY = { [2] = true } -- nil: every cave
 local LAYERS = _G.PLACE_NODES_LAYERS or { 1, 2, 3, 4, 5 }
 local PILLAR = Vector3.new(6, 14, 6)
 
@@ -477,7 +478,7 @@ for c = 1, 12 do
 	if not caveFolder or (ONLY and not ONLY[c]) then
 		continue
 	end
-	local quarry = c == 1
+	local quarry = c == 1 or c == 2 -- hand-built caves: several Area boxes per layer
 	local avoid = keepouts(caveFolder)
 	local color, material = wallLook(caveFolder)
 	local row = {}

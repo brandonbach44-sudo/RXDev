@@ -27,14 +27,19 @@
 -- room behind the waterfall as hidden areas, notes in the galleries, the duck on the
 -- scaffolding, the easter egg on the crane hook, the scaffolding climb, and pockets in the
 -- east galleries' end rooms, the north rim cliff and the floor's east wall.
+--
+-- Cave 2 is the root maze (build_cave2_tunnels.luau, build_cave2_world.luau), laid out by hand
+-- in mossContent from Cave2.CaveMarks: zones on its halls (MOSS_ZONES), the room behind the
+-- root curtain and the frog's cellar as hidden areas, notes, the duck in a puddle, the Root
+-- Maze challenge, and a pocket off each layer. Its egg is only a reserved spot for now.
 
 local CollectionService = game:GetService("CollectionService")
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local TAG = "M8Build"
--- Caves to (re)build; set to nil to rebuild every cave. Cave 1 was rebuilt as the open-pit
--- quarry (docs/gdd/08-caves.md, Cave rework); the other caves keep what they have.
-local ONLY = { [1] = true }
+-- Caves to (re)build; set to nil to rebuild every cave. Caves 1 and 2 are reworked by hand
+-- (docs/gdd/08-caves.md, Cave rework; docs/caves/); the other caves keep what they have.
+local ONLY = { [2] = true }
 local T = 4 -- wall thickness used by build_caves
 local CORNER_X, CORNER_Z, CORNER_H = 16, 14, 10
 local rng = Random.new(8)
@@ -888,34 +893,28 @@ local function quarryContent(caveFolder, journalFolder, entries)
 	end)
 	if rim then
 		local floor = rim.Position - Vector3.new(0, 5, 0)
-		table.insert(
-			POCKETS,
-			{
-				layer = 1,
-				opening = CFrame.lookAt(Vector3.new(60, floor.Y + 4.5, 297), Vector3.new(60, floor.Y + 4.5, 300)),
-				size = Vector2.new(8, 9),
-				floor = floor,
-				back = Vector3.new(0, 0, 1),
-				depth = 6,
-			}
-		)
+		table.insert(POCKETS, {
+			layer = 1,
+			opening = CFrame.lookAt(Vector3.new(60, floor.Y + 4.5, 297), Vector3.new(60, floor.Y + 4.5, 300)),
+			size = Vector2.new(8, 9),
+			floor = floor,
+			back = Vector3.new(0, 0, 1),
+			depth = 6,
+		})
 	end
 	local deep = mark("PocketRoom", function(m)
 		return m:GetAttribute("Layer") == 5
 	end)
 	if deep then
 		local floor = deep.Position - Vector3.new(0, 5, 0)
-		table.insert(
-			POCKETS,
-			{
-				layer = 5,
-				opening = CFrame.lookAt(Vector3.new(55, floor.Y + 4.5, 205), Vector3.new(58, floor.Y + 4.5, 205)),
-				size = Vector2.new(8, 9),
-				floor = floor,
-				back = Vector3.new(1, 0, 0),
-				depth = 6,
-			}
-		)
+		table.insert(POCKETS, {
+			layer = 5,
+			opening = CFrame.lookAt(Vector3.new(55, floor.Y + 4.5, 205), Vector3.new(58, floor.Y + 4.5, 205)),
+			size = Vector2.new(8, 9),
+			floor = floor,
+			back = Vector3.new(1, 0, 0),
+			depth = 6,
+		})
 	end
 	for _, gi in { 2, 4, 6 } do
 		local g = mark("GalleryRoom", function(m)
@@ -925,20 +924,17 @@ local function quarryContent(caveFolder, journalFolder, entries)
 			-- The east galleries turn south (bend -1) into their end rooms.
 			local floor = g.Position - Vector3.new(0, 5, 0)
 			local doorZ = floor.Z + 10
-			table.insert(
-				POCKETS,
-				{
-					layer = g:GetAttribute("Layer"),
-					opening = CFrame.lookAt(
-						Vector3.new(floor.X - 4, floor.Y + 4.5, doorZ),
-						Vector3.new(floor.X - 4, floor.Y + 4.5, doorZ - 3)
-					),
-					size = Vector2.new(8, 9),
-					floor = floor,
-					back = Vector3.new(0, 0, -1),
-					depth = 7,
-				}
-			)
+			table.insert(POCKETS, {
+				layer = g:GetAttribute("Layer"),
+				opening = CFrame.lookAt(
+					Vector3.new(floor.X - 4, floor.Y + 4.5, doorZ),
+					Vector3.new(floor.X - 4, floor.Y + 4.5, doorZ - 3)
+				),
+				size = Vector2.new(8, 9),
+				floor = floor,
+				back = Vector3.new(0, 0, -1),
+				depth = 7,
+			})
 		end
 	end
 	for _, p in POCKETS do
@@ -954,6 +950,209 @@ local function quarryContent(caveFolder, journalFolder, entries)
 		end
 		for _, s in { -3.5, 0, 3.5 } do
 			marker(pocketSpawns, p.floor + p.back * p.depth + side * s + Vector3.new(0, 1.5, 0), -p.back, "Wall")
+		end
+	end
+end
+
+---------------------------------------------------------------- Cave 2: the root maze
+
+-- Zone n: centre x, z, size x, z and the floor it was carved at; optional shrine x, z when the
+-- centre is water (a small Zone box there comes first, so it is the teleport shrine).
+local MOSS_ZONES = {
+	{ -104, 302, 100, 76, -84 }, -- 1 Root Maze: the lanes west of the camp
+	{ 57, 304, 54, 64, -84 }, -- 2 Dripping Hall
+	{ 107, 306, 30, 48, -84 }, -- 3 Glowworm Grotto
+	{ -118, 378, 76, 52, -96 }, -- 4 Fern Hollow
+	{ -26, 380, 76, 44, -96 }, -- 5 Puddle Walk
+	{ 64, 378, 72, 52, -96 }, -- 6 Lichen Wall
+	{ 82, 436, 60, 44, -104 }, -- 7 Moss Stair
+	{ 62, 474, 48, 32, -112 }, -- 8 Tangle Bend
+	{ 104, 474, 36, 36, -112, 112, 488 }, -- 9 Spring Pool (the pool is in the middle)
+	{ 7, 458, 34, 58, -120 }, -- 10 Rootknot Deep
+	{ -25, 470, 34, 34, -120 }, -- 11 Fungus Bank
+	{ -31, 432, 46, 44, -120, -47, 432 }, -- 12 Still Water (the pool is in the middle)
+	{ -84, 431, 24, 34, -132, -84, 422 }, -- 13 Green Bedrock (the stream crosses its middle)
+	{ -121, 420, 62, 20, -132 }, -- 14 Dark Loam
+	{ -118, 460, 64, 64, -132, -96, 470 }, -- 15 Old Well (the well is in the middle)
+}
+
+local function mossContent(caveFolder, journalFolder, entries)
+	local marks = caveFolder:FindFirstChild("CaveMarks")
+	if not marks then
+		warn(
+			"[build_exploration] Cave2.CaveMarks is missing: run build_cave2_tunnels.luau and build_cave2_world.luau first"
+		)
+		return
+	end
+	local function mark(name, filter)
+		for _, m in marks:GetChildren() do
+			if m.Name == name and (not filter or filter(m)) then
+				return m
+			end
+		end
+		return nil
+	end
+	local function floorAt(x, z, floor)
+		return groundAt(x, z, floor + 8) or (floor + 1.7)
+	end
+	-- Layer folders and their NodeSpawns are shared containers (build_cave2_world.luau puts
+	-- Areas and gates in them, place_nodes.luau fills NodeSpawns), so they are made untagged:
+	-- a rerun of this script must not delete them.
+	local function shared(parent, name)
+		local f = parent:FindFirstChild(name)
+		if not f then
+			f = Instance.new("Folder")
+			f.Name = name
+			f.Parent = parent
+		end
+		return f
+	end
+	for layer = 1, 5 do
+		shared(shared(caveFolder, `Layer{layer}`), "NodeSpawns")
+	end
+
+	for i, z in MOSS_ZONES do
+		local id = `2.zone.{i}`
+		local name = entries[id] and entries[id].name or ""
+		if z[6] then
+			local y = floorAt(z[6], z[7], z[5])
+			local shrine =
+				ghost(journalFolder, "Zone", Vector3.new(8, ZONE_H, 8), CFrame.new(z[6], y - 1 + ZONE_H / 2, z[7]))
+			shrine:SetAttribute("Discovery", id)
+			shrine:SetAttribute("ZoneName", name)
+		end
+		local y = floorAt(z[1], z[2], z[5])
+		local zone =
+			ghost(journalFolder, "Zone", Vector3.new(z[3], ZONE_H, z[4]), CFrame.new(z[1], z[5] - 3 + ZONE_H / 2, z[2]))
+		if not z[6] then
+			zone.CFrame = CFrame.new(z[1], y - 1 + ZONE_H / 2, z[2])
+		end
+		zone:SetAttribute("Discovery", id)
+		zone:SetAttribute("ZoneName", name)
+	end
+
+	-- Hidden area 1: the room behind the root curtain east of the Lichen Wall.
+	local room = mark("HiddenRoom1")
+	if room then
+		local box = ghost(journalFolder, "Hidden", room:GetAttribute("Size"), room.CFrame)
+		box:SetAttribute("Discovery", "2.hidden.1")
+		chest(
+			journalFolder,
+			Vector3.new(
+				room.Position.X + 3,
+				floorAt(room.Position.X + 3, room.Position.Z + 6, -96),
+				room.Position.Z + 6
+			)
+		)
+	end
+	-- Hidden area 2: the frog's sunken cellar, off the Old Well.
+	local cellar = mark("Cellar")
+	if cellar then
+		local box = ghost(journalFolder, "Hidden", cellar:GetAttribute("Size"), cellar.CFrame)
+		box:SetAttribute("Discovery", "2.hidden.2")
+		chest(
+			journalFolder,
+			Vector3.new(cellar.Position.X - 4, floorAt(-169, cellar.Position.Z + 7, -132), cellar.Position.Z + 7)
+		)
+	end
+
+	-- Notes: the Glowworm Grotto (1), the Spring Pool's bank (2), the talking mushroom's nook
+	-- (3), Rootknot Deep (4), the exit ledge (5).
+	for i, at in
+		{
+			{ 112, 327, -84 },
+			{ 112, 490, -112 },
+			{ -160, 396, -96 },
+			{ 20, 448, -120 },
+			{ -16, 502, -132 },
+		}
+	do
+		note(journalFolder, `2.note.{i}`, Vector3.new(at[1], floorAt(at[1], at[2], at[3]), at[2]))
+	end
+
+	-- The duck floats in a Puddle Walk puddle. The frog choir egg is not built yet: its spot
+	-- is CaveMarks.EasterEggSpot (the flooded alcove at Still Water), left empty.
+	local puddle = mark("DuckPuddle")
+	if puddle then
+		duck(journalFolder, "2.duck", Vector3.new(puddle.Position.X, -97.4, puddle.Position.Z))
+	end
+
+	-- The challenge: escape the Root Maze, from its mouth by the camp to its far exit before
+	-- the steps down to Fern Hollow.
+	local start, finish = mark("MazeStart"), mark("MazeExit")
+	if start and finish then
+		local id = "2.challenge"
+		local sy = floorAt(start.Position.X, start.Position.Z, -84)
+		local pad = part(
+			journalFolder,
+			"ChallengeStart",
+			Vector3.new(5, 0.4, 5),
+			CFrame.new(start.Position.X, sy + 0.2, start.Position.Z),
+			Color3.fromRGB(90, 200, 120),
+			Enum.Material.Neon,
+			{ CanCollide = false }
+		)
+		pad:SetAttribute("Discovery", id)
+		prompt(pad, "Start", entries[id].name)
+		label(pad, "CHALLENGE", Color3.fromRGB(150, 255, 170))
+		local fy = floorAt(-140, finish.Position.Z, -84)
+		local goal =
+			ghost(journalFolder, "ChallengeFinish", Vector3.new(24, 10, 6), CFrame.new(-140, fy + 5, finish.Position.Z))
+		goal:SetAttribute("Discovery", id)
+		for _, x in { -151, -129 } do
+			local post = part(
+				journalFolder,
+				"FinishPost",
+				Vector3.new(0.5, 7, 0.5),
+				CFrame.new(x, fy + 3.5, finish.Position.Z),
+				Color3.fromRGB(240, 240, 240),
+				Enum.Material.Wood,
+				{ CanCollide = false }
+			)
+			part(
+				post,
+				"Flag",
+				Vector3.new(0.1, 1.2, 2),
+				CFrame.new(x, fy + 6.2, finish.Position.Z + 1),
+				Color3.fromRGB(255, 80, 80),
+				Enum.Material.Fabric,
+				{ CanCollide = false }
+			)
+		end
+	end
+
+	-- Pockets: a cracked wall across each pocket's way in, spawn points in its room.
+	local wallColor, wallMat = Color3.fromRGB(92, 104, 80), Enum.Material.Slate
+	for _, m in marks:GetChildren() do
+		if m.Name ~= "PocketRoom" then
+			continue
+		end
+		local layer = m:GetAttribute("Layer")
+		local entry, entrySize = m:GetAttribute("Entry"), m:GetAttribute("EntrySize")
+		local toRoom = Vector3.new(m.Position.X - entry.X, 0, m.Position.Z - entry.Z)
+		local dir = if math.abs(toRoom.X) > math.abs(toRoom.Z)
+			then Vector3.new(math.sign(toRoom.X), 0, 0)
+			else Vector3.new(0, 0, math.sign(toRoom.Z))
+		local across = if dir.X ~= 0 then entrySize.Z else entrySize.X
+		local floorY = entry.Y
+		local opening = CFrame.lookAt(
+			Vector3.new(entry.X, floorY + 6.5, entry.Z),
+			Vector3.new(entry.X, floorY + 6.5, entry.Z) + dir
+		)
+		local layerFolder = shared(caveFolder, `Layer{layer}`)
+		local pocketFolder = folder(folder(layerFolder, "Pockets"), "Pocket1")
+		pocketWall(pocketFolder, opening, Vector2.new(across + 1, 13), 2, layer, wallColor, wallMat)
+		local pocketSpawns = folder(pocketFolder, "NodeSpawns")
+		local side = dir:Cross(Vector3.yAxis)
+		local y = floorAt(m.Position.X, m.Position.Z, floorY)
+		local centre = Vector3.new(m.Position.X, y, m.Position.Z)
+		for gx = -1, 1 do
+			for gz = -1, 1 do
+				marker(pocketSpawns, centre + side * gx * 3.5 + dir * gz * 3, Vector3.yAxis, "Floor")
+			end
+		end
+		for _, sOff in { -3.5, 0, 3.5 } do
+			marker(pocketSpawns, centre + dir * 3.5 + side * sOff + Vector3.new(0, 1.5, 0), -dir, "Wall")
 		end
 	end
 end
@@ -993,6 +1192,11 @@ for cave = 1, #Config.Caves.list do
 	if cave == 1 then
 		quarryContent(caveFolder, journalFolder, entries)
 		table.insert(counts, "1=quarry")
+		continue
+	end
+	if cave == 2 then
+		mossContent(caveFolder, journalFolder, entries)
+		table.insert(counts, "2=moss")
 		continue
 	end
 	for layer = 1, 5 do

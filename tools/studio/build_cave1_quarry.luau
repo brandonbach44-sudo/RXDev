@@ -2,10 +2,10 @@
 -- Cave 1 rebuild, step 1: the terrain blockout of "Sunlit Quarry - the open pit"
 -- (docs/gdd/08-caves.md, Cave rework). Run in Studio's Edit data model (Studio MCP
 -- execute_luau). Shape only: terrain, the haul road, galleries, the hidden room, the floor
--- tunnel and the ramp up to Cave 2. Props, gates, Area boxes and lighting come after.
+-- tunnel to Cave 2's Root Gate. Props, gates, Area boxes and lighting come after.
 --
--- The pit sits between Gem Plaza (z <= 76) and Cave 2's hall (south face z = 333), on the
--- straight line of caves (x = 0 at the plaza's mine entrance):
+-- The pit sits between Gem Plaza (z <= 76) and the hill over Cave 2 (z 336), on the straight
+-- line of caves (x = 0 at the plaza's mine entrance):
 --
 --   level          floor y   inner edge (rounded box, half-size x by z, centre z = 185)
 --   1 rim              0      140 x 85    (the excavation's outer cliff: 165 x 106, top +24)
@@ -21,11 +21,12 @@
 -- waterfall pours down it into the pool, and a 3-stud wet ledge at terrace 3's height runs
 -- along its west and south walls to the hidden room behind the falls.
 -- Two blasting galleries per terrace (2-4): an L-shaped tunnel into the back wall ending in a
--- room. The floor tunnel leaves the floor's north edge, runs level to z = 258 (Cave 2's
--- gate), then climbs to Cave 2's hall door (y -38, z 333).
+-- room. The floor tunnel leaves the floor's north edge and runs level to z = 258 (Cave 2's
+-- Root Gate).
 --
--- Running it again rebuilds the terrain the same way (seeded noise). Old Cave 1 geometry and
--- Cave 2's old entry ramp are removed the first time.
+-- Running it again rebuilds the terrain the same way (seeded noise). Old Cave 1 geometry is
+-- removed the first time. Its rock mass reaches z 336, over the south end of Cave 2 (the
+-- Root Gate, the hollow root, the camp): after a rerun, run build_cave2_tunnels.luau again.
 
 local CollectionService = game:GetService("CollectionService")
 
@@ -33,11 +34,10 @@ local TAG = "Cave1Quarry"
 local Terrain = workspace.Terrain
 local Caves = workspace.World.Caves
 local cave1 = Caves.Cave1
-local cave2 = Caves.Cave2
 
 local RES = 4
 local LO = Vector3.new(-180, -100, 76) -- the rock mass (multiples of RES)
-local HI = Vector3.new(180, 24, 336) -- Cave 2's hall wall starts at z = 337
+local HI = Vector3.new(180, 24, 336) -- the hill's north face; Cave 2 lies beyond and below
 local CLIFF_TOP = 24
 local CZ = 185 -- the pit's centre line across z
 local LEVEL_Y = { 0, -18, -36, -54, -72 }
@@ -340,17 +340,6 @@ for l = 2, 5 do
 		end
 	end
 end
--- Cave 2's old entry ramp (it came down from the old junction behind the quarry).
-for _, d in cave2:GetDescendants() do
-	if d:IsA("BasePart") and d.Position.Z < 334 and d.Parent and d.Parent.Name == "Geometry" then
-		d:Destroy()
-	end
-end
-for _, c in cave2:GetChildren() do
-	if c:IsA("BasePart") and (c.Name == "Gate" or (c.Name == "Area" and c.Position.Z < 334)) then
-		c:Destroy()
-	end
-end
 task.wait()
 
 ---------------------------------------------------------------- write the terrain
@@ -474,14 +463,11 @@ for _, p in POCKETS do
 	carve(CFrame.new(p.room), p.roomSize)
 end
 
--- The floor tunnel north to Cave 2's gate, then the climb to Cave 2's hall door.
+-- The floor tunnel north to Cave 2's Root Gate (z 258). Cave 2 starts there; its own
+-- script (build_cave2_tunnels.luau) raises this tunnel's roof and carves on.
 local TUNNEL_W, TUNNEL_H = 14, 14
 local mouthZ, gateZ = 214, 258
 carve(CFrame.new(-14, LEVEL_Y[5] + TUNNEL_H / 2, (mouthZ + gateZ) / 2), Vector3.new(TUNNEL_W, TUNNEL_H, gateZ - mouthZ))
-local a, b = Vector3.new(-14, LEVEL_Y[5], gateZ - 2), Vector3.new(-14, -38, 338)
-local mid = (a + b) / 2
-local cf = CFrame.lookAt(mid, b) * CFrame.new(0, TUNNEL_H / 2, 0)
-carve(cf, Vector3.new(TUNNEL_W, TUNNEL_H, (b - a).Magnitude + 2))
 task.wait()
 
 ---------------------------------------------------------------- markers for later steps

@@ -33,6 +33,7 @@ Gem Plaza -> mine entrance -> Cave 1 -> gate -> Cave 2 -> gate -> ... -> Cave 12
 
 - **Miner's camps:** every cave's entrance has a small camp with a sell cart, a lantern and a map board, so players never walk back to the plaza just to sell. Upgrades, enchanting and the other stands stay in Gem Plaza.
 - **Depth layers** are stacked under their cave, reached by a stairwell beside the hall near its entrance (Cave 1's is off the junction behind the quarry). Each layer's gate is at the top of its flight down. Each layer has its own sell cart at the top.
+- **Fast travel into a layer** (Waystone, Fast Travel perk) lands on the layer's Area marked `FastTravel`, a flat open spot, or on its first Area if none is marked. Cave 2 marks one per layer, since its layers are long winding halls.
 - **Walking back:** early caves are short to walk through, so returning to the plaza is quick for the first few caves. From about Cave 4, the walk gets long, which is when the Waystone perk becomes worth buying.
 - **Waystone (perk):** an Explorer tier 1 perk costing 3 points. It adds a teleport button that sends the player to Gem Plaza or to the camp of any cave they have opened. Most players can afford it around Cave 3 or 4. The later Fast Travel perk adds depth layers and Journal teleport shrines to the list.
 - **Before Waystone:** each camp also has a one-way "lift to the surface" rope that takes the player back to Gem Plaza, so going up is never a chore; going back down means walking until Waystone.
@@ -146,7 +147,7 @@ A world event is always running in every cave, and a new one starts every 15 min
 
 ## Cave rework
 
-Caves are being rebuilt one at a time, starting with Cave 1. Odds, rock counts, prices, rebirth and the economy do not change; only the place itself does. Caves 2–12 keep their current maps until their turn.
+Caves are being rebuilt one at a time, starting with Cave 1. Odds, rock counts, prices, rebirth and the economy do not change; only the place itself does. Caves 3–12 keep their current maps until their turn. To make room for Cave 2, Caves 3–12 were moved as one block by (0, −94, +96) studs; their layouts are unchanged.
 
 ### Cave 1: Sunlit Quarry, the open pit
 
@@ -180,3 +181,21 @@ Caves are being rebuilt one at a time, starting with Cave 1. Odds, rock counts, 
 - **Props:** stylised low-poly models from ModelLibrary or the free Creator Store (docs/assets.md). These include cranes, scaffolding, plank walkways and stairs, mine carts and rails along the haul road, dynamite crates, barrels, wheelbarrows, a drill rig, gallery supports and lanterns, safety fences on terrace edges, signposts, rubble, and bushes and small trees on the rim. No prop may block the haul road, the rocks in the walls or the spawn points.
 - **Props** are built from parts in the low-poly style (docs/assets.md). The style-matching free models are generator-script ProceduralModels and were rejected.
 - Built by `tools/studio/build_cave1_quarry.luau` (terrain), `build_cave1_world.luau` (Areas, gates, camp, waterfall, props), then `build_exploration.luau` and `place_nodes.luau` (both set to Cave 1 only). Rocks: about 145–285 wall spawns per layer, about 10% floor, and 12 in each pocket.
+
+### Cave 2: Mossy Tunnels, the root maze
+
+- **Shape:** a drowned, overgrown mine inside the mountain. It spans about 320 × 260 studs and descends 60 studs, from the Root Gate (−72) to Green Bedrock (−132). It is not a grid: mossy halls 30–60 studs across, joined by root tunnels at least 10 wide and 14 high. It sits beyond Cave 1's floor tunnel; Caves 3–12 were moved back to make room (see above).
+- **The stream** is the backbone: 8 studs wide and about 1 deep, so it is walkable everywhere. It runs from the camp spring through every layer, drops over mossy steps, and widens into the Spring Pool, Still Water and the Old Well. The walking route follows one bank.
+- **Entrance, the Root Gate:** Cave 1's tunnel turns green near the end, with roots, drips and green light. The gate is a timber door in a stone arch, sealed by roots, with a weathered "MOSSY TUNNELS" sign and a glowing crack above. Bought, the roots pull back against the pillars, the door swings open and the sign drops aside. Behind it, steps spiral down inside a giant hollow root, lit through bark gaps, to the camp.
+- **Layers are halls at stepped floors** (one Area per hall group; the stream and steps join them):
+  - **1 Root Maze (−84):** the camp and the Appraiser's stall in the root cradle; the Root Maze (4 × 3 lanes with forks, dead ends holding rocks, and a glowworm trail along the way out); Dripping Hall (stalactites, moss pillars, a broken cart); Glowworm Grotto.
+  - **2 Fern Hollow (−96):** ferns and a light shaft through the roots; Puddle Walk (the duck's puddle); Lichen Wall, with a root curtain hiding a passage.
+  - **3 Moss Stair (−104 to −112):** a stepped stream hall with two rope bridges; Tangle Bend (root arches); the Spring Pool.
+  - **4 Rootknot Deep (−120):** house-thick root arches; Fungus Bank; Still Water (a deep pool to swim or skirt).
+  - **5 Green Bedrock (−132):** hanging roots; Dark Loam; the Old Well chamber, 64 across, where the glowing Mother Root drinks from the well. The exit tunnel leaves it for a high ledge over Cave 3's gate.
+- **Layer blockers:** a root curtain (2, the roots retract upward), a log jam (3), a fallen stone arch (4) and a rusted grate with roots (5, it swings open).
+- **Journal:** zones as in the list above (zone n is on layer ⌈n/3⌉). Hidden area 1 is the room behind the root curtain east of the Lichen Wall, with a chest. Hidden area 2 is the frog's flooded cellar off the Old Well, reached along a ledge, with frogs and a chest. Notes: Glowworm Grotto (1), the Spring Pool bank (2), the talking mushroom's nook in Fern Hollow (3), Rootknot Deep (4), the exit ledge (5). The duck floats in a Puddle Walk puddle. "Escape the Root Maze" runs from the maze mouth by the camp to its far exit. The frog choir egg is not built: its spot is `EasterEggSpot` in `Cave2.CaveMarks`, a flooded alcove at Still Water.
+- **Pockets:** one per layer, each a small room behind a cracked wall off the main route.
+- **Lighting:** greener and darker with depth. Layer 1 has bark-gap and lantern light, layer 2 a sunbeam, the deeper layers glowing fungus and glowworms, and layer 5 the Mother Root's neon veins.
+- **Props** are built from parts in the low-poly style (docs/assets.md): roots, ferns, mushrooms (one talking), fungus, boulders, root-eaten supports, lanterns, a broken cart, bridges, lily pads, frogs and the Appraiser's stall.
+- Built by `tools/studio/build_cave2_tunnels.luau` (terrain and `Cave2.CaveMarks`) and `build_cave2_world.luau` (Areas, gates, camp, props), then `build_exploration.luau` (`mossContent`) and `place_nodes.luau` (both set to Cave 2 only). Rocks: 60–180 wall spawns per layer, about 10% floor, and 12 in each pocket; per-layer rock counts are unchanged. `tools/studio/check_cave2_route.luau` is the pathfinding and passage-size self-check.

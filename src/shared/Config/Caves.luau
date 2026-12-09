@@ -37,7 +37,7 @@ local list: { Cave } = {
 		mechanic = "appraiserStall",
 		specialNode = "mossy",
 		zones = { "Root Maze", "Dripping Hall", "Glowworm Grotto" },
-		gateTheme = "caveInRubble",
+		gateTheme = "rootGate", -- the Root Gate (docs/caves/cave02-mossy-tunnels.md)
 	},
 	{
 		id = 3,

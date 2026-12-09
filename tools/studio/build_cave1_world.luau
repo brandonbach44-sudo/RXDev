@@ -9,8 +9,8 @@
 --     -24..-6, terrace 3 -42..-24, terrace 4 -60..-42, floor -100..-60.
 --   * Gates on the haul road, each with a themed blocker (child parts named "Piece"): a
 --     rockslide (layer 2), a wooden barricade (3), a fallen crane arm (4), a collapsed
---     scaffold (5). Cave 2's gate sits at the end of the floor tunnel, with Cave 2's Area
---     along the climb to its hall.
+--     scaffold (5). Cave 2's gate (the Root Gate at the end of the floor tunnel) is built by
+--     build_cave2_world.luau.
 --   * The camp moves to the rim beside the mine entrance (from ServerStorage.Cave1Parked if
 --     build_cave1_quarry parked it).
 --   * The waterfall, the Crane Yard (cranes, scaffolding, the site office), mine carts and
@@ -27,7 +27,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local TAG = "Cave1World"
 local Terrain = workspace.Terrain
 local Caves = workspace.World.Caves
-local cave1, cave2 = Caves.Cave1, Caves.Cave2
+local cave1 = Caves.Cave1
 local rng = Random.new(11)
 
 local LEVEL_Y = { 0, -18, -36, -54, -72 }
@@ -687,7 +687,7 @@ end
 
 ---------------------------------------------------------------- Area boxes
 
-local W, X0 = 356, 0
+local W = 356
 local function area(parent, y0, y1, z0, z1, x0, x1)
 	x0, x1 = x0 or -W / 2, x1 or W / 2
 	local a = ghost(
@@ -903,16 +903,7 @@ gate(
 	6
 )
 
--- Cave 2: its gate at the end of the floor tunnel, and its Area up the climb to the hall.
-local c2gate = gate(cave2, Vector3.new(-14, -71, 258), Vector3.new(0, 0, 1), 15, 14, "rockslide", 6)
-c2gate.Name = "Gate"
-do
-	local a, b = Vector3.new(-14, -72, 259), Vector3.new(-14, -38, 336.5)
-	local mid = (a + b) / 2
-	local box =
-		ghost(cave2, "Area", Vector3.new(16, 16, (b - a).Magnitude), CFrame.lookAt(mid, b) * CFrame.new(0, 8, 0))
-	tag(box)
-end
+-- Cave 2's Root Gate, at the end of the floor tunnel, is built by build_cave2_world.luau.
 task.wait()
 
 ---------------------------------------------------------------- the camp, on the rim

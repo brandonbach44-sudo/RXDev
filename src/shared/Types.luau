@@ -55,6 +55,7 @@ export type FoolsGem = {
 -- travel). Placeholders build every theme the same way; the art pass gives each its model.
 export type GateTheme =
 	"caveInRubble"
+	| "rootGate"
 	| "crystalWall"
 	| "cooledLava"
 	| "iceWall"

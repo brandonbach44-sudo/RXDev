@@ -94,6 +94,23 @@ placeholder. They were deleted, not kept.
 | Industrial Crane | cube3D | 120841256369732 |
 | Handling Tower | cube3D | 72098397931264 |
 
+## Cave 2 (Mossy Tunnels) props
+
+Built from parts by `tools/studio/build_cave2_world.luau` in the same low-poly look. One copy of
+each is kept in ModelLibrary.
+
+| Name | Folder | Creator | Asset ID | Notes |
+| --- | --- | --- | --- | --- |
+| Fern, Mushroom, FungusCluster, LilyPad | Plants & Nature | part-built (Claude) | — | fungus caps are Neon with a PointLight |
+| MossyBoulder | Crystals & Rocks | part-built (Claude) | — | slate ball with a moss cap |
+| RootSupport, RopeBridge, AppraiserStall | Supports & Structures | part-built (Claude) | — | timber frame wrapped by a root; the stall dresses the camp's sell cart |
+| MossLantern | Lights | part-built (Claude) | — | post or hanging, warm PointLight |
+| BrokenCart | Carts & Rails | part-built (Claude) | — | tipped cart on mossy rails |
+| MossSignpost, Frog, TalkingMushroom | Misc | part-built (Claude) | — | the talking mushroom has the `TalkingMushroom` attribute |
+
+Roots, glowworms, the Mother Root, the gates and blockers are built in place and are not kept in
+ModelLibrary.
+
 ## Images
 
 | Name | Asset ID | Used for |

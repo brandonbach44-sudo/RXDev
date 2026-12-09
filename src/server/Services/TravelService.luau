@@ -17,6 +17,8 @@
 --     Layer<L>
 --       Gate     BasePart   the door down into layer L (L >= 2)
 --       Area     BaseParts  invisible boxes covering layer L
+--   An Area with the attribute FastTravel = true is where Fast Travel puts you on its layer
+--   (ARRIVE_HEIGHT over its bottom face); without one, the layer's first Area.
 --   workspace.World.Surface  BasePart  the top of the mine; if missing, Gem Plaza's
 --                                      SpawnLocation, then Cave 1's camp
 --   Parts tagged "LiftRope" with a ProximityPrompt: one-way lift to the surface.
@@ -174,18 +176,26 @@ function TravelService.waystone(player: Player, cave: number, layer: number): (b
 	if layer > entry.layers then
 		return false, "locked"
 	end
+	-- The layer's Area marked FastTravel (a small box on open floor), else its first Area.
+	local target: BasePart? = nil
 	for _, area in areas do
 		if area.cave == cave and area.layer == layer then
-			local part = area.part
-			local character = player.Character
-			if character then
-				local floor = part.Position - Vector3.new(0, part.Size.Y / 2 - ARRIVE_HEIGHT, 0)
-				character:PivotTo(CFrame.new(floor))
+			if area.part:GetAttribute("FastTravel") then
+				target = area.part
+				break
 			end
-			return true
+			target = target or area.part
 		end
 	end
-	return false, "unknown"
+	if not target then
+		return false, "unknown"
+	end
+	local character = player.Character
+	if character then
+		local floor = target.Position - Vector3.new(0, target.Size.Y / 2 - ARRIVE_HEIGHT, 0)
+		character:PivotTo(CFrame.new(floor))
+	end
+	return true
 end
 
 -- Pure: nil if the profile may be on this cave layer, otherwise the cave whose camp the

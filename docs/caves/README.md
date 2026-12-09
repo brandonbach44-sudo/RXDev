@@ -8,7 +8,7 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 | Cave | File | Status |
 | --- | --- | --- |
 | 1 Sunlit Quarry | `cave01-sunlit-quarry.md` | Built (as-built notes and lessons) |
-| 2 Mossy Tunnels | `cave02-mossy-tunnels.md` | Designed, not built |
+| 2 Mossy Tunnels | `cave02-mossy-tunnels.md` | Built (as-built notes at the end) |
 | 3 to 12 | not written yet | Follow the same shape when their turn comes |
 
 ## Rules for every cave

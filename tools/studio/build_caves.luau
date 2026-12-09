@@ -49,6 +49,11 @@ local LINE_X = -14 -- the line every cave sits on
 local CAVE_DROP, RAMP_RUN = 24, 64 -- each ramp: this much lower over this distance
 local RAMP_W, RAMP_H = 16, 16
 local FIRST_HALL_Z = 337 -- Cave 2's south face (Cave 1's junction ends at 273)
+-- Caves reworked by hand (docs/caves/): this script neither clears nor rebuilds them.
+local REWORKED = { [1] = true, [2] = true }
+-- Cave 2 became a 260 x 220 landscape, so Caves 3-12 moved back and down as one block
+-- (tools/studio/move_caves_3_12.luau); their halls, ramps and layers keep this offset.
+local LATER_CAVES_OFFSET = Vector3.new(0, -94, 96)
 local LAYER_STEP = 22 -- floor to floor between layers; one flight falls half of it
 local FLIGHT = 40 -- one flight's run
 local BLOCKER_H, LAYER_BLOCKER_H = 9, 7 -- blocker heights: you can see over them
@@ -59,94 +64,180 @@ local rng = Random.new(3)
 
 local PALETTES = {
 	[1] = { -- matches Cave 1's ground and rock
-		wall = Color3.fromRGB(110, 104, 96), wallMat = Enum.Material.Slate,
-		floor = Color3.fromRGB(128, 110, 88), floorMat = Enum.Material.Ground,
-		roof = Color3.fromRGB(80, 74, 68), light = Color3.fromRGB(255, 200, 140),
+		wall = Color3.fromRGB(110, 104, 96),
+		wallMat = Enum.Material.Slate,
+		floor = Color3.fromRGB(128, 110, 88),
+		floorMat = Enum.Material.Ground,
+		roof = Color3.fromRGB(80, 74, 68),
+		light = Color3.fromRGB(255, 200, 140),
 	},
 	[2] = { -- Mossy Tunnels: green moss, roots, dripping water
-		wall = Color3.fromRGB(70, 84, 62), wallMat = Enum.Material.Slate,
-		floor = Color3.fromRGB(74, 92, 54), floorMat = Enum.Material.Grass,
-		roof = Color3.fromRGB(46, 56, 42), light = Color3.fromRGB(170, 255, 150),
-		accent = Color3.fromRGB(96, 150, 70), accentMat = Enum.Material.LeafyGrass,
+		wall = Color3.fromRGB(70, 84, 62),
+		wallMat = Enum.Material.Slate,
+		floor = Color3.fromRGB(74, 92, 54),
+		floorMat = Enum.Material.Grass,
+		roof = Color3.fromRGB(46, 56, 42),
+		light = Color3.fromRGB(170, 255, 150),
+		accent = Color3.fromRGB(96, 150, 70),
+		accentMat = Enum.Material.LeafyGrass,
 	},
 	[3] = { -- Crystal Caverns: glowing crystals
-		wall = Color3.fromRGB(70, 68, 104), wallMat = Enum.Material.Slate,
-		floor = Color3.fromRGB(84, 80, 120), floorMat = Enum.Material.Basalt,
-		roof = Color3.fromRGB(44, 40, 70), light = Color3.fromRGB(170, 190, 255),
-		accent = Color3.fromRGB(140, 180, 255), accentMat = Enum.Material.Neon,
+		wall = Color3.fromRGB(70, 68, 104),
+		wallMat = Enum.Material.Slate,
+		floor = Color3.fromRGB(84, 80, 120),
+		floorMat = Enum.Material.Basalt,
+		roof = Color3.fromRGB(44, 40, 70),
+		light = Color3.fromRGB(170, 190, 255),
+		accent = Color3.fromRGB(140, 180, 255),
+		accentMat = Enum.Material.Neon,
 	},
 	[4] = { -- Magma Veins: dark basalt split by glowing lava
-		wall = Color3.fromRGB(58, 46, 44), wallMat = Enum.Material.Basalt,
-		floor = Color3.fromRGB(72, 50, 42), floorMat = Enum.Material.CrackedLava,
-		roof = Color3.fromRGB(36, 28, 28), light = Color3.fromRGB(255, 150, 90),
-		accent = Color3.fromRGB(255, 110, 40), accentMat = Enum.Material.Neon,
+		wall = Color3.fromRGB(58, 46, 44),
+		wallMat = Enum.Material.Basalt,
+		floor = Color3.fromRGB(72, 50, 42),
+		floorMat = Enum.Material.CrackedLava,
+		roof = Color3.fromRGB(36, 28, 28),
+		light = Color3.fromRGB(255, 150, 90),
+		accent = Color3.fromRGB(255, 110, 40),
+		accentMat = Enum.Material.Neon,
 	},
 	[5] = { -- Frostbite Depths: ice caves, snow, blue light
-		wall = Color3.fromRGB(150, 180, 205), wallMat = Enum.Material.Glacier,
-		floor = Color3.fromRGB(225, 235, 245), floorMat = Enum.Material.Snow,
-		roof = Color3.fromRGB(110, 140, 170), light = Color3.fromRGB(170, 210, 255),
-		accent = Color3.fromRGB(190, 230, 255), accentMat = Enum.Material.Ice,
+		wall = Color3.fromRGB(150, 180, 205),
+		wallMat = Enum.Material.Glacier,
+		floor = Color3.fromRGB(225, 235, 245),
+		floorMat = Enum.Material.Snow,
+		roof = Color3.fromRGB(110, 140, 170),
+		light = Color3.fromRGB(170, 210, 255),
+		accent = Color3.fromRGB(190, 230, 255),
+		accentMat = Enum.Material.Ice,
 	},
 	[6] = { -- Sunken Grotto: underwater caves, coral
-		wall = Color3.fromRGB(50, 90, 110), wallMat = Enum.Material.Slate,
-		floor = Color3.fromRGB(190, 175, 130), floorMat = Enum.Material.Sand,
-		roof = Color3.fromRGB(30, 60, 80), light = Color3.fromRGB(110, 220, 255),
-		accent = Color3.fromRGB(255, 120, 140), accentMat = Enum.Material.Neon,
+		wall = Color3.fromRGB(50, 90, 110),
+		wallMat = Enum.Material.Slate,
+		floor = Color3.fromRGB(190, 175, 130),
+		floorMat = Enum.Material.Sand,
+		roof = Color3.fromRGB(30, 60, 80),
+		light = Color3.fromRGB(110, 220, 255),
+		accent = Color3.fromRGB(255, 120, 140),
+		accentMat = Enum.Material.Neon,
 	},
 	[7] = { -- Abandoned Mineshaft: old timber, rails, lanterns
-		wall = Color3.fromRGB(90, 74, 60), wallMat = Enum.Material.Slate,
-		floor = Color3.fromRGB(100, 80, 60), floorMat = Enum.Material.Ground,
-		roof = Color3.fromRGB(110, 80, 50), light = Color3.fromRGB(255, 190, 110),
-		accent = Color3.fromRGB(130, 96, 60), accentMat = Enum.Material.WoodPlanks,
+		wall = Color3.fromRGB(90, 74, 60),
+		wallMat = Enum.Material.Slate,
+		floor = Color3.fromRGB(100, 80, 60),
+		floorMat = Enum.Material.Ground,
+		roof = Color3.fromRGB(110, 80, 50),
+		light = Color3.fromRGB(255, 190, 110),
+		accent = Color3.fromRGB(130, 96, 60),
+		accentMat = Enum.Material.WoodPlanks,
 	},
 	[8] = { -- Fungal Hollow: giant glowing mushrooms, spores
-		wall = Color3.fromRGB(70, 50, 80), wallMat = Enum.Material.Slate,
-		floor = Color3.fromRGB(80, 60, 70), floorMat = Enum.Material.Mud,
-		roof = Color3.fromRGB(46, 32, 56), light = Color3.fromRGB(150, 255, 200),
-		accent = Color3.fromRGB(120, 255, 180), accentMat = Enum.Material.Neon,
+		wall = Color3.fromRGB(70, 50, 80),
+		wallMat = Enum.Material.Slate,
+		floor = Color3.fromRGB(80, 60, 70),
+		floorMat = Enum.Material.Mud,
+		roof = Color3.fromRGB(46, 32, 56),
+		light = Color3.fromRGB(150, 255, 200),
+		accent = Color3.fromRGB(120, 255, 180),
+		accentMat = Enum.Material.Neon,
 	},
 	[9] = { -- Dragon's Hoard: gold piles, bones
-		wall = Color3.fromRGB(100, 80, 60), wallMat = Enum.Material.Sandstone,
-		floor = Color3.fromRGB(200, 160, 60), floorMat = Enum.Material.Pebble,
-		roof = Color3.fromRGB(70, 56, 44), light = Color3.fromRGB(255, 210, 120),
-		accent = Color3.fromRGB(255, 205, 60), accentMat = Enum.Material.Foil,
+		wall = Color3.fromRGB(100, 80, 60),
+		wallMat = Enum.Material.Sandstone,
+		floor = Color3.fromRGB(200, 160, 60),
+		floorMat = Enum.Material.Pebble,
+		roof = Color3.fromRGB(70, 56, 44),
+		light = Color3.fromRGB(255, 210, 120),
+		accent = Color3.fromRGB(255, 205, 60),
+		accentMat = Enum.Material.Foil,
 	},
 	[10] = { -- Void Rift: floating rock, purple sky, glitching edges
-		wall = Color3.fromRGB(50, 36, 70), wallMat = Enum.Material.Basalt,
-		floor = Color3.fromRGB(60, 44, 84), floorMat = Enum.Material.Slate,
-		roof = Color3.fromRGB(26, 16, 40), light = Color3.fromRGB(190, 120, 255),
-		accent = Color3.fromRGB(170, 80, 255), accentMat = Enum.Material.Neon,
+		wall = Color3.fromRGB(50, 36, 70),
+		wallMat = Enum.Material.Basalt,
+		floor = Color3.fromRGB(60, 44, 84),
+		floorMat = Enum.Material.Slate,
+		roof = Color3.fromRGB(26, 16, 40),
+		light = Color3.fromRGB(190, 120, 255),
+		accent = Color3.fromRGB(170, 80, 255),
+		accentMat = Enum.Material.Neon,
 	},
 	[11] = { -- Skyfall Crater: night sky, craters, falling stars
-		wall = Color3.fromRGB(50, 50, 66), wallMat = Enum.Material.Basalt,
-		floor = Color3.fromRGB(70, 66, 80), floorMat = Enum.Material.Asphalt,
-		roof = Color3.fromRGB(18, 20, 40), light = Color3.fromRGB(200, 210, 255),
-		accent = Color3.fromRGB(255, 220, 140), accentMat = Enum.Material.Neon,
+		wall = Color3.fromRGB(50, 50, 66),
+		wallMat = Enum.Material.Basalt,
+		floor = Color3.fromRGB(70, 66, 80),
+		floorMat = Enum.Material.Asphalt,
+		roof = Color3.fromRGB(18, 20, 40),
+		light = Color3.fromRGB(200, 210, 255),
+		accent = Color3.fromRGB(255, 220, 140),
+		accentMat = Enum.Material.Neon,
 	},
 	[12] = { -- Heartstone Core: pulsing red-gold chamber
-		wall = Color3.fromRGB(110, 36, 40), wallMat = Enum.Material.Rock,
-		floor = Color3.fromRGB(130, 60, 40), floorMat = Enum.Material.CrackedLava,
-		roof = Color3.fromRGB(70, 20, 26), light = Color3.fromRGB(255, 120, 90),
-		accent = Color3.fromRGB(255, 190, 80), accentMat = Enum.Material.Neon,
+		wall = Color3.fromRGB(110, 36, 40),
+		wallMat = Enum.Material.Rock,
+		floor = Color3.fromRGB(130, 60, 40),
+		floorMat = Enum.Material.CrackedLava,
+		roof = Color3.fromRGB(70, 20, 26),
+		light = Color3.fromRGB(255, 120, 90),
+		accent = Color3.fromRGB(255, 190, 80),
+		accentMat = Enum.Material.Neon,
 	},
 }
 
 -- Placeholder looks for each blocker theme (Config.Caves gateTheme); the art pass replaces
 -- them with models. style: heap (rubble), spikes (a wall of shards), boulder (a chained
 -- stone), planks (a broken track and boards), grate (iron bars over water), caps (a wall of
--- mushroom stalks), rift (a torn, glowing seal), door (a low rune-carved slab).
+-- mushroom stalks), rift (a torn, glowing seal), door (a low rune-carved slab, or for rootGate
+-- a timber door).
 local THEMES = {
 	caveInRubble = { style = "heap", color = Color3.fromRGB(120, 108, 96), material = Enum.Material.Slate },
-	crystalWall = { style = "spikes", color = Color3.fromRGB(150, 190, 255), material = Enum.Material.Glass, glow = true },
-	cooledLava = { style = "heap", color = Color3.fromRGB(52, 42, 40), material = Enum.Material.Basalt, accent = Color3.fromRGB(255, 110, 40) },
+	-- Cave 2's Root Gate is built by tools/studio/build_cave2_world.luau (door, roots, sign);
+	-- this is only the placeholder look if Cave 2 ever goes back to a plain hall.
+	rootGate = {
+		style = "door",
+		color = Color3.fromRGB(120, 84, 50),
+		material = Enum.Material.WoodPlanks,
+		accent = Color3.fromRGB(120, 255, 140),
+	},
+	crystalWall = {
+		style = "spikes",
+		color = Color3.fromRGB(150, 190, 255),
+		material = Enum.Material.Glass,
+		glow = true,
+	},
+	cooledLava = {
+		style = "heap",
+		color = Color3.fromRGB(52, 42, 40),
+		material = Enum.Material.Basalt,
+		accent = Color3.fromRGB(255, 110, 40),
+	},
 	iceWall = { style = "spikes", color = Color3.fromRGB(185, 225, 255), material = Enum.Material.Ice },
-	floodedGate = { style = "grate", color = Color3.fromRGB(70, 90, 100), material = Enum.Material.Metal, accent = Color3.fromRGB(60, 150, 200) },
+	floodedGate = {
+		style = "grate",
+		color = Color3.fromRGB(70, 90, 100),
+		material = Enum.Material.Metal,
+		accent = Color3.fromRGB(60, 150, 200),
+	},
 	brokenTrack = { style = "planks", color = Color3.fromRGB(120, 84, 50), material = Enum.Material.WoodPlanks },
-	fungusWall = { style = "caps", color = Color3.fromRGB(150, 90, 160), material = Enum.Material.SmoothPlastic, accent = Color3.fromRGB(120, 255, 180) },
+	fungusWall = {
+		style = "caps",
+		color = Color3.fromRGB(150, 90, 160),
+		material = Enum.Material.SmoothPlastic,
+		accent = Color3.fromRGB(120, 255, 180),
+	},
 	chainedBoulder = { style = "boulder", color = Color3.fromRGB(110, 96, 80), material = Enum.Material.Rock },
 	voidSeal = { style = "rift", color = Color3.fromRGB(150, 70, 255), material = Enum.Material.Neon, glow = true },
-	meteorRubble = { style = "heap", color = Color3.fromRGB(80, 70, 70), material = Enum.Material.Basalt, accent = Color3.fromRGB(255, 200, 120) },
-	runeDoor = { style = "door", color = Color3.fromRGB(150, 60, 70), material = Enum.Material.Marble, accent = Color3.fromRGB(255, 200, 90) },
+	meteorRubble = {
+		style = "heap",
+		color = Color3.fromRGB(80, 70, 70),
+		material = Enum.Material.Basalt,
+		accent = Color3.fromRGB(255, 200, 120),
+	},
+	runeDoor = {
+		style = "door",
+		color = Color3.fromRGB(150, 60, 70),
+		material = Enum.Material.Marble,
+		accent = Color3.fromRGB(255, 200, 90),
+	},
 }
 
 ---------------------------------------------------------------- helpers
@@ -215,8 +306,14 @@ local function lantern(parent, pos, pal)
 end
 
 local function sign(parent, pos, facing, text)
-	local board = part(parent, "CaveSign", Vector3.new(10, 3, 0.5), CFrame.lookAt(pos, pos + facing),
-		Color3.fromRGB(120, 84, 50), Enum.Material.WoodPlanks)
+	local board = part(
+		parent,
+		"CaveSign",
+		Vector3.new(10, 3, 0.5),
+		CFrame.lookAt(pos, pos + facing),
+		Color3.fromRGB(120, 84, 50),
+		Enum.Material.WoodPlanks
+	)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(240, 50)
 	gui.StudsOffset = Vector3.new(0, 2.6, 0)
@@ -272,8 +369,22 @@ end
 -- `c` is the centre of the floor's top face. gaps = { N = {{offset, width}}, S = ..., E = ..., W = ... }
 -- (N is +Z, E is +X); a gap with a `height` gets a lintel above it. `clear` lists { pos, radius } where no floor rock may spawn.
 local function room(geo, spawns, c, sx, sz, h, gaps, pal, clear)
-	part(geo, "Floor", Vector3.new(sx + 2 * T, 2, sz + 2 * T), CFrame.new(c - Vector3.new(0, 1, 0)), pal.floor, pal.floorMat)
-	part(geo, "Roof", Vector3.new(sx + 2 * T, 2, sz + 2 * T), CFrame.new(c + Vector3.new(0, h + 1, 0)), pal.roof, pal.wallMat)
+	part(
+		geo,
+		"Floor",
+		Vector3.new(sx + 2 * T, 2, sz + 2 * T),
+		CFrame.new(c - Vector3.new(0, 1, 0)),
+		pal.floor,
+		pal.floorMat
+	)
+	part(
+		geo,
+		"Roof",
+		Vector3.new(sx + 2 * T, 2, sz + 2 * T),
+		CFrame.new(c + Vector3.new(0, h + 1, 0)),
+		pal.roof,
+		pal.wallMat
+	)
 	local sides = {
 		N = { length = sx + 2 * T, normal = Vector3.new(0, 0, -1) },
 		S = { length = sx + 2 * T, normal = Vector3.new(0, 0, 1) },
@@ -353,14 +464,22 @@ local function room(geo, spawns, c, sx, sz, h, gaps, pal, clear)
 	if pal.accent then
 		for _ = 1, math.floor((sx + sz) / 12) do
 			local edge = rng:NextInteger(1, 4)
-			local pos = if edge == 1 then c + Vector3.new(rng:NextNumber(-sx / 2, sx / 2), 0, sz / 2 - 1)
+			local pos = if edge == 1
+				then c + Vector3.new(rng:NextNumber(-sx / 2, sx / 2), 0, sz / 2 - 1)
 				elseif edge == 2 then c + Vector3.new(rng:NextNumber(-sx / 2, sx / 2), 0, -sz / 2 + 1)
 				elseif edge == 3 then c + Vector3.new(sx / 2 - 1, 0, rng:NextNumber(-sz / 2, sz / 2))
 				else c + Vector3.new(-sx / 2 + 1, 0, rng:NextNumber(-sz / 2, sz / 2))
 			local height = rng:NextNumber(2, 6)
-			part(geo, "Accent", Vector3.new(rng:NextNumber(0.8, 2), height, rng:NextNumber(0.8, 2)),
-				CFrame.new(pos + Vector3.new(0, height / 2 - 0.5, 0)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)),
-				pal.accent, pal.accentMat, { CanCollide = false, CanQuery = false })
+			part(
+				geo,
+				"Accent",
+				Vector3.new(rng:NextNumber(0.8, 2), height, rng:NextNumber(0.8, 2)),
+				CFrame.new(pos + Vector3.new(0, height / 2 - 0.5, 0))
+					* CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)),
+				pal.accent,
+				pal.accentMat,
+				{ CanCollide = false, CanQuery = false }
+			)
 		end
 	end
 end
@@ -372,8 +491,14 @@ local function corridor(geo, a, b, pal, w, h)
 	local len, dir = flat.Magnitude, flat.Unit
 	local mid = (a + b) / 2
 	local slope = (b - a)
-	part(geo, "Floor", Vector3.new(w + 2 * T, 2, slope.Magnitude + 1),
-		CFrame.lookAt(mid, mid + slope) * CFrame.new(0, -1, 0), pal.floor, pal.floorMat)
+	part(
+		geo,
+		"Floor",
+		Vector3.new(w + 2 * T, 2, slope.Magnitude + 1),
+		CFrame.lookAt(mid, mid + slope) * CFrame.new(0, -1, 0),
+		pal.floor,
+		pal.floorMat
+	)
 	local right = dir:Cross(Vector3.yAxis).Unit
 	local top, bottom = math.max(a.Y, b.Y) + h, math.min(a.Y, b.Y) - 2
 	for _, s in { 1, -1 } do
@@ -392,7 +517,6 @@ local function area(parent, a, b)
 	invisible(parent, "Area", hi - lo, CFrame.new((lo + hi) / 2))
 end
 
-
 -- A straight passage between two floor-top points: floor, walls and roof all follow its
 -- slope, so flights can stack closely in a stairwell.
 local function flight(geo, a, b, pal, w, h)
@@ -403,7 +527,14 @@ local function flight(geo, a, b, pal, w, h)
 	local len = d.Magnitude + 1
 	part(geo, "Floor", Vector3.new(w + 2 * T, 2, len), cf * CFrame.new(0, -1, 0), pal.floor, pal.floorMat)
 	for _, s in { 1, -1 } do
-		part(geo, "Wall", Vector3.new(T, h + 2, len), cf * CFrame.new(s * (w / 2 + T / 2), h / 2, 0), pal.wall, pal.wallMat)
+		part(
+			geo,
+			"Wall",
+			Vector3.new(T, h + 2, len),
+			cf * CFrame.new(s * (w / 2 + T / 2), h / 2, 0),
+			pal.wall,
+			pal.wallMat
+		)
 	end
 	part(geo, "Roof", Vector3.new(w + 2 * T, 2, len), cf * CFrame.new(0, h + 1, 0), pal.roof, pal.wallMat)
 	lantern(geo, (cf * CFrame.new(w / 2 - 0.8, h - 2, 0)).Position, pal)
@@ -424,7 +555,9 @@ local function blocker(gatePart, themeId, height)
 	local base = gatePart.CFrame * CFrame.new(0, -gatePart.Size.Y / 2, 0)
 	local function piece(size, cf, color, material, shape)
 		local p = part(gatePart, "Piece", size, cf, color or theme.color, material or theme.material, {
-			CanCollide = false, CanQuery = false, CanTouch = false,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
 		})
 		if shape then
 			p.Shape = shape
@@ -437,14 +570,23 @@ local function blocker(gatePart, themeId, height)
 			local top = height * (1 - 0.4 * (math.abs(x) / (w / 2)) ^ 2)
 			local s = rng:NextNumber(2, 4.5)
 			local y = rng:NextNumber(s / 2, math.max(top - s / 2, s / 2))
-			piece(Vector3.new(s, s * rng:NextNumber(0.6, 1), s * rng:NextNumber(0.7, 1.2)),
-				base * CFrame.new(x, y, rng:NextNumber(-1, 1)) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)))
+			piece(
+				Vector3.new(s, s * rng:NextNumber(0.6, 1), s * rng:NextNumber(0.7, 1.2)),
+				base
+					* CFrame.new(x, y, rng:NextNumber(-1, 1))
+					* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6))
+			)
 		end
 		if theme.accent then
 			for _ = 1, 5 do
-				piece(Vector3.new(rng:NextNumber(2, 5), 0.3, 0.3),
-					base * CFrame.new(rng:NextNumber(-w / 3, w / 3), rng:NextNumber(1, height * 0.7), -2) * CFrame.Angles(0, 0, rng:NextNumber(-0.6, 0.6)),
-					theme.accent, Enum.Material.Neon)
+				piece(
+					Vector3.new(rng:NextNumber(2, 5), 0.3, 0.3),
+					base
+						* CFrame.new(rng:NextNumber(-w / 3, w / 3), rng:NextNumber(1, height * 0.7), -2)
+						* CFrame.Angles(0, 0, rng:NextNumber(-0.6, 0.6)),
+					theme.accent,
+					Enum.Material.Neon
+				)
 			end
 		end
 	elseif theme.style == "spikes" then
@@ -453,8 +595,12 @@ local function blocker(gatePart, themeId, height)
 		for i = 1, count do
 			local x = -w / 2 + (i - 0.5) * w / count + rng:NextNumber(-0.4, 0.4)
 			local tall = height * rng:NextNumber(0.45, 1)
-			local shard = piece(Vector3.new(rng:NextNumber(1, 1.8), tall, rng:NextNumber(1, 1.8)),
-				base * CFrame.new(x, tall / 2 - 0.3, rng:NextNumber(-0.6, 0.6)) * CFrame.Angles(rng:NextNumber(-0.2, 0.2), rng:NextNumber(0, 6), rng:NextNumber(-0.2, 0.2)))
+			local shard = piece(
+				Vector3.new(rng:NextNumber(1, 1.8), tall, rng:NextNumber(1, 1.8)),
+				base
+					* CFrame.new(x, tall / 2 - 0.3, rng:NextNumber(-0.6, 0.6))
+					* CFrame.Angles(rng:NextNumber(-0.2, 0.2), rng:NextNumber(0, 6), rng:NextNumber(-0.2, 0.2))
+			)
 			shard.Transparency = 0.35
 			if theme.glow then
 				local light = Instance.new("PointLight")
@@ -468,12 +614,17 @@ local function blocker(gatePart, themeId, height)
 		local d = math.min(w * 0.75, height)
 		piece(Vector3.new(d, d, d), base * CFrame.new(0, d / 2, 0), nil, nil, Enum.PartType.Ball)
 		for _, s in { 1, -1 } do
-			piece(Vector3.new(w * 0.95, 0.5, 0.5), base * CFrame.new(0, d * 0.55, -d / 2 - 0.3) * CFrame.Angles(0, 0, s * 0.35),
-				Color3.fromRGB(90, 90, 96), Enum.Material.DiamondPlate)
+			piece(
+				Vector3.new(w * 0.95, 0.5, 0.5),
+				base * CFrame.new(0, d * 0.55, -d / 2 - 0.3) * CFrame.Angles(0, 0, s * 0.35),
+				Color3.fromRGB(90, 90, 96),
+				Enum.Material.DiamondPlate
+			)
 		end
 	elseif theme.style == "grate" then
 		-- Iron bars over a pool of dark water.
-		piece(Vector3.new(w, 0.6, 6), base * CFrame.new(0, 0.3, -2), theme.accent, Enum.Material.Glass).Transparency = 0.4
+		piece(Vector3.new(w, 0.6, 6), base * CFrame.new(0, 0.3, -2), theme.accent, Enum.Material.Glass).Transparency =
+			0.4
 		local bars = math.floor(w / 1.6)
 		for i = 1, bars do
 			local x = -w / 2 + (i - 0.5) * w / bars
@@ -487,8 +638,18 @@ local function blocker(gatePart, themeId, height)
 		for _ = 1, 7 do
 			local x = rng:NextNumber(-w / 2 + 1.5, w / 2 - 1.5)
 			local tall = rng:NextNumber(height * 0.4, height * 0.85)
-			piece(Vector3.new(1.2, tall, 1.2), base * CFrame.new(x, tall / 2, rng:NextNumber(-1, 1)), Color3.fromRGB(230, 220, 200))
-			local cap = piece(Vector3.new(4, 1.4, 4), base * CFrame.new(x, tall, 0), theme.color, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+			piece(
+				Vector3.new(1.2, tall, 1.2),
+				base * CFrame.new(x, tall / 2, rng:NextNumber(-1, 1)),
+				Color3.fromRGB(230, 220, 200)
+			)
+			local cap = piece(
+				Vector3.new(4, 1.4, 4),
+				base * CFrame.new(x, tall, 0),
+				theme.color,
+				Enum.Material.SmoothPlastic,
+				Enum.PartType.Ball
+			)
 			cap.Size = Vector3.new(rng:NextNumber(3, 4.5), 1.4, rng:NextNumber(3, 4.5))
 			local light = Instance.new("PointLight")
 			light.Color = theme.accent
@@ -501,9 +662,14 @@ local function blocker(gatePart, themeId, height)
 		local sheet = piece(Vector3.new(w - 1, height, 0.2), base * CFrame.new(0, height / 2, 0))
 		sheet.Transparency = 0.55
 		for _ = 1, 8 do
-			piece(Vector3.new(rng:NextNumber(0.5, 1.2), rng:NextNumber(1, 2.5), 0.4),
-				base * CFrame.new(rng:NextNumber(-w / 2 + 1, w / 2 - 1), rng:NextNumber(1, height), -0.6) * CFrame.Angles(0, 0, rng:NextNumber(0, 6)),
-				Color3.fromRGB(40, 20, 60), Enum.Material.Glass)
+			piece(
+				Vector3.new(rng:NextNumber(0.5, 1.2), rng:NextNumber(1, 2.5), 0.4),
+				base
+					* CFrame.new(rng:NextNumber(-w / 2 + 1, w / 2 - 1), rng:NextNumber(1, height), -0.6)
+					* CFrame.Angles(0, 0, rng:NextNumber(0, 6)),
+				Color3.fromRGB(40, 20, 60),
+				Enum.Material.Glass
+			)
 		end
 		local light = Instance.new("PointLight")
 		light.Color = theme.color
@@ -514,8 +680,12 @@ local function blocker(gatePart, themeId, height)
 		-- A low stone slab carved with glowing runes.
 		local slab = piece(Vector3.new(w - 1, height, 1.6), base * CFrame.new(0, height / 2, 0))
 		for i = 1, 5 do
-			piece(Vector3.new(0.9, 0.9, 0.2), base * CFrame.new(-w / 3 + (i - 1) * w / 6, height * 0.6, -0.9) * CFrame.Angles(0, 0, math.rad(45)),
-				theme.accent, Enum.Material.Neon)
+			piece(
+				Vector3.new(0.9, 0.9, 0.2),
+				base * CFrame.new(-w / 3 + (i - 1) * w / 6, height * 0.6, -0.9) * CFrame.Angles(0, 0, math.rad(45)),
+				theme.accent,
+				Enum.Material.Neon
+			)
 		end
 		local light = Instance.new("PointLight")
 		light.Color = theme.accent
@@ -524,14 +694,25 @@ local function blocker(gatePart, themeId, height)
 		light.Parent = slab
 	else -- planks
 		for i = 1, 3 do
-			piece(Vector3.new(w - 1, 0.8, 0.4), base * CFrame.new(0, i * height / 3.4, 0) * CFrame.Angles(0, 0, rng:NextNumber(-0.12, 0.12)))
+			piece(
+				Vector3.new(w - 1, 0.8, 0.4),
+				base * CFrame.new(0, i * height / 3.4, 0) * CFrame.Angles(0, 0, rng:NextNumber(-0.12, 0.12))
+			)
 		end
 		for _, x in { -w / 4, w / 4 } do
-			piece(Vector3.new(0.6, 0.6, 8), base * CFrame.new(x, 0.6, -3) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.3, 0.3), 0),
-				Color3.fromRGB(110, 110, 118), Enum.Material.Metal)
+			piece(
+				Vector3.new(0.6, 0.6, 8),
+				base * CFrame.new(x, 0.6, -3) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.3, 0.3), 0),
+				Color3.fromRGB(110, 110, 118),
+				Enum.Material.Metal
+			)
 		end
-		piece(Vector3.new(5, 3.5, 4), base * CFrame.new(w / 5, 1.6, -2) * CFrame.Angles(0.3, 0.4, 1.2),
-			Color3.fromRGB(100, 70, 45), Enum.Material.WoodPlanks)
+		piece(
+			Vector3.new(5, 3.5, 4),
+			base * CFrame.new(w / 5, 1.6, -2) * CFrame.Angles(0.3, 0.4, 1.2),
+			Color3.fromRGB(100, 70, 45),
+			Enum.Material.WoodPlanks
+		)
 	end
 	gatePart:SetAttribute("LabelHeight", -gatePart.Size.Y / 2 + height + 2.5)
 end
@@ -539,8 +720,15 @@ end
 -- A gate collider standing on floor point `at`, facing `dir`, filling the passage.
 local function gate(parent, at, dir, w, h, themeId, blockerHeight)
 	local pos = at + Vector3.new(0, h / 2, 0)
-	local g = part(parent, "Gate", Vector3.new(w, h, 1.5), CFrame.lookAt(pos, pos + dir),
-		Color3.fromRGB(150, 110, 60), Enum.Material.SmoothPlastic, { Transparency = 1 })
+	local g = part(
+		parent,
+		"Gate",
+		Vector3.new(w, h, 1.5),
+		CFrame.lookAt(pos, pos + dir),
+		Color3.fromRGB(150, 110, 60),
+		Enum.Material.SmoothPlastic,
+		{ Transparency = 1 }
+	)
 	blocker(g, themeId, blockerHeight)
 	return g
 end
@@ -595,25 +783,66 @@ local function stairwell(caveFolder, geo, pal, D, along, away, entryOnAway)
 			local layerFolder = folder(caveFolder, `Layer{layer}`)
 			local spawns = folder(layerFolder, "NodeSpawns")
 			-- Down: the outer lane to the turn landing, the inner lane back to the next level.
-			room(geo, Instance.new("Folder"), at(0, y - drop, turnAt), 32, LANDING, CORRIDOR_H,
-				{ [behind] = { { offset = outer, width = CORRIDOR_W }, { offset = inner, width = CORRIDOR_W } } }, pal, {})
+			room(
+				geo,
+				Instance.new("Folder"),
+				at(0, y - drop, turnAt),
+				32,
+				LANDING,
+				CORRIDOR_H,
+				{ [behind] = { { offset = outer, width = CORRIDOR_W }, { offset = inner, width = CORRIDOR_W } } },
+				pal,
+				{}
+			)
 			local a1, b1 = at(10, y, LANDING / 2 + T), at(10, y - drop, turnAt - LANDING / 2 - T)
 			local a2, b2 = at(-10, y - drop, turnAt - LANDING / 2 - T), at(-10, y - LAYER_STEP, LANDING / 2 + T)
 			flight(geo, a1, b1, pal)
 			flight(geo, a2, b2, pal)
-			gate(layerFolder, at(10, y, LANDING / 2 + T / 2), along, CORRIDOR_W, CORRIDOR_H, "caveInRubble", LAYER_BLOCKER_H)
+			gate(
+				layerFolder,
+				at(10, y, LANDING / 2 + T / 2),
+				along,
+				CORRIDOR_W,
+				CORRIDOR_H,
+				"caveInRubble",
+				LAYER_BLOCKER_H
+			)
 			-- The layer's room, under the one above, its door facing the stairwell.
 			local level = y - LAYER_STEP
 			local c = at(-(16 + T + ROOM_ACROSS / 2 + T), level, roomAlong)
 			local door = at(-(16 + T), level, 0)
-			room(geo, spawns, c, ROOM_ACROSS, ROOM_ALONG, ROOM_H,
-				{ [awaySide] = { { offset = -roomAlong * along.Z, width = CORRIDOR_W, height = CORRIDOR_H } } }, pal, { { door, 10 } })
+			room(
+				geo,
+				spawns,
+				c,
+				ROOM_ACROSS,
+				ROOM_ALONG,
+				ROOM_H,
+				{ [awaySide] = { { offset = -roomAlong * along.Z, width = CORRIDOR_W, height = CORRIDOR_H } } },
+				pal,
+				{ { door, 10 } }
+			)
 			-- The layer begins past its gate: both flights, the landings below and the room.
 			slopeArea(layerFolder, a1, b1, CORRIDOR_W, CORRIDOR_H)
 			slopeArea(layerFolder, a2, b2, CORRIDOR_W, CORRIDOR_H)
-			invisible(layerFolder, "Area", Vector3.new(32, CORRIDOR_H, LANDING), CFrame.new(at(0, y - drop + CORRIDOR_H / 2, turnAt)))
-			invisible(layerFolder, "Area", Vector3.new(32, CORRIDOR_H, LANDING), CFrame.new(at(0, level + CORRIDOR_H / 2, 0)))
-			invisible(layerFolder, "Area", Vector3.new(ROOM_ACROSS + 2 * T, ROOM_H, ROOM_ALONG + 2 * T), CFrame.new(c + Vector3.new(0, ROOM_H / 2, 0)))
+			invisible(
+				layerFolder,
+				"Area",
+				Vector3.new(32, CORRIDOR_H, LANDING),
+				CFrame.new(at(0, y - drop + CORRIDOR_H / 2, turnAt))
+			)
+			invisible(
+				layerFolder,
+				"Area",
+				Vector3.new(32, CORRIDOR_H, LANDING),
+				CFrame.new(at(0, level + CORRIDOR_H / 2, 0))
+			)
+			invisible(
+				layerFolder,
+				"Area",
+				Vector3.new(ROOM_ACROSS + 2 * T, ROOM_H, ROOM_ALONG + 2 * T),
+				CFrame.new(c + Vector3.new(0, ROOM_H / 2, 0))
+			)
 			task.wait()
 		end
 	end
@@ -622,7 +851,8 @@ end
 -- A hall's floor-top centre for cave n (n >= 2).
 local function hallCentre(n)
 	local south = FIRST_HALL_Z + (n - 2) * (HALL_Z + 2 * T + RAMP_RUN)
-	return Vector3.new(LINE_X, -14 - CAVE_DROP * (n - 1), south + T + HALL_Z / 2)
+	local c = Vector3.new(LINE_X, -14 - CAVE_DROP * (n - 1), south + T + HALL_Z / 2)
+	return if n >= 3 then c + LATER_CAVES_OFFSET else c
 end
 
 local function buildCave(id)
@@ -646,79 +876,145 @@ local function buildCave(id)
 	local north = c + Vector3.new(0, 0, HALL_Z / 2)
 	local east = c + Vector3.new(HALL_X / 2, 0, stairZ)
 	room(geo, spawns, c, HALL_X, HALL_Z, HALL_H, gaps, pal, {
-		{ camp, 16 }, { south, 10 }, { north, 10 }, { east, 10 },
+		{ camp, 16 },
+		{ south, 10 },
+		{ north, 10 },
+		{ east, 10 },
 	})
-	invisible(caveFolder, "Area", Vector3.new(HALL_X + 2 * T, HALL_H, HALL_Z + 2 * T), CFrame.new(c + Vector3.new(0, HALL_H / 2, 0)))
+	invisible(
+		caveFolder,
+		"Area",
+		Vector3.new(HALL_X + 2 * T, HALL_H, HALL_Z + 2 * T),
+		CFrame.new(c + Vector3.new(0, HALL_H / 2, 0))
+	)
 
 	-- Miner's camp: arrival pad, sell cart, lift rope, sign and lantern.
 	local campFolder = folder(caveFolder, "Camp")
 	invisible(campFolder, "Arrival", Vector3.new(6, 1, 6), CFrame.new(camp + Vector3.new(0, 0.5, 0)))
-	local cart = part(campFolder, "SellCart", Vector3.new(6, 3, 4), CFrame.new(camp + Vector3.new(9, 1.5, 2)),
-		Color3.fromRGB(140, 90, 50), Enum.Material.WoodPlanks)
+	local cart = part(
+		campFolder,
+		"SellCart",
+		Vector3.new(6, 3, 4),
+		CFrame.new(camp + Vector3.new(9, 1.5, 2)),
+		Color3.fromRGB(140, 90, 50),
+		Enum.Material.WoodPlanks
+	)
 	CollectionService:AddTag(cart, "SellPoint")
 	prompt(cart, "Sell all", "Sell cart").KeyboardKeyCode = Enum.KeyCode.E
-	local rope = part(campFolder, "LiftRope", Vector3.new(0.6, 12, 0.6), CFrame.new(camp + Vector3.new(-9, 6, 2)),
-		Color3.fromRGB(150, 110, 70), Enum.Material.Fabric)
+	local rope = part(
+		campFolder,
+		"LiftRope",
+		Vector3.new(0.6, 12, 0.6),
+		CFrame.new(camp + Vector3.new(-9, 6, 2)),
+		Color3.fromRGB(150, 110, 70),
+		Enum.Material.Fabric
+	)
 	CollectionService:AddTag(rope, "LiftRope")
 	prompt(rope, "Ride up", "Lift to the surface")
 	sign(campFolder, camp + Vector3.new(0, 2, 6), Vector3.new(0, 0, -1), string.upper(name))
 	lantern(campFolder, camp + Vector3.new(5, 4, 4), pal)
 	task.wait()
 
-	stairwell(caveFolder, geo, pal, Vector3.new(c.X + HALL_X / 2 + T + 16 + T, c.Y, c.Z + stairZ), Vector3.zAxis, Vector3.xAxis, false)
+	stairwell(
+		caveFolder,
+		geo,
+		pal,
+		Vector3.new(c.X + HALL_X / 2 + T + 16 + T, c.Y, c.Z + stairZ),
+		Vector3.zAxis,
+		Vector3.xAxis,
+		false
+	)
 	return north + Vector3.new(0, 0, T) -- the floor-top point outside the north doorway
 end
 
 ---------------------------------------------------------------- build
 
--- Clear an earlier run.
+-- Clear an earlier run (never inside a reworked cave, or what its own scripts parked).
+local function inReworked(i)
+	for id in REWORKED do
+		local f = Caves:FindFirstChild(`Cave{id}`)
+		if f and i:IsDescendantOf(f) then
+			return true
+		end
+	end
+	return i:IsDescendantOf(game:GetService("ServerStorage"))
+end
 for _, old in CollectionService:GetTagged(BUILD_TAG) do
-	old:Destroy()
+	if not inReworked(old) then
+		old:Destroy()
+	end
 end
 for id = 2, #Config.Caves.list do
 	local old = Caves:FindFirstChild(`Cave{id}`)
-	if old then
-		old:Destroy()
-	end
-end
-for _, name in { "Layer2", "Layer3", "Layer4", "Layer5", "DeepGeometry" } do
-	local old = Caves.Cave1:FindFirstChild(name)
-	if old then
+	if old and not REWORKED[id] then
 		old:Destroy()
 	end
 end
 
--- Cave 1: Area boxes, camp arrival point and lift rope.
+-- Cave 1 (the placeholder version; skipped now that Cave 1 is reworked): Area boxes, camp
+-- arrival point and lift rope.
 local cave1 = Caves.Cave1
-local pal1 = PALETTES[1]
--- The quarry and its tunnels: x -90..90, floor at -14 up to the rim, z 86..242.
-invisible(cave1, "Area", Vector3.new(182, 30, 158), CFrame.new(0, 0, 164))
-local camp1 = folder(cave1, "Camp")
-invisible(camp1, "Arrival", Vector3.new(6, 1, 6), CFrame.new(3, -13.5, 104))
-local rope1 = part(camp1, "LiftRope", Vector3.new(0.6, 10, 0.6), CFrame.new(-8, -9, 108), Color3.fromRGB(150, 110, 70), Enum.Material.Fabric)
-CollectionService:AddTag(rope1, "LiftRope")
-prompt(rope1, "Ride up", "Lift to the surface")
-
--- From Cave 1's back tunnel (floor top -14, x = LINE_X, ends at z = 242): a short tunnel to a
--- junction with the stairwell to its east, then the ramp down to Cave 2.
-workspace.Terrain:FillBlock(CFrame.new(LINE_X, -7, 247), Vector3.new(12, 14, 14), Enum.Material.Air)
-local geo1 = folder(cave1, "DeepGeometry")
 local junction = Vector3.new(LINE_X, -14, 262)
-corridor(geo1, Vector3.new(LINE_X, -14, 240), junction - Vector3.new(0, 0, 7 + T), pal1)
--- A throwaway spawns folder, never parented: the junction gets no rocks.
-room(geo1, Instance.new("Folder"), junction, RAMP_W, 14, RAMP_H, {
-	S = { { offset = 0, width = CORRIDOR_W } },
-	N = { { offset = 0, width = RAMP_W } },
-	E = { { offset = 0, width = CORRIDOR_W, height = CORRIDOR_H } },
-}, pal1, {})
-invisible(cave1, "Area", Vector3.new(RAMP_W + 2 * T, RAMP_H, 30), CFrame.new(LINE_X, -14 + RAMP_H / 2, 254))
--- Cave 1's layers: rooms east of the stairwell, behind the quarry.
-stairwell(cave1, geo1, pal1, junction + Vector3.new(RAMP_W / 2 + T + 16 + T, 0, 0), Vector3.zAxis, -Vector3.xAxis, true)
+local pal1 = PALETTES[1]
+if not REWORKED[1] then
+	for _, name in { "Layer2", "Layer3", "Layer4", "Layer5", "DeepGeometry" } do
+		local old = cave1:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	-- The quarry and its tunnels: x -90..90, floor at -14 up to the rim, z 86..242.
+	invisible(cave1, "Area", Vector3.new(182, 30, 158), CFrame.new(0, 0, 164))
+	local camp1 = folder(cave1, "Camp")
+	invisible(camp1, "Arrival", Vector3.new(6, 1, 6), CFrame.new(3, -13.5, 104))
+	local rope1 = part(
+		camp1,
+		"LiftRope",
+		Vector3.new(0.6, 10, 0.6),
+		CFrame.new(-8, -9, 108),
+		Color3.fromRGB(150, 110, 70),
+		Enum.Material.Fabric
+	)
+	CollectionService:AddTag(rope1, "LiftRope")
+	prompt(rope1, "Ride up", "Lift to the surface")
+
+	-- From Cave 1's back tunnel (floor top -14, x = LINE_X, ends at z = 242): a short tunnel to a
+	-- junction with the stairwell to its east, then the ramp down to Cave 2.
+	workspace.Terrain:FillBlock(CFrame.new(LINE_X, -7, 247), Vector3.new(12, 14, 14), Enum.Material.Air)
+	local geo1 = folder(cave1, "DeepGeometry")
+	corridor(geo1, Vector3.new(LINE_X, -14, 240), junction - Vector3.new(0, 0, 7 + T), pal1)
+	-- A throwaway spawns folder, never parented: the junction gets no rocks.
+	room(geo1, Instance.new("Folder"), junction, RAMP_W, 14, RAMP_H, {
+		S = { { offset = 0, width = CORRIDOR_W } },
+		N = { { offset = 0, width = RAMP_W } },
+		E = { { offset = 0, width = CORRIDOR_W, height = CORRIDOR_H } },
+	}, pal1, {})
+	invisible(cave1, "Area", Vector3.new(RAMP_W + 2 * T, RAMP_H, 30), CFrame.new(LINE_X, -14 + RAMP_H / 2, 254))
+	-- Cave 1's layers: rooms east of the stairwell, behind the quarry.
+	stairwell(
+		cave1,
+		geo1,
+		pal1,
+		junction + Vector3.new(RAMP_W / 2 + T + 16 + T, 0, 0),
+		Vector3.zAxis,
+		-Vector3.xAxis,
+		true
+	)
+end
 
 -- Caves 2 onwards, each with the ramp down into it from the cave before.
 local exit = junction + Vector3.new(0, 0, 7 + T)
 local exitPal = pal1
 for id = 2, BUILT_CAVES do
+	if REWORKED[id] then
+		-- Its own scripts build it; the next ramp starts where the placeholder hall's north
+		-- doorway was (for Cave 2: its exit ledge's ramp mouth, (-14, -132, 511)).
+		exit = hallCentre(id)
+			+ Vector3.new(0, 0, HALL_Z / 2 + T)
+			+ (if id == 2 then LATER_CAVES_OFFSET else Vector3.zero)
+		exitPal = PALETTES[id]
+		continue
+	end
 	local caveFolder = folder(Caves, `Cave{id}`)
 	local entrance = hallCentre(id) - Vector3.new(0, 0, HALL_Z / 2 + T)
 	caveRamp(caveFolder, folder(caveFolder, "Geometry"), exit, entrance, exitPal, Config.Caves.list[id].gateTheme)
@@ -729,8 +1025,16 @@ end
 
 -- The Forge stand in Gem Plaza.
 local plaza = World.GemPlaza
-local forge = part(plaza, "Forge", Vector3.new(7, 4, 5), CFrame.new(-26, 2, 40), Color3.fromRGB(60, 56, 60), Enum.Material.Brick)
-part(plaza, "ForgeFire", Vector3.new(5, 0.6, 3), CFrame.new(-26, 4.3, 40), Color3.fromRGB(255, 120, 30), Enum.Material.Neon)
+local forge =
+	part(plaza, "Forge", Vector3.new(7, 4, 5), CFrame.new(-26, 2, 40), Color3.fromRGB(60, 56, 60), Enum.Material.Brick)
+part(
+	plaza,
+	"ForgeFire",
+	Vector3.new(5, 0.6, 3),
+	CFrame.new(-26, 4.3, 40),
+	Color3.fromRGB(255, 120, 30),
+	Enum.Material.Neon
+)
 CollectionService:AddTag(forge, "Forge")
 prompt(forge, "Open", "Forge")
 sign(plaza, Vector3.new(-26, 7.5, 37.4), Vector3.new(0, 0, -1), "FORGE")

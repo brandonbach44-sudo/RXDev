@@ -13,6 +13,12 @@
 -- (BUY_CAVE; the name card and sound are in UnlockEffects). The gate's "LabelHeight" attribute
 -- places the price above the blocker. With streaming on, gates come and go as you move, so
 -- each is set up as it streams in.
+--
+-- A piece can instead have an open pose, so it moves aside and stays (Cave 2's Root Gate: the
+-- roots pull back, the door swings). Attributes on the piece:
+--   HingeAt (Vector3) + HingeTurn (degrees): swings about a vertical axis through HingeAt
+--   OpenCFrame (CFrame): slides and turns to this
+--   OpenDelay (seconds, default 0), OpenTransparency (default: unchanged)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
@@ -34,7 +40,16 @@ local PEEK_RANGE = 90 -- studs: the camera peeks only when you are near the gate
 local LABEL = "GateLabel"
 local PROMPT = "GatePrompt"
 
-type Piece = { part: BasePart, cframe: CFrame, transparency: number, color: Color3, material: Enum.Material }
+type Piece = {
+	part: BasePart,
+	cframe: CFrame,
+	transparency: number,
+	color: Color3,
+	material: Enum.Material,
+	pose: ((alpha: number) -> CFrame)?, -- where it stands when open, part way (alpha 0..1)
+	openTransparency: number?,
+	delay: number,
+}
 type Gate = {
 	part: BasePart,
 	cave: number,
@@ -195,12 +210,35 @@ local function peek(gate: Gate)
 	end)
 end
 
--- The blocker lights up, shudders, then bursts apart and fades.
+-- A posed piece moves to its open pose over `seconds` (eased), and fades if it has to.
+local function moveToPose(piece: Piece, seconds: number)
+	local pose = piece.pose :: (number) -> CFrame
+	local alpha = Instance.new("NumberValue")
+	alpha.Changed:Connect(function(a)
+		piece.part.CFrame = pose(a)
+	end)
+	local tween =
+		TweenService:Create(alpha, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+			Value = 1,
+		})
+	tween.Completed:Connect(function()
+		alpha:Destroy()
+	end)
+	tween:Play()
+	if piece.openTransparency then
+		TweenService:Create(piece.part, TweenInfo.new(seconds), { Transparency = piece.openTransparency }):Play()
+	end
+end
+
+-- The blocker lights up, shudders, then bursts apart and fades; posed pieces (a door, roots)
+-- shiver and then move aside to stay open.
 local function breakOpen(gate: Gate)
 	local centre = gate.part.Position
 	local glow = Color3.fromRGB(255, 210, 90)
 	for _, piece in gate.pieces do
-		TweenService:Create(piece.part, TweenInfo.new(0.25), { Color = glow }):Play()
+		if not piece.pose then
+			TweenService:Create(piece.part, TweenInfo.new(0.25), { Color = glow }):Play()
+		end
 	end
 	for i, dx in { 0.35, -0.3, 0.25, -0.15, 0.1, 0 } do
 		task.delay(0.25 + i * 0.05, function()
@@ -211,7 +249,13 @@ local function breakOpen(gate: Gate)
 	end
 	task.delay(0.6, function()
 		local rng = Random.new()
+		local burst = false
 		for _, piece in gate.pieces do
+			if piece.pose then
+				task.delay(piece.delay, moveToPose, piece, 1.1)
+				continue
+			end
+			burst = true
 			local out = piece.part.Position - centre
 			out = Vector3.new(out.X, 0, out.Z)
 			out = if out.Magnitude > 0.1 then out.Unit else gate.part.CFrame.LookVector
@@ -224,7 +268,11 @@ local function breakOpen(gate: Gate)
 				Transparency = 1,
 			}):Play()
 		end
-		dust(gate.part.CFrame, gate.part.Size, gate.pieces[1] and gate.pieces[1].color or Color3.fromRGB(160, 150, 140))
+		dust(
+			gate.part.CFrame,
+			gate.part.Size,
+			if burst and gate.pieces[1] then gate.pieces[1].color else Color3.fromRGB(150, 130, 100)
+		)
 		if gate.layer == 1 then
 			peek(gate)
 		end
@@ -247,7 +295,12 @@ local function setOpen(gate: Gate, animate: boolean)
 			breakOpen(gate)
 		else
 			for _, piece in gate.pieces do
-				piece.part.Transparency = 1
+				if piece.pose then
+					piece.part.CFrame = piece.pose(1)
+					piece.part.Transparency = piece.openTransparency or piece.transparency
+				else
+					piece.part.Transparency = 1
+				end
 			end
 		end
 	elseif animate then
@@ -327,12 +380,30 @@ local function track(part: Instance)
 	local pieces: { Piece } = {}
 	for _, child in part:GetChildren() do
 		if child:IsA("BasePart") and child.Name == "Piece" then
+			local closed = child.CFrame
+			local hinge, turn = child:GetAttribute("HingeAt"), child:GetAttribute("HingeTurn")
+			local slide = child:GetAttribute("OpenCFrame")
+			local pose: ((number) -> CFrame)? = nil
+			if typeof(hinge) == "Vector3" and type(turn) == "number" then
+				pose = function(a: number): CFrame
+					return CFrame.new(hinge) * CFrame.Angles(0, math.rad(turn * a), 0) * CFrame.new(-hinge) * closed
+				end
+			elseif typeof(slide) == "CFrame" then
+				pose = function(a: number): CFrame
+					return closed:Lerp(slide, a)
+				end
+			end
+			local fade = child:GetAttribute("OpenTransparency")
+			local delay = child:GetAttribute("OpenDelay")
 			table.insert(pieces, {
 				part = child,
-				cframe = child.CFrame,
+				cframe = closed,
 				transparency = child.Transparency,
 				color = child.Color,
 				material = child.Material,
+				pose = pose,
+				openTransparency = if type(fade) == "number" then fade else nil,
+				delay = if type(delay) == "number" then delay else 0,
 			})
 		end
 	end
