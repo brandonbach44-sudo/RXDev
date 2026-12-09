@@ -84,9 +84,9 @@ Signature Gem
 Every player picks one gem they have found as their Signature Gem. By default it is their
 rarest find.
 
-    It floats beside their name above their head.
     It tints their character's glow and pickaxe trail in that gem's colour.
-    It appears on leaderboards, their Vault door and their find cards.
+    It appears on leaderboards, their Vault door and their find cards. Nothing floats
+    above the player's head; finds show as a pop-up at the broken rock (FIND_POPUP).
 
 Gem outfits (Gemwear)
 Every gem has a matching outfit. Wearing a Ruby set tells everyone you have mined a lot

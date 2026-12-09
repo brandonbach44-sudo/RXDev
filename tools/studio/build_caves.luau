@@ -19,7 +19,9 @@
 --   z = FIRST_HALL_Z + (n - 2) * (HALL_Z + 2 * T + RAMP_RUN). All 12 caves are built
 --   (milestone 8); each has a palette and its gate a themed blocker (THEMES).
 -- Run tools/studio/build_exploration.luau afterwards for zones, Journal items, hidden pockets
--- and each cave's mechanic props.
+-- and each cave's mechanic props, then tools/studio/place_nodes.luau, which replaces the node
+-- spawn markers made here with wall markers found by raycasts (docs/gdd/04, Mining the cave
+-- walls) and adds rock pillars where a room has too little wall.
 --
 -- Builds, in workspace.World (conventions: src/server/Services/TravelService.luau and
 -- src/server/Services/NodeService/init.luau):

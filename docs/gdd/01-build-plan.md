@@ -344,7 +344,7 @@ Each milestone builds on the last and ends playable. Milestones 0 to 3 make the 
 
 - Collection book with silhouettes, first-find rewards, cave and tier sets, mastery stars and gem fact cards.
 - The Vault: private room, storage chests, send-to-Vault from anywhere, keep-best rules, pedestals with labels, Best-of mode, Vault doors in the plaza, visiting.
-- Signature Gem above the nameplate.
+- Signature Gem (on the Vault door and find cards; nothing floats above the player's head).
 
 **Done when:** a found gem shows on its book page, survives a sale, can be displayed on a labelled pedestal, and a second test account can visit the Vault.
 

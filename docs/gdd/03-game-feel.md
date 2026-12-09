@@ -160,6 +160,7 @@ The rule: **every player action gets a visible and audible response within 0.1 s
 | ROCK_CRACK | Rock at 75%, 50% and 25% health | Crack decal grows one stage | Small crunch | 0.1 s |
 | ROCK_BREAK | Rock breaks | Bursts into chunks that fall and fade, dust puff | Crumble | 0.4 s |
 | GEM_POP | Gem comes out (level 0) | Gem arcs out, lands, bobs and glows in its tier colour | Clink pitched by tier | 0.3 s |
+| FIND_POPUP | Gem comes out | A glass chip at the broken rock in the gem's rarity colour (tier badge, tier, gem name) rises and fades; other players see it only for Legendary or better; nothing stays above the player | None (GEM_POP plays) | 1.5 s |
 | GEM_COLLECT | Gem picked up | Gem shrinks and flies to the backpack icon, which pulses | Soft pop | 0.3 s |
 | VALUE_POPUP | Gem collected | "+150" and "+10 XP" float up and fade | None | 0.6 s |
 | SHATTER | Gem too hard for the pickaxe | Gem appears, cracks like glass, grey "Seen" stamp, dust flies to player | Sharp glass break | 0.6 s |

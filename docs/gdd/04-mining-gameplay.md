@@ -42,9 +42,17 @@ in your server, in any cave, adds +3% luck (up to 3 friends).
 
 Mining the cave walls
 Players mine the cave itself, not boulders sitting in the open. Every node is set into a
-wall or the floor: a rock outcrop bulging out of the rock face with crystals growing
-out of it. Walls and floors carry most nodes; pillars and tunnel sides carry the rest,
+rock surface: an outcrop bulging out of the rock face with crystals growing out of it,
 so walking along a wall is the natural way to mine.
+    About 90% of node spawn points are on walls, pillars and tunnel sides, between 1
+    and 6 studs above the floor so they are always in reach. Each node faces out along
+    the wall's surface normal and is sunk at least half its depth into the rock, so it
+    bulges out of the wall instead of sitting on it; no node floats, pokes through to
+    the other side of a wall or stands out in the open.
+    Floor nodes are rare (about 10%): small crystal clusters against a wall or in a
+    corner, never in open floor space.
+    Where a layer is an open bowl with too little wall, it gets rock pillars, wall
+    alcoves or short side tunnels, so every layer keeps its full node count on walls.
     Every cave works the same way. Each layer's map marks spawn points on its wall and
     floor surfaces, and each cave names its own rock bases and crystal pieces (stone,
     ice, magma and so on). A new cave needs only its map and its node art; the mining

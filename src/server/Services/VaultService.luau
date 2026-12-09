@@ -1,7 +1,8 @@
 --!strict
 -- The Vault in the world (docs/gdd/13-vault-and-style.md): each player's private room, its
--- labelled pedestals and storage chests, the row of Vault doors in Gem Plaza, visiting, and the
--- Signature Gem above every player's nameplate. Storage and pedestal data live in
+-- labelled pedestals and storage chests, the row of Vault doors in Gem Plaza (each showing its
+-- owner's Signature Gem), and visiting. Nothing floats above players' heads: finds show as a
+-- pop-up at the broken rock (RevealController). Storage and pedestal data live in
 -- InventoryService; this draws them and moves people between the plaza and the rooms.
 --
 -- World layout (built in Studio; see tools/studio/build_vault.luau):
@@ -31,7 +32,6 @@ local InventoryService = require(script.Parent.InventoryService)
 local ROOM_ORIGIN = Vector3.new(0, 600, 3000)
 local ROOM_SPACING = 300
 local MAX_SLOTS = Config.Economy.serverSize
-local SIGNATURE_NAME = "SignatureGem"
 
 local VaultService = {}
 
@@ -231,54 +231,6 @@ local function drawChests(owner: Player, room: Room)
 	end
 end
 
--- The Signature Gem: a small gem and its name floating above the player's nameplate.
-local function drawSignature(player: Player)
-	local character = player.Character
-	local head = character and character:FindFirstChild("Head")
-	if not head then
-		return
-	end
-	local old = head:FindFirstChild(SIGNATURE_NAME)
-	if old then
-		old:Destroy()
-	end
-	local profile = DataService.get(player)
-	local key = profile and InventoryService.signatureOf(profile)
-	local info = key and GemInfo.describe(key)
-	if not info then
-		return
-	end
-	local gui = Instance.new("BillboardGui")
-	gui.Name = SIGNATURE_NAME
-	gui.Size = UDim2.fromOffset(200, 26)
-	gui.StudsOffset = Vector3.new(0, 3.4, 0)
-	gui.MaxDistance = 60
-	gui.LightInfluence = 0
-	local icon = Instance.new("Frame")
-	icon.Size = UDim2.fromOffset(16, 16)
-	icon.Position = UDim2.new(0.5, -60, 0.5, -8)
-	icon.Rotation = 45
-	icon.BackgroundColor3 = info.color
-	icon.BorderSizePixel = 0
-	icon.Parent = gui
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = info.tier.color
-	stroke.Thickness = 2
-	stroke.Parent = icon
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.new(1, -40, 1, 0)
-	label.Position = UDim2.fromOffset(40, 0)
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Font = Enum.Font.FredokaOne
-	label.TextSize = 15
-	label.TextColor3 = info.tier.color
-	label.TextStrokeTransparency = 0.3
-	label.Text = info.gemName
-	label.Parent = gui
-	gui.Parent = head
-end
-
 -- Door label: owner name and Signature Gem; prompt to enter (owner) or visit (everyone else).
 local function drawDoor(owner: Player)
 	local door = doorOf(owner)
@@ -355,7 +307,6 @@ local function refresh(owner: Player)
 		end
 	end
 	drawChests(owner, room)
-	drawSignature(owner)
 	drawDoor(owner)
 end
 
@@ -487,22 +438,9 @@ function VaultService.start()
 		local signature = InventoryService.signatureOf(data)
 		if signature and signature ~= shownSignature[player] then
 			shownSignature[player] = signature
-			drawSignature(player)
 			drawDoor(player)
 		end
 	end)
-	Players.PlayerAdded:Connect(function(player)
-		player.CharacterAdded:Connect(function()
-			task.wait(0.5)
-			drawSignature(player)
-		end)
-	end)
-	for _, player in Players:GetPlayers() do
-		player.CharacterAdded:Connect(function()
-			task.wait(0.5)
-			drawSignature(player)
-		end)
-	end
 	Players.PlayerRemoving:Connect(function(player)
 		removeRoom(player)
 		visiting[player] = nil

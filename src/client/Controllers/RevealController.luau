@@ -1,14 +1,16 @@
 --!strict
--- Gem reveals. A found gem arcs out of the broken rock, bobs with a label showing its tier
--- badge, tier name and gem name (never colour alone), then flies to the player
--- (GEM_POP, GEM_COLLECT, VALUE_POPUP). Bigger finds add effects by Celebration level:
+-- Gem reveals. A found gem arcs out of the broken rock, bobs, then flies to the player
+-- (GEM_POP, GEM_COLLECT, VALUE_POPUP). FIND_POPUP: a glass chip at the rock in the gem's rarity
+-- tint shows the tier badge, tier name and gem name (never colour alone), rising and fading
+-- over 1.5 s; nothing floats over the player. Bigger finds add effects by Celebration level:
 -- 1 a coloured burst and a "Rare!" pop-up, 2 a light beam and a tiny camera shake,
 -- 3 and up a bigger burst and a longer hold (full level 3+ shows come in later milestones).
 -- Epic and better gems glow.
 --
--- Other players' finds show too (OtherFound): the same gem pops out with the finder's name on
--- the label and flies to them, at half size and without sounds below level 1, the "Rare!"
--- pop-up or camera shake; their level 2+ beams show, as the Celebration table says.
+-- Other players' finds show too (OtherFound): the same gem pops out and flies to them, at half
+-- size and without sounds below level 1, the "Rare!" pop-up or camera shake; their find pop-up
+-- (with the finder's name) shows only for Legendary or better, and their level 2+ beams show,
+-- as the Celebration table says.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,54 +31,91 @@ local rng = Random.new()
 
 local GLOW_FROM_RANK = 4 -- Epic
 local HOLD_SECONDS = { 0.45, 0.8, 1.2, 1.8 } -- by level 0, 1, 2, 3+
+local FIND_POPUP_SECONDS = 1.5 -- the find pop-up rises and fades over this
+local FIND_POPUP_RISE = 2.5 -- studs
+local OTHERS_POPUP_FROM_RANK = 5 -- other players' finds get a pop-up from Legendary up
 
-local function label(gem: BasePart, tier: any, name: string, level: number, finder: string?): BillboardGui
+-- FIND_POPUP: a glass chip at the broken rock in the gem's rarity tint, with the tier badge,
+-- tier and gem name (never colour alone); it rises and fades over FIND_POPUP_SECONDS. It stays
+-- where the rock was: nothing follows the gem or floats over a player.
+local function findPopup(at: Vector3, tier: any, name: string, level: number, finder: string?)
+	local anchor = Instance.new("Part")
+	anchor.Name = "FindPopup"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one * 0.2
+	anchor.CFrame = CFrame.new(at)
+	anchor.Parent = workspace
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(220, 30)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
+	gui.Size = UDim2.fromOffset(300, 36)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.2, 0)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
-	gui.MaxDistance = 80
-	-- A glass chip in the gem's rarity tint (Crystal Glass pop-up).
+	gui.MaxDistance = 90
+	local group = Instance.new("CanvasGroup")
+	group.AnchorPoint = Vector2.new(0.5, 0.5)
+	group.Position = UDim2.fromScale(0.5, 0.5)
+	group.Size = UDim2.fromOffset(0, 32)
+	group.AutomaticSize = Enum.AutomaticSize.X
+	group.Parent = gui
+	local tint = Theme.rarity(tier.color)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 5)
+	pad.PaddingRight = UDim.new(0, 12)
+	pad.Parent = group
+	Theme.glassGroup(group, tint, "chip")
 	local row = Instance.new("Frame")
-	row.AnchorPoint = Vector2.new(0.5, 0.5)
-	row.Position = UDim2.fromScale(0.5, 0.5)
-	row.Size = UDim2.fromOffset(0, 30)
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromOffset(0, 32)
 	row.AutomaticSize = Enum.AutomaticSize.X
-	row.Parent = gui
-	Theme.panel(row, Theme.rarity(tier.color), "chip")
-	local rowPad = Instance.new("UIPadding")
-	rowPad.PaddingLeft = UDim.new(0, 5)
-	rowPad.PaddingRight = UDim.new(0, 10)
-	rowPad.Parent = row
+	row.ZIndex = 2
+	row.Parent = group
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Padding = UDim.new(0, 5)
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
-
 	local badge = Instance.new("TextLabel")
 	badge.Size = UDim2.fromOffset(22, 22)
 	badge.BackgroundColor3 = tier.color
 	badge.Text = tier.badge
-	badge.Font = Enum.Font.FredokaOne
 	badge.TextSize = 15
-	badge.TextColor3 = Color3.new(0.08, 0.08, 0.08)
+	badge.ZIndex = 2
+	badge.LayoutOrder = 1
 	badge.Parent = row
-	Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 5)
-
+	Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 6)
+	Theme.text(badge, 15, "display", Color3.new(1, 1, 1))
 	local text = Instance.new("TextLabel")
 	text.AutomaticSize = Enum.AutomaticSize.X
 	text.Size = UDim2.fromOffset(0, 24)
 	text.BackgroundTransparency = 1
 	text.Text = if finder then `{finder}: {tier.name} · {name}` else `{tier.name} · {name}`
-	text.TextSize = if level >= 2 then 18 else 15
+	text.ZIndex = 2
+	text.LayoutOrder = 2
 	text.Parent = row
-	Theme.text(text, if level >= 2 then 18 else 15, "display", Theme.lightText(Theme.rarity(tier.color)))
-
-	gui.Parent = gem
-	return gui
+	Theme.text(text, if level >= 2 then 19 else 16, "display", Theme.lightText(tint))
+	gui.Parent = anchor
+	Theme.pop(group)
+	TweenService:Create(gui, TweenInfo.new(FIND_POPUP_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		StudsOffsetWorldSpace = Vector3.new(0, 1.2 + FIND_POPUP_RISE, 0),
+	}):Play()
+	TweenService:Create(
+		group,
+		TweenInfo.new(
+			FIND_POPUP_SECONDS * 0.5,
+			Enum.EasingStyle.Quad,
+			Enum.EasingDirection.In,
+			0,
+			false,
+			FIND_POPUP_SECONDS * 0.5
+		),
+		{ GroupTransparency = 1 }
+	):Play()
+	Debris:AddItem(anchor, FIND_POPUP_SECONDS + 0.1)
 end
 
 local function popText(at: BasePart, text: string, color: Color3, size: number, offsetY: number, seconds: number)
@@ -262,7 +301,9 @@ local function reveal(find: any, owner: Player?)
 		end)
 	end
 
-	label(gem, shown, info.name, level, if owner then owner.DisplayName else nil)
+	if not owner or shown.rank >= OTHERS_POPUP_FROM_RANK then
+		findPopup(origin, shown, info.name, level, if owner then owner.DisplayName else nil)
+	end
 	SoundController.play("GEM_POP", { at = gem, pitch = 0.9 + shown.rank * 0.06, volume = if owner then 0.5 else 1 })
 	burst(gem, shown.color, (6 + level * 12) // (if owner then 2 else 1))
 	if level >= 1 and not owner then

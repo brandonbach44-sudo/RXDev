@@ -24,6 +24,8 @@ export type NodeLook = {
 	crystalScale: { number }, -- { min, max } size of each piece
 	scale: { number }, -- { min, max } size of the whole node
 	depth: { number }, -- { min, max } studs the node sinks into the surface (before scale)
+	sinkShare: number?, -- at least this share of the body's height sinks into the surface
+	floorScale: number?, -- floor nodes (rare, against walls) are drawn this much smaller
 	colorJitter: number, -- per-node brightness shift, as a fraction
 	rock: Color3, -- the cave's stone: placeholder bases, and the tint for imported grey bases
 	rockMaterial: Enum.Material,
@@ -61,6 +63,8 @@ local nodes: { [number]: NodeLook } = {
 		crystalScale = { 0.55, 1.1 },
 		scale = { 0.8, 1.2 },
 		depth = { 0.1, 0.5 },
+		sinkShare = 0.5,
+		floorScale = 0.7,
 		colorJitter = 0.08,
 		rock = Color3.fromRGB(170, 142, 112),
 		rockMaterial = Enum.Material.Rock,
@@ -77,6 +81,8 @@ local defaultNode: NodeLook = {
 	crystalScale = { 0.55, 1.1 },
 	scale = { 0.8, 1.2 },
 	depth = { 0.1, 0.5 },
+	sinkShare = 0.5,
+	floorScale = 0.7,
 	colorJitter = 0.08,
 	rock = Color3.fromRGB(120, 112, 104),
 	rockMaterial = Enum.Material.Slate,

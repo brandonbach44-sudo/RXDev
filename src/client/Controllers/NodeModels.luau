@@ -399,14 +399,24 @@ function NodeModels.build(look: Look, rng: Random, frame: CFrame): Built
 		piece:Destroy()
 	end
 
-	-- Size and depth: the whole node sinks part-way into the wall or floor.
-	local scale = between(rng, look.scale)
+	-- Size and depth: the node sinks into the wall or floor, at least `sinkShare` of its body's
+	-- height (docs/gdd/04: "sunk at least half their depth into the surface"), so it bulges out
+	-- of the rock instead of sitting on it. Floor nodes are smaller clusters.
+	local onFloor = math.abs(frame.UpVector.Y) >= 0.6
+	local scale = between(rng, look.scale) * (if onFloor then look.floorScale or 1 else 1)
 	-- A base can ask to sit deeper (attribute ExtraDepth, studs), e.g. to hide a flat back plate.
 	local extra = model:GetAttribute("ExtraDepth")
-	local depth = between(rng, look.depth) + (if type(extra) == "number" then extra else 0)
 	model.WorldPivot = CFrame.identity
 	model:ScaleTo(scale)
-	local pivot = frame * CFrame.new(0, -depth * scale, 0)
+	-- The body's top along the surface normal (the model's +Y while it sits at the origin).
+	local r = body.CFrame
+	local halfUp = math.abs(r.RightVector.Y) * body.Size.X / 2
+		+ math.abs(r.UpVector.Y) * body.Size.Y / 2
+		+ math.abs(r.LookVector.Y) * body.Size.Z / 2
+	local bodyTop = body.Position.Y + halfUp
+	local depth = math.max(between(rng, look.depth) * scale, bodyTop * (look.sinkShare or 0))
+		+ (if type(extra) == "number" then extra * scale else 0)
+	local pivot = frame * CFrame.new(0, -depth, 0)
 	model:PivotTo(pivot)
 	return { model = model, body = body, pivot = pivot, scale = scale, tint = color }
 end
