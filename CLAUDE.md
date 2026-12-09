@@ -35,6 +35,7 @@ Then playtest via Studio MCP and read console output for runtime errors.
 - **Build order:** `docs/gdd/01-build-plan.md` lists 13 milestones. Do one milestone per session, and check every "Done when" item before calling it finished.
 - **Numbers:** every odds table, price, cost and timer comes from `docs/gdd/02-numbers-and-balance.md`, which wins over other tabs. Put them in config modules under `src/shared/Config`; never hard-code them in game logic.
 - **Changing a number:** change it in `tools/balance/` first, run `python3 tests.py` there until it prints ALL CHECKS PASSED, then update the config and the doc together. See `tools/balance/README.md`.
+- **Caves:** one design file per cave in `docs/caves/` (start with its `README.md` for the rules and build method). When building or changing a cave, read that cave's file; it wins over `docs/gdd/08-caves.md` on layout and props. Cave work never changes prices, odds, node counts or the economy.
 - **Feel:** every player action needs an animation and a sound; `docs/gdd/03-game-feel.md` lists them by FX_/SFX_ id and sets the reveal (celebration) levels.
 
 ## Game rules
