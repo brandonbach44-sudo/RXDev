@@ -57,112 +57,129 @@ local bannerToken = 0
 
 ---------------------------------------------------------------- builders
 
--- A labelled icon button with a key hint, for the bottom-right row.
-local function hintButton(name: string, text: string, tint: string, action: string, order: number): TextButton
-	local button = Widgets.button("", Theme.tints[tint].light, {
+-- An inner frame that lays out a panel's content in a row, so the panel itself carries no
+-- layout (its shine line and shimmer are children too).
+local function row(parent: GuiObject, height: number, padLeft: number, padRight: number, gap: number): Frame
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.fromOffset(0, height)
+	content.AutomaticSize = Enum.AutomaticSize.X
+	content.ZIndex = parent.ZIndex + 1
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, padLeft)
+	pad.PaddingRight = UDim.new(0, padRight)
+	pad.Parent = content
+	Widgets.list(content, gap, true).VerticalAlignment = Enum.VerticalAlignment.Center
+	content.Parent = parent
+	return content
+end
+
+-- A compact key-hint chip for the bottom-right row (44 px: the smallest touch target).
+function HUD.hintChip(name: string, text: string, tint: string, action: string, order: number): (TextButton, TextLabel)
+	local button = Widgets.button("", (Theme.tints :: any)[tint].light, {
 		Name = name,
-		Size = UDim2.fromOffset(0, 56),
+		Size = UDim2.fromOffset(0, Theme.minTouch),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = order,
 		Tint = tint,
 	}, Theme.slot("bottomRight"))
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 16)
-	pad.Parent = button
-	Widgets.list(button, 10, true).VerticalAlignment = Enum.VerticalAlignment.Center
-	local hint = Controls.hint(button, action, 30)
-	hint.LayoutOrder = 1
-	Widgets.label(text, 20, {
-		Size = UDim2.fromOffset(0, 56),
+	local content = row(button, Theme.minTouch, 8, 12, 8)
+	Controls.hint(content, action, 24).LayoutOrder = 1
+	local label = Widgets.label(text, 16, {
+		Size = UDim2.fromOffset(0, Theme.minTouch),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 2,
-	}, button)
-	return button
+	}, content)
+	return button, label
 end
 
 local function chip(name: string, tint: string, unit: string, order: number): (Frame, TextLabel)
 	local frame = Widgets.panel({
 		Name = name,
-		Size = UDim2.fromOffset(0, 40),
+		Size = UDim2.fromOffset(0, 32),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = order,
 		Tint = tint,
 	}, nil)
 	Theme.panel(frame, tint, "chip")
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 10)
-	pad.PaddingRight = UDim.new(0, 14)
-	pad.Parent = frame
-	Widgets.list(frame, 8, true).VerticalAlignment = Enum.VerticalAlignment.Center
-	Theme.icon(frame, name:lower(), 22, Theme.tints[tint].light).LayoutOrder = 1
-	local amount = Widgets.label("0", 22, {
-		Size = UDim2.fromOffset(0, 40),
+	local content = row(frame, 32, 8, 10, 6)
+	Theme.icon(content, name:lower(), 16, (Theme.tints :: any)[tint].light).LayoutOrder = 1
+	local amount = Widgets.label("0", 18, {
+		Size = UDim2.fromOffset(0, 32),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 2,
-	}, frame)
-	Theme.text(amount, 22, "display")
-	Widgets.label(unit, 13, {
-		Size = UDim2.fromOffset(0, 40),
+	}, content)
+	Theme.text(amount, 18, "display")
+	Widgets.label(unit, 11, {
+		Size = UDim2.fromOffset(0, 32),
 		AutomaticSize = Enum.AutomaticSize.X,
-		TextColor3 = Theme.lightText(Theme.tints[tint]),
+		TextColor3 = Theme.lightText((Theme.tints :: any)[tint]),
 		LayoutOrder = 3,
-	}, frame)
+	}, content)
 	return frame, amount
 end
 
 local function navButton(name: string, text: string, tint: string, action: string, order: number): TextButton
 	local size = Theme.navSize
-	local button = Widgets.button("", Theme.tints[tint].light, {
+	local button = Widgets.button("", (Theme.tints :: any)[tint].light, {
 		Name = name,
-		Size = UDim2.fromOffset(size, size + 8),
+		Size = UDim2.fromOffset(size, size),
 		LayoutOrder = order,
 		Tint = tint,
 	}, Theme.slot("left"))
-	Theme.panel(button, tint, "nav")
-	local icon = Theme.icon(button, name, 30, Theme.lightText(Theme.tints[tint]))
+	Theme.panel(button, tint, "chip")
+	local icon = Theme.icon(button, name, 24, Theme.lightText((Theme.tints :: any)[tint]))
 	icon.AnchorPoint = Vector2.new(0.5, 0)
-	icon.Position = UDim2.new(0.5, 0, 0, 12)
-	Widgets.label(string.upper(text), 14, {
+	icon.Position = UDim2.new(0.5, 0, 0, 7)
+	Widgets.label(string.upper(text), 10, {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.new(1, 0, 0, 18),
+		Position = UDim2.new(0.5, 0, 1, -5),
+		Size = UDim2.new(1, 0, 0, 14),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, button)
-	local hint = Controls.hint(button, action, 22)
+	-- The key badge in the corner.
+	local hint = Controls.hint(button, action, 18)
 	hint.AnchorPoint = Vector2.new(0.5, 0.5)
-	hint.Position = UDim2.new(1, 0, 0, 4)
-	hint.ZIndex = 5
+	hint.Position = UDim2.new(1, -2, 0, 2)
+	hint.ZIndex = 9
+	for _, d in hint:GetDescendants() do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 9
+		end
+	end
 	navButtons[name] = button
 	return button
 end
 
 local function build()
-	-- Top left: Cash, then Prisms and Dust.
+	-- Top left: Cash (sized to its text), then Prisms and Dust.
 	local topLeft = Theme.slot("topLeft")
 	cashPanel = Widgets.panel({
 		Name = "Cash",
-		Size = UDim2.fromOffset(300, 64),
+		Size = UDim2.fromOffset(0, 48),
+		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 1,
 		Tint = "gold",
 	}, topLeft)
-	local cashIcon = Theme.icon(cashPanel, "cash", 36, Theme.tints.gold.light)
-	cashIcon.AnchorPoint = Vector2.new(0, 0.5)
-	cashIcon.Position = UDim2.new(0, 16, 0.5, 0)
-	cashLabel = Widgets.label("$0", 38, {
+	local cashRow = row(cashPanel, 48, 12, 18, 8)
+	Theme.icon(cashRow, "cash", 26, Theme.tints.gold.light).LayoutOrder = 1
+	cashLabel = Widgets.label("$0", 28, {
 		Name = "Amount",
-		Position = UDim2.fromOffset(62, 0),
-		Size = UDim2.new(1, -72, 1, 0),
+		Size = UDim2.fromOffset(0, 48),
+		AutomaticSize = Enum.AutomaticSize.X,
 		TextColor3 = Theme.lightText(Theme.tints.gold),
-	}, cashPanel)
-	Theme.text(cashLabel, 38, "display", Theme.lightText(Theme.tints.gold))
+		LayoutOrder = 2,
+	}, cashRow)
+	Theme.text(cashLabel, 28, "display", Theme.lightText(Theme.tints.gold))
 	Theme.glow(cashLabel, "gold")
+	Theme.addShimmer(cashPanel)
 	local chips = Instance.new("Frame")
 	chips.Name = "Chips"
 	chips.BackgroundTransparency = 1
 	chips.AutomaticSize = Enum.AutomaticSize.XY
 	chips.LayoutOrder = 2
-	Widgets.list(chips, 10, true)
+	Widgets.list(chips, Theme.gap - 4, true)
 	chips.Parent = topLeft
 	prismChip, prismLabel = chip("Prisms", "cyan", "PRISMS", 1)
 	prismChip.Parent = chips
@@ -173,40 +190,30 @@ local function build()
 	bannerHolder = Instance.new("Frame")
 	bannerHolder.Name = "GemBannerHolder"
 	bannerHolder.BackgroundTransparency = 1
-	bannerHolder.Size = UDim2.fromOffset(540, 64)
+	bannerHolder.Size = UDim2.fromOffset(420, 48)
 	bannerHolder.LayoutOrder = 1
 	bannerHolder.Parent = Theme.slot("topCenter")
 	banner = Instance.new("CanvasGroup")
 	banner.Name = "GemBanner"
 	banner.AnchorPoint = Vector2.new(0.5, 0)
 	banner.Position = UDim2.fromScale(0.5, 0)
-	banner.Size = UDim2.fromOffset(0, 64)
+	banner.Size = UDim2.fromOffset(0, 48)
 	banner.AutomaticSize = Enum.AutomaticSize.X
 	banner.GroupTransparency = 1
 	banner.Visible = false
 	banner.Parent = bannerHolder
 	Theme.glassGroup(banner, "violet", "panel")
-	local content = Instance.new("Frame")
-	content.Name = "Content"
-	content.BackgroundTransparency = 1
-	content.Size = UDim2.fromOffset(0, 64)
-	content.AutomaticSize = Enum.AutomaticSize.X
+	local content = row(banner, 48, 18, 18, 10)
 	content.ZIndex = 2
-	content.Parent = banner
-	local bannerPad = Instance.new("UIPadding")
-	bannerPad.PaddingLeft = UDim.new(0, 26)
-	bannerPad.PaddingRight = UDim.new(0, 26)
-	bannerPad.Parent = content
-	Widgets.list(content, 14, true).VerticalAlignment = Enum.VerticalAlignment.Center
-	bannerName = Widgets.label("", 34, {
-		Size = UDim2.fromOffset(0, 64),
+	bannerName = Widgets.label("", 24, {
+		Size = UDim2.fromOffset(0, 48),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 1,
 		ZIndex = 2,
 	}, content)
-	Theme.text(bannerName, 34, "display")
-	bannerInfo = Widgets.label("", 17, {
-		Size = UDim2.fromOffset(0, 64),
+	Theme.text(bannerName, 24, "display")
+	bannerInfo = Widgets.label("", 14, {
+		Size = UDim2.fromOffset(0, 48),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 2,
 		ZIndex = 2,
@@ -219,23 +226,23 @@ local function build()
 	navButton("skills", "Skills", "violet", "skills", 4)
 	navButton("journal", "Journal", "teal", "journal", 5)
 
-	-- Bottom centre: the bag bar.
+	-- Bottom centre: the bag bar (at most 360 px).
 	bag = Widgets.button("", Theme.tints.orange.light, {
 		Name = "Bag",
-		Size = UDim2.fromOffset(440, 56),
+		Size = UDim2.fromOffset(360, Theme.minTouch),
 		Tint = "orange",
 	}, Theme.slot("bottomCenter"))
 	Theme.panel(bag, "orange", "panel")
-	Widgets.label("BAG", 15, {
-		Position = UDim2.fromOffset(22, 0),
-		Size = UDim2.new(0, 50, 1, 0),
+	Widgets.label("BAG", 12, {
+		Position = UDim2.fromOffset(16, 0),
+		Size = UDim2.new(0, 40, 1, 0),
 		TextColor3 = Theme.lightText(Theme.tints.orange),
 	}, bag)
 	local track = Widgets.panel({
 		Name = "Bar",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 74, 0.5, 0),
-		Size = UDim2.new(1, -200, 0, 16),
+		Position = UDim2.new(0, 54, 0.5, 0),
+		Size = UDim2.new(1, -150, 0, 12),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		ClipsDescendants = true,
 	}, bag)
@@ -249,18 +256,36 @@ local function build()
 	fillGradient.Color = ColorSequence.new(Theme.barFill[1], Theme.barFill[2])
 	fillGradient.Parent = bagFill
 	Widgets.round(bagFill, Theme.radius.chip)
-	bagCount = Widgets.label("0 / 0", 26, {
+	bagCount = Widgets.label("0 / 0", 20, {
 		Name = "Count",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 0),
-		Size = UDim2.new(0, 110, 1, 0),
+		Position = UDim2.new(1, -14, 0, 0),
+		Size = UDim2.new(0, 80, 1, 0),
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, bag)
-	Theme.text(bagCount, 26, "display")
+	Theme.text(bagCount, 20, "display")
+	-- Closed geodes waiting: a small badge on the bag (RollHUD fills it).
+	HUD.bagBadge = Widgets.label("", 12, {
+		Name = "GeodeBadge",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -6, 0, 2),
+		Size = UDim2.fromOffset(0, 22),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Theme.tints.lilac.light,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 9,
+	}, bag)
+	Widgets.round(HUD.bagBadge, 11)
+	local badgePad = Instance.new("UIPadding")
+	badgePad.PaddingLeft = UDim.new(0, 7)
+	badgePad.PaddingRight = UDim.new(0, 7)
+	badgePad.Parent = HUD.bagBadge
 
 	-- Bottom right: Sell and Menu (Ping joins from ExplorationHUD).
-	sellButton = hintButton("Sell", "Sell", "green", "sell", 2)
-	HUD.menuButton = hintButton("Menu", "Menu", "clear", "menu", 3)
+	sellButton = HUD.hintChip("Sell", "Sell", "green", "sell", 2)
+	HUD.menuButton = HUD.hintChip("Menu", "Menu", "clear", "menu", 3)
 end
 
 ---------------------------------------------------------------- counters
@@ -334,7 +359,7 @@ local function sellCoins(cash: number)
 	local scale = root:FindFirstChildOfClass("UIScale")
 	local s = if scale then scale.Scale else 1
 	local start = Vector2.new(size.X / 2, size.Y * 0.55) / s
-	local finish = (cashPanel.AbsolutePosition - root.AbsolutePosition + Vector2.new(40, 32)) / s
+	local finish = (cashPanel.AbsolutePosition - root.AbsolutePosition + Vector2.new(26, 24)) / s
 	local rng = Random.new()
 	for i = 1, coins do
 		local coin = Instance.new("TextLabel")

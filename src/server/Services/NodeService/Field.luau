@@ -32,8 +32,19 @@ export type Options = {
 	decorate: ((Node) -> ())?, -- marks special nodes and Mimics on each new rock
 }
 
+-- Where a new rock may grow (docs/gdd/04: rocks never regrow on or next to a player).
+--   blocked: positions (players' characters) no rock may grow within `clearStuds` of
+--   from: where the broken rock was mined from (its miner); points at least `preferStuds` from
+--         it are picked when any is free, so players move along the walls
+export type SpawnRules = {
+	blocked: { Vector3 }?,
+	clearStuds: number?,
+	from: Vector3?,
+	preferStuds: number?,
+}
+
 export type Field = {
-	spawnOne: (self: Field, avoidPoint: number?) -> Node?,
+	spawnOne: (self: Field, avoidPoint: number?, rules: SpawnRules?) -> Node?,
 	spawn: (self: Field, count: number) -> { Node },
 	get: (self: Field, id: number) -> Node?,
 	damage: (self: Field, id: number, amount: number) -> (Node?, boolean),
@@ -53,18 +64,43 @@ function Field.new(options: Options): Field
 	local self = {}
 
 	-- Places one rock on a random free spawn point (not `avoidPoint` if another is free).
-	function self.spawnOne(_self: Field, avoidPoint: number?): Node?
+	-- With rules, points near a blocked position are never used, and points far from `from` are
+	-- preferred. Returns nil when no point passes; the caller tries again later.
+	function self.spawnOne(_self: Field, avoidPoint: number?, rules: SpawnRules?): Node?
+		local clear = if rules and rules.clearStuds then rules.clearStuds else 0
+		local function allowed(i: number): boolean
+			if rules and rules.blocked and clear > 0 then
+				for _, at in rules.blocked do
+					if (options.points[i] - at).Magnitude < clear then
+						return false
+					end
+				end
+			end
+			return true
+		end
 		local free = {}
 		for i in options.points do
-			if not taken[i] and i ~= avoidPoint then
+			if not taken[i] and i ~= avoidPoint and allowed(i) then
 				table.insert(free, i)
 			end
 		end
-		if #free == 0 and avoidPoint and not taken[avoidPoint] then
+		if #free == 0 and avoidPoint and not taken[avoidPoint] and allowed(avoidPoint) then
 			free = { avoidPoint }
 		end
 		if #free == 0 then
 			return nil
+		end
+		-- Prefer points far from where the last rock was mined, when the layer has one.
+		if rules and rules.from and rules.preferStuds then
+			local far = {}
+			for _, i in free do
+				if (options.points[i] - rules.from).Magnitude >= rules.preferStuds then
+					table.insert(far, i)
+				end
+			end
+			if #far > 0 then
+				free = far
+			end
 		end
 		local point = free[options.rng:NextInteger(1, #free)]
 		local node: Node = {

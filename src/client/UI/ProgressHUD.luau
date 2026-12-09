@@ -167,38 +167,37 @@ local function build()
 	-- Top right: the level card (teal): level ring, LEVEL, XP count and bar.
 	local card = Widgets.panel({
 		Name = "Level",
-		Size = UDim2.fromOffset(300, 84),
+		Size = UDim2.fromOffset(230, 58),
 		LayoutOrder = 1,
 		Tint = "teal",
 	}, Theme.slot("topRight"))
 	local ring = Instance.new("Frame")
 	ring.Name = "Ring"
 	ring.AnchorPoint = Vector2.new(0, 0.5)
-	ring.Position = UDim2.new(0, 14, 0.5, 0)
-	ring.Size = UDim2.fromOffset(60, 60)
+	ring.Position = UDim2.new(0, 9, 0.5, 0)
+	ring.Size = UDim2.fromOffset(40, 40)
 	ring.BackgroundColor3 = Theme.tints.teal.dark
 	ring.BackgroundTransparency = 0.2
 	ring.Parent = card
-	Widgets.round(ring, 30)
-	Widgets.new("UIStroke", { Color = Theme.tints.teal.light, Thickness = 5 }, ring)
-	Theme.icon(ring, "level", 60).ZIndex = 1
-	levelBadge = Widgets.label("1", 26, {
+	Widgets.round(ring, 20)
+	Widgets.new("UIStroke", { Color = Theme.tints.teal.light, Thickness = 4 }, ring)
+	levelBadge = Widgets.label("1", 18, {
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, ring)
-	Theme.text(levelBadge, 26, "display")
-	Widgets.label("LEVEL", 14, {
-		Position = UDim2.fromOffset(88, 12),
-		Size = UDim2.new(1, -100, 0, 18),
+	Theme.text(levelBadge, 18, "display")
+	Widgets.label("LEVEL", 10, {
+		Position = UDim2.fromOffset(60, 7),
+		Size = UDim2.new(1, -70, 0, 13),
 		TextColor3 = Theme.lightText(Theme.tints.teal),
 	}, card)
-	xpText = Widgets.label("", 19, {
-		Position = UDim2.fromOffset(88, 30),
-		Size = UDim2.new(1, -100, 0, 24),
+	xpText = Widgets.label("", 14, {
+		Position = UDim2.fromOffset(60, 20),
+		Size = UDim2.new(1, -70, 0, 18),
 	}, card)
 	local bar = Widgets.panel({
-		Position = UDim2.fromOffset(88, 60),
-		Size = UDim2.new(1, -104, 0, 10),
+		Position = UDim2.fromOffset(60, 41),
+		Size = UDim2.new(1, -72, 0, 7),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		ClipsDescendants = true,
 	}, card)
@@ -207,27 +206,28 @@ local function build()
 		BackgroundColor3 = Theme.tints.teal.light,
 		BorderSizePixel = 0,
 	}, bar)
-	Widgets.round(xpFill, 5)
+	Widgets.round(xpFill, 4)
 
 	-- Right, above the Sell and Menu buttons: Auto-Swing and the Auto-Miner with its mode.
 	local right = Theme.slot("right")
 	autoButton = Widgets.button("Auto OFF", Widgets.PANEL_LIGHT, {
-		Size = UDim2.fromOffset(150, Widgets.MIN_TAP),
+		Size = UDim2.fromOffset(120, Theme.minTouch),
+		TextSize = 14,
 		LayoutOrder = 1,
 		Visible = false,
 	}, right)
 	minerButton = Widgets.button("Miner OFF", Widgets.PANEL_LIGHT, {
-		Size = UDim2.fromOffset(150, Widgets.MIN_TAP + 6),
+		Size = UDim2.fromOffset(120, Theme.minTouch),
 		LayoutOrder = 2,
-		TextSize = 15,
+		TextSize = 13,
 		Visible = false,
 	}, right)
 	-- The mode button sits just left of the Auto-Miner toggle.
 	modeButton = Widgets.button("Mode", Widgets.PANEL_LIGHT, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromOffset(-8, 0),
-		Size = UDim2.fromOffset(64, Widgets.MIN_TAP + 6),
-		TextSize = 15,
+		Size = UDim2.fromOffset(56, Theme.minTouch),
+		TextSize = 13,
 		Visible = false,
 	}, minerButton)
 end

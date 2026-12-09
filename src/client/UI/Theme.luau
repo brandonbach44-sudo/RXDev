@@ -56,12 +56,17 @@ Theme.barFill = { hex("#FFD36B"), hex("#FF7A3D") } -- the bag bar's fill, light 
 Theme.fullPulse = hex("#BE8CFF") -- the bag pulses violet when full
 
 Theme.radius = { panel = 18, chip = 14, nav = 22 }
-Theme.stroke = { thickness = 2, transparency = 0.3 }
-Theme.panelTransparency = 0.35 -- never above 0.45, so panels stay readable
+Theme.stroke = { thickness = 2, transparency = 0.15 }
+Theme.panelTransparency = 0.2 -- never above 0.45, so panels stay readable
+-- A 1 px white highlight along every panel's top inner edge.
+Theme.shine = { transparency = 0.6, inset = 6 }
+-- The Cash panel's shimmer: a light band sweeps across it every `period` seconds.
+Theme.shimmer = { period = 8, seconds = 1.2, transparency = 0.82 }
 -- 160 degrees in CSS terms (top-left light to bottom-right dark); UIGradient.Rotation counts
 -- from left-to-right, so that is 70.
 Theme.gradientRotation = 70
-Theme.highlight = 0.55 -- how far the gradient's light end leans toward the dark tint
+Theme.highlight = 0.7 -- how far the gradient's light end leans toward the dark tint
+Theme.darkEnd = 0.45 -- how far the gradient's dark end leans toward black
 Theme.dim = { color = hex("#070616"), transparency = 0.4 } -- behind open menus
 
 -- Fonts. Lilita One is not a built-in Roblox family: the display face falls back to Fredoka
@@ -83,7 +88,9 @@ Theme.text_ = {
 
 Theme.reference = Vector2.new(1280, 720)
 Theme.margin = 48
-Theme.navSize = 76
+Theme.navSize = 56
+Theme.gap = 12 -- between HUD pieces
+Theme.minTouch = 44 -- the smallest touch target
 Theme.minScale = 0.55 -- small phone screens stop shrinking here
 
 -- Image ids for the art pass ("" shows the placeholder glyph).
@@ -116,6 +123,7 @@ Theme.glyphs = {
 	menu = "≡",
 	ping = "◎",
 	level = "",
+	here = "i",
 }
 Theme.panelFrame = "" -- 9-slice panel image for the art pass
 Theme.panelFrameSlice = Rect.new(24, 24, 72, 72)
@@ -206,8 +214,8 @@ local function gradient(object: GuiObject, t: Tint)
 	local g = object:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
 	g.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, t.light:Lerp(t.dark, Theme.highlight)),
-		ColorSequenceKeypoint.new(0.45, t.dark),
-		ColorSequenceKeypoint.new(1, t.dark:Lerp(Color3.new(0, 0, 0), 0.25)),
+		ColorSequenceKeypoint.new(0.35, t.dark),
+		ColorSequenceKeypoint.new(1, t.dark:Lerp(Color3.new(0, 0, 0), Theme.darkEnd)),
 	})
 	g.Rotation = Theme.gradientRotation
 	g.Parent = object
@@ -295,6 +303,34 @@ function Theme.panel(frame: GuiObject, value: any?, kind: string?)
 	borderStroke(frame, t)
 	gradient(frame, t)
 	frame:SetAttribute("Tint", t.name)
+	-- The top highlight line. A panel that lays out its children (a list) would take it in as
+	-- an item, so it is added once the panel is built, and only where there is no layout.
+	if not frame:GetAttribute("Shined") then
+		frame:SetAttribute("Shined", true)
+		task.defer(function()
+			if
+				frame.Parent
+				and not frame:FindFirstChildWhichIsA("UIGridStyleLayout")
+				and not frame:FindFirstChild("Shine")
+			then
+				local shine = Instance.new("Frame")
+				shine.Name = "Shine"
+				shine.BackgroundColor3 = Color3.new(1, 1, 1)
+				shine.BackgroundTransparency = Theme.shine.transparency
+				shine.BorderSizePixel = 0
+				local pad = frame:FindFirstChildOfClass("UIPadding")
+				local left = if pad then pad.PaddingLeft.Offset else 0
+				local right = if pad then pad.PaddingRight.Offset else 0
+				local top = if pad then pad.PaddingTop.Offset else 0
+				local r = (Theme.radius :: any)[kind or "panel"] or Theme.radius.panel
+				shine.Position = UDim2.fromOffset(r * 0.6 - left, 1 - top)
+				shine.Size = UDim2.new(1, -(r * 1.2) + left + right, 0, 1)
+				shine.ZIndex = frame.ZIndex + 8
+				shine.Active = false
+				shine.Parent = frame
+			end
+		end)
+	end
 	local lifted = liftText(frame)
 	if lifted and not lifted:GetAttribute("ThemedText") then
 		Theme.text(lifted, nil, nil)
@@ -572,6 +608,81 @@ function Theme.titleBar(panel: GuiObject, value: any, height: number?)
 end
 
 -- An icon slot: an ImageLabel the art pass fills (Theme.icons), with a placeholder glyph.
+-- Placeholder icon shapes drawn with frames, until real icons arrive (Theme.icons): book,
+-- vault door, paw, star and compass. Returns false for names it cannot draw.
+local function shapePart(
+	holder: Instance,
+	pos: UDim2,
+	size: UDim2,
+	color: Color3,
+	round: number?,
+	rotation: number?,
+	transparency: number?
+): Frame
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = pos
+	f.Size = size
+	f.BackgroundColor3 = color
+	f.BackgroundTransparency = transparency or 0
+	f.BorderSizePixel = 0
+	f.Rotation = rotation or 0
+	if round then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(round, 0)
+		c.Parent = f
+	end
+	local s = Instance.new("UIStroke")
+	s.Color = Theme.text_.outline
+	s.Thickness = 1
+	s.Transparency = 0.3
+	s.Parent = f
+	f.Parent = holder
+	return f
+end
+
+local SHAPES: { [string]: (Instance, Color3) -> () } = {
+	book = function(h, c)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.7, 0.86), c, 0.12)
+		shapePart(h, UDim2.fromScale(0.27, 0.5), UDim2.fromScale(0.1, 0.86), Theme.text_.outline, nil, nil, 0.4)
+		shapePart(h, UDim2.fromScale(0.58, 0.35), UDim2.fromScale(0.36, 0.08), Theme.text_.outline, nil, nil, 0.45)
+	end,
+	vault = function(h, c)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.86, 0.86), c, 0.16)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.46, 0.46), Theme.text_.outline, 1, nil, 0.35)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.08, 0.36), c, nil, 45)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.08, 0.36), c, nil, -45)
+	end,
+	pets = function(h, c)
+		shapePart(h, UDim2.fromScale(0.5, 0.66), UDim2.fromScale(0.5, 0.42), c, 1)
+		shapePart(h, UDim2.fromScale(0.2, 0.36), UDim2.fromScale(0.2, 0.24), c, 1)
+		shapePart(h, UDim2.fromScale(0.4, 0.16), UDim2.fromScale(0.2, 0.24), c, 1)
+		shapePart(h, UDim2.fromScale(0.6, 0.16), UDim2.fromScale(0.2, 0.24), c, 1)
+		shapePart(h, UDim2.fromScale(0.8, 0.36), UDim2.fromScale(0.2, 0.24), c, 1)
+	end,
+	skills = function(h, c)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.6, 0.6), c, 0.1, 0)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.6, 0.6), c, 0.1, 45)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.22, 0.22), Color3.new(1, 1, 1), 1)
+	end,
+	journal = function(h, c)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.9, 0.9), c, 1, nil, 0.1)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.68, 0.68), Theme.text_.outline, 1, nil, 0.45)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.14, 0.62), Color3.fromRGB(255, 110, 100), 0.5, 35)
+		shapePart(h, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.14, 0.14), Color3.new(1, 1, 1), 1)
+	end,
+}
+
+-- Draws a placeholder shape icon into `holder` (its children); false if there is none.
+function Theme.shapeIcon(holder: Instance, name: string, color: Color3): boolean
+	local draw = SHAPES[name]
+	if not draw then
+		return false
+	end
+	draw(holder, color)
+	return true
+end
+
 function Theme.icon(parent: Instance, name: string, size: number, color: Color3?): ImageLabel
 	local image = Instance.new("ImageLabel")
 	image.Name = "Icon"
@@ -588,6 +699,10 @@ function Theme.icon(parent: Instance, name: string, size: number, color: Color3?
 	glyph.TextColor3 = color or Theme.text_.color
 	Theme.text(glyph, nil, "display", color or Theme.text_.color)
 	glyph.Parent = image
+	-- No image yet: a drawn placeholder shape where there is one, else the glyph.
+	if image.Image == "" and Theme.shapeIcon(image, name, color or Theme.text_.color) then
+		glyph.Visible = false
+	end
 	image.Parent = parent
 	return image
 end
@@ -700,8 +815,8 @@ local SLOTS = {
 	topLeft = { anchor = Vector2.new(0, 0), extra = Vector2.zero, list = "down" },
 	topCenter = { anchor = Vector2.new(0.5, 0), extra = Vector2.zero, list = "down" },
 	topRight = { anchor = Vector2.new(1, 0), extra = Vector2.zero, list = "down" },
-	left = { anchor = Vector2.new(0, 0), extra = Vector2.new(0, 148), list = "down" },
-	right = { anchor = Vector2.new(1, 1), extra = Vector2.new(0, 76), list = "up" },
+	left = { anchor = Vector2.new(0, 0), extra = Vector2.new(0, 106), list = "down" },
+	right = { anchor = Vector2.new(1, 1), extra = Vector2.new(0, 56), list = "up" },
 	bottomCenter = { anchor = Vector2.new(0.5, 1), extra = Vector2.zero, list = "down" },
 	bottomRight = { anchor = Vector2.new(1, 1), extra = Vector2.zero, list = "across" },
 	bottomLeft = { anchor = Vector2.new(0, 1), extra = Vector2.zero, list = "up" },
@@ -737,7 +852,7 @@ function Theme.slot(name: string): Frame
 	frame.AutomaticSize = Enum.AutomaticSize.XY
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 10)
+	list.Padding = UDim.new(0, Theme.gap)
 	if def.list == "across" then
 		list.FillDirection = Enum.FillDirection.Horizontal
 		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
@@ -1021,6 +1136,43 @@ function Theme.pop(object: GuiObject)
 	grow:Play()
 	grow.Completed:Once(function()
 		TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { Scale = base }):Play()
+	end)
+end
+
+-- A light band that sweeps across a panel every Theme.shimmer.period seconds (the Cash panel).
+function Theme.addShimmer(panel: GuiObject)
+	local band = Instance.new("Frame")
+	band.Name = "Shimmer"
+	band.BackgroundColor3 = Color3.new(1, 1, 1)
+	band.BackgroundTransparency = 0
+	band.BorderSizePixel = 0
+	band.Size = UDim2.fromScale(1, 1)
+	band.ZIndex = panel.ZIndex + 6
+	band.Active = false
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, Theme.radius.panel)
+	c.Parent = band
+	local g = Instance.new("UIGradient")
+	g.Rotation = 20
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.42, 1),
+		NumberSequenceKeypoint.new(0.5, Theme.shimmer.transparency),
+		NumberSequenceKeypoint.new(0.58, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	g.Offset = Vector2.new(-1, 0)
+	g.Parent = band
+	band.Parent = panel
+	task.spawn(function()
+		while band.Parent do
+			g.Offset = Vector2.new(-1, 0)
+			local sweep = TweenService:Create(g, TweenInfo.new(Theme.shimmer.seconds, Enum.EasingStyle.Sine), {
+				Offset = Vector2.new(1, 0),
+			})
+			sweep:Play()
+			task.wait(Theme.shimmer.period)
+		end
 	end)
 end
 

@@ -26,6 +26,10 @@ return {
 	rocksPerPlayer = 40,
 	maxLoadedRocks = 60,
 	rockRespawnSeconds = { min = 5, max = 10 },
+	-- Where a broken rock regrows (docs/gdd/04): never within clearStuds of any player's
+	-- character; at least preferStuds from the player who broke it when the layer has such a
+	-- spot free; with no spot clear, it tries again every retrySeconds.
+	respawn = { clearStuds = 6, preferStuds = 20, retrySeconds = 1 },
 	hitRangeStuds = 12,
 	hitsPerSecond = 10,
 	othersSeeStuds = 150, -- other players' swings, hit chips and finds show within this range

@@ -36,6 +36,11 @@ their beams, but nobody can take your Legendary. Your rocks are drawn only on yo
 screen, so you never see anyone else's rocks, only their swings and finds. A layer holds about 40 of your nodes,
 and each broken node respawns somewhere in the layer after 5 to 10 seconds, rolling a
 new tier with your current luck.
+    A rock never regrows within 6 studs of any player's character in the layer.
+    It prefers a spot at least 20 studs from the player who broke it, when the layer
+    has one free, so players move along the walls instead of mining one spot.
+    If no spot is clear, it waits a second and tries again rather than growing on top
+    of someone.
 Players at any depth share the mine, so a new player and a friend deep in Cave 8 can
 mine near each other; each gate is open or sealed per player. Each Roblox friend playing
 in your server, in any cave, adds +3% luck (up to 3 friends).

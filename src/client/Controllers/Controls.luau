@@ -16,6 +16,7 @@
 --   skills    K          D-pad left     Skill Tree
 --   journal   J          R1             Explorer's Journal
 --   home      H          (menu)         back to Gem Plaza (or leave a Vault)
+--   here      Q (hold)   R3 (hold)      shows the Here panel (luck, event, mutations) while held
 --   back      (X button) B              closes the open menu
 -- D-pad shortcuts only fire while no menu has gamepad selection (then the D-pad moves it).
 -- Clashes found and fixed: Tab belongs to Roblox's player list and Select (View) to its UI
@@ -51,6 +52,7 @@ Controls.map = {
 	skills = { key = Enum.KeyCode.K, pad = Enum.KeyCode.DPadLeft, label = "Skills" },
 	journal = { key = Enum.KeyCode.J, pad = Enum.KeyCode.ButtonR1, label = "Journal" },
 	home = { key = Enum.KeyCode.H, label = "Home" },
+	here = { key = Enum.KeyCode.Q, pad = Enum.KeyCode.ButtonR3, label = "Here" },
 	back = { pad = Enum.KeyCode.ButtonB, label = "Back" },
 } :: { [string]: Action }
 

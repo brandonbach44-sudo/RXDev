@@ -1,10 +1,12 @@
 --!strict
 -- World events and mutations on screen (docs/gdd/06-variants-and-mutations.md):
---   * the event banner under the cash: event name, its x2 bonus, time left and the Spotlight gem
---     of the cave you are in; EVENT_START slides it in with the event's sting
+--   * the event chip at top centre (icon, name, time left) in the event's tint; when an event
+--     starts, a 2-second title card (name and bonus) pops in, holds, then shrinks into the chip
+--     with the event's sting (EVENT_START)
 --   * Gem Rush: a gold border round the screen and "GEM RUSH x2" with its countdown (GEM_RUSH)
---   * the mutation panel: the four luck stats, then every mutation possible where you stand,
---     with event-node mutations marked; it updates as you move, events change or gear changes
+--   * the "Here" panel: the four luck stats, the event's bonus and Spotlight gem, then every
+--     mutation possible where you stand (event-node ones marked). Hidden until asked for: it
+--     shows while Q (or the right stick press) is held, or from the menu (EventHUD.toggleHere)
 --   * the event board in Gem Plaza (a part named EventBoard): current and next event and every
 --     cave's Spotlight gem
 -- Everything is worked out from the shared UTC clock, so it matches the server and every other
@@ -36,8 +38,11 @@ local NODE_NAMES: { [string]: string } = { meteor = "meteor nodes", bloom = "blo
 
 local gui: Frame
 local banner: Frame
+local bannerDot: Frame
 local bannerTitle: TextLabel
 local bannerText: TextLabel
+local hereToggled = false
+local hereHeld = false
 local rushLabel: TextLabel
 local rushBorder: Frame
 local panel: Frame
@@ -150,6 +155,62 @@ local function fillBoard(now: WorldClock.Now)
 	((surface :: SurfaceGui):FindFirstChild("Text") :: TextLabel).Text = table.concat(lines, "\n")
 end
 
+-- EVENT_START: a title card with the event's name and bonus pops in, holds 2 s, then shrinks
+-- into the event chip at top centre.
+function EventHUD.titleCard(now: WorldClock.Now, color: Color3)
+	local tint = Theme.rarity(color)
+	local card = Instance.new("CanvasGroup")
+	card.Name = "EventCard"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.38) -- below the zone-name line (ZoneHUD)
+	card.Size = UDim2.fromOffset(420, 92)
+	card.Parent = Theme.layer("Popups")
+	Theme.glassGroup(card, tint, "panel")
+	local title = Widgets.label(now.event.name, 34, {
+		Position = UDim2.fromOffset(0, 10),
+		Size = UDim2.new(1, 0, 0, 40),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 2,
+	}, card)
+	Theme.text(title, 34, "display", Color3.new(1, 1, 1))
+	Theme.glow(title, tint)
+	Widgets.label(now.event.banner, 16, {
+		Position = UDim2.fromOffset(0, 54),
+		Size = UDim2.new(1, 0, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Theme.lightText(tint),
+		ZIndex = 2,
+	}, card)
+	Theme.pop(card)
+	task.delay(2, function()
+		local chipAt = Theme.toLayer("Popups", banner.AbsolutePosition + banner.AbsoluteSize / 2)
+		local shrink = TweenService:Create(card, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.fromOffset(chipAt.X, chipAt.Y),
+			Size = UDim2.fromOffset(120, 30),
+			GroupTransparency = 1,
+		})
+		shrink:Play()
+		shrink.Completed:Wait()
+		card:Destroy()
+		Theme.pop(banner)
+	end)
+end
+
+local function showHere()
+	panel.Visible = hereToggled or hereHeld
+end
+
+-- The Here panel: from the menu (toggles) or while Q / the right stick press is held.
+function EventHUD.toggleHere()
+	hereToggled = not hereToggled
+	showHere()
+end
+
+function EventHUD.holdHere(held: boolean)
+	hereHeld = held
+	showHere()
+end
+
 local function update()
 	local now = WorldClock.at(os.time())
 	local rush = os.time() < State.rushUntil
@@ -159,21 +220,16 @@ local function update()
 	if now.index ~= shownIndex then
 		local first = shownIndex == -1
 		shownIndex = now.index
-		bannerTitle.TextColor3 = color
-		local stroke = banner:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Color = color
-		end
-		if not first then -- EVENT_START: the banner slides in with the event's sting
+		bannerDot.BackgroundColor3 = color
+		Theme.panel(banner, Theme.rarity(color), "chip")
+		bannerTitle.TextColor3 = Theme.lightText(Theme.rarity(color))
+		if not first then -- EVENT_START: a title card, then it shrinks into the chip
 			SoundController.play("EVENT_START")
-			banner.Position = UDim2.new(0.5, 0, 0, -60)
-			TweenService:Create(banner, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Position = UDim2.new(0.5, 0, 0, 70),
-			}):Play()
+			EventHUD.titleCard(now, color)
 		end
 	end
-	bannerTitle.Text = `{now.event.name} · {clock(now.endsAt - os.time())}`
-	local spotlight = if cave then `  ·  Spotlight: {gemName(WorldClock.spotlight(cave, os.time()))}` else ""
+	bannerTitle.Text = `{now.event.name}  {clock(now.endsAt - os.time())}`
+	local spotlight = if cave then `\nSpotlight: {gemName(WorldClock.spotlight(cave, os.time()))}` else ""
 	bannerText.Text = `{now.event.banner}{spotlight}`
 
 	if rush ~= shownRush then
@@ -189,10 +245,10 @@ local function update()
 		rushLabel.Text = `GEM RUSH x{Config.Events.gemRush.gemLuck} · {clock(State.rushUntil - os.time())}`
 	end
 
-	local text = luckLine(now, rush) .. "\n\n" .. mutationLines(now, cave, layer)
+	local text = luckLine(now, rush) .. bannerText.Text .. "\n\n" .. mutationLines(now, cave, layer)
 	if text ~= lastPanel then
 		lastPanel = text
-		statsLabel.Text = luckLine(now, rush)
+		statsLabel.Text = luckLine(now, rush) .. "\n" .. bannerText.Text
 		listLabel.Text = mutationLines(now, cave, layer)
 	end
 	fillBoard(now)
@@ -202,24 +258,41 @@ local function build()
 	gui = Theme.layer("Popups")
 
 	-- Top centre, under the gem banner's place.
+	-- Top centre, under the gem banner's place: a small chip (dot, name, time left).
 	banner = Widgets.panel({
-		Name = "EventBanner",
-		Size = UDim2.fromOffset(360, 50),
+		Name = "EventChip",
+		Size = UDim2.fromOffset(0, 30),
+		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 2,
 		Tint = "violet",
 	}, Theme.slot("topCenter"))
-	bannerTitle = Widgets.label("", 17, {
-		Position = UDim2.fromOffset(0, 3),
-		Size = UDim2.new(1, 0, 0, 20),
-		TextXAlignment = Enum.TextXAlignment.Center,
-	}, banner)
-	bannerText = Widgets.label("", 13, {
-		Position = UDim2.fromOffset(6, 23),
-		Size = UDim2.new(1, -12, 0, 18),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = Widgets.MUTED,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, banner)
+	Theme.panel(banner, "violet", "chip")
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.fromOffset(0, 30)
+	content.AutomaticSize = Enum.AutomaticSize.X
+	content.Parent = banner
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 12)
+	pad.Parent = content
+	Widgets.list(content, 7, true).VerticalAlignment = Enum.VerticalAlignment.Center
+	bannerDot = Widgets.new("Frame", {
+		Name = "Icon",
+		Size = UDim2.fromOffset(12, 12),
+		BackgroundColor3 = GOLD,
+		BorderSizePixel = 0,
+		LayoutOrder = 1,
+	}, content)
+	Widgets.round(bannerDot, 6)
+	bannerTitle = Widgets.label("", 14, {
+		Size = UDim2.fromOffset(0, 30),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 2,
+	}, content)
+	-- The event's bonus and the Spotlight gem now live in the title card and the Here panel.
+	bannerText = Widgets.label("", 12, { Visible = false }, banner)
 	rushLabel = Widgets.label("", 22, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 236),
@@ -240,10 +313,11 @@ local function build()
 	-- Mutation panel: top right, under the level card and the cave meters.
 	panel = Widgets.panel({
 		Name = "Here",
-		Size = UDim2.fromOffset(300, 60),
+		Size = UDim2.fromOffset(230, 60),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 5,
 		Tint = "clear",
+		Visible = false,
 	}, Theme.slot("topRight"))
 	Widgets.pad(panel, 8)
 	Widgets.list(panel, 4)

@@ -1,7 +1,7 @@
 --!strict
 -- The roll bar and companion buttons (docs/gdd/03-game-feel.md, Companions):
---   * ROLL_BAR: under the XP bar, fills with every break toward the next Stone Roll and names the
---     next bigger roll; it glows when 90% full
+--   * ROLL_BAR: under the level card, fills with every break toward the next Stone Roll and names
+--     the next bigger roll; it shows for 3 s after it changes, then hides; it glows when 90% full
 --   * ROLL_EARNED: a roll icon in its kind's colour pops from the bar, pitched by roll tier
 --   * the Pets nav button (P) opens the Hatchery, with a badge for banked rolls; a geode chip
 --     shows closed geodes waiting for a Geode Station
@@ -52,7 +52,22 @@ local function showToast(text: string)
 	end)
 end
 
+local BAR_SHOW_SECONDS = 3 -- the roll bar shows this long after it changes, then hides
+local barShownAt = 0
+local lastProgress: number? = nil
+
 local function showBar()
+	if lastProgress ~= nil and State.rollProgress ~= lastProgress then
+		bar.Visible = true
+		barShownAt = os.clock()
+		local stamp = barShownAt
+		task.delay(BAR_SHOW_SECONDS, function()
+			if barShownAt == stamp then
+				bar.Visible = false
+			end
+		end)
+	end
+	lastProgress = State.rollProgress
 	local Companions = Config.Companions
 	local progress = State.rollProgress
 	local first = Companions.rollEvery.Stone
@@ -89,11 +104,19 @@ local function showGeodes()
 		total += count
 	end
 	geodeChip.Visible = total > 0
-	geodeChip.Text = `Geodes {total}`
+	geodeChip.Text = `◆ {total}`
 end
 
 -- ROLL_EARNED: the roll icon pops out of the bar and flies to the Companions button.
 local function rollEarned(kind: string)
+	bar.Visible = true
+	barShownAt = os.clock()
+	local stamp = barShownAt
+	task.delay(BAR_SHOW_SECONDS, function()
+		if barShownAt == stamp then
+			bar.Visible = false
+		end
+	end)
 	local index = table.find(Config.Companions.rollKinds, kind) or 1
 	SoundController.play("ROLL_EARNED", { pitch = 0.9 + index * 0.08 })
 	local icon = Widgets.label(string.sub(kind, 1, 1), 18, {
@@ -132,10 +155,11 @@ function RollHUD.start(_openHatchery: () -> ())
 	-- Top right, under the level card: the roll bar (pink, for Pets).
 	bar = Widgets.panel({
 		Name = "RollBar",
-		Size = UDim2.fromOffset(300, 26),
+		Size = UDim2.fromOffset(230, 20),
 		LayoutOrder = 2,
 		Tint = "pink",
 		ClipsDescendants = true,
+		Visible = false,
 	}, Theme.slot("topRight"))
 	Theme.panel(bar, "pink", "chip")
 	fill = Widgets.new("Frame", {
@@ -145,7 +169,7 @@ function RollHUD.start(_openHatchery: () -> ())
 		BorderSizePixel = 0,
 	}, bar)
 	Widgets.round(fill, Theme.radius.chip)
-	barText = Widgets.label("", 14, {
+	barText = Widgets.label("", 12, {
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 2,
@@ -155,24 +179,17 @@ function RollHUD.start(_openHatchery: () -> ())
 	button = HUD.navButton("pets") :: TextButton
 	badge = Widgets.label("0", 15, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -4, 1, -6),
-		Size = UDim2.fromOffset(26, 26),
+		Position = UDim2.new(1, 4, 0.5, 6), -- outside the button's edge, clear of its label
+		Size = UDim2.fromOffset(22, 22),
 		BackgroundTransparency = 0,
 		BackgroundColor3 = Theme.tints.pink.light,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
 		ZIndex = 6,
 	}, button)
-	Widgets.round(badge, 13)
-	geodeChip = Widgets.label("", 15, {
-		Size = UDim2.fromOffset(150, 32),
-		BackgroundTransparency = 0,
-		BackgroundColor3 = Widgets.PANEL,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		LayoutOrder = 3,
-		Visible = false,
-	}, Theme.slot("right"))
-	Theme.panel(geodeChip, "lilac", "chip")
+	Widgets.round(badge, 11)
+	-- Closed geodes: a small badge on the bag.
+	geodeChip = HUD.bagBadge
 	toast = Widgets.label("", 18, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 196),

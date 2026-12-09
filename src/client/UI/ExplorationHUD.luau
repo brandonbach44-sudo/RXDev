@@ -16,6 +16,7 @@ local SoundController = require(script.Parent.Parent.Controllers.SoundController
 local State = require(script.Parent.Parent.Controllers.State)
 local Widgets = require(script.Parent.Widgets)
 local Theme = require(script.Parent.Theme)
+local HUD = require(script.Parent.HUD)
 local Controls = require(script.Parent.Parent.Controllers.Controls)
 
 local X = Config.Exploration
@@ -132,29 +133,12 @@ local function build()
 	gui = Theme.layer("Popups")
 
 	-- Bottom right, first in the row with Sell and Menu.
-	pingButton = Widgets.button("", Theme.tints.cyan.light, {
-		Name = "Ping",
-		Size = UDim2.fromOffset(0, 56),
-		AutomaticSize = Enum.AutomaticSize.X,
-		LayoutOrder = 1,
-		Tint = "cyan",
-	}, Theme.slot("bottomRight"))
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 16)
-	pad.Parent = pingButton
-	Widgets.list(pingButton, 10, true).VerticalAlignment = Enum.VerticalAlignment.Center
-	Controls.hint(pingButton, "ping", 30).LayoutOrder = 1
-	pingText = Widgets.label("Ping", 20, {
-		Size = UDim2.fromOffset(0, 56),
-		AutomaticSize = Enum.AutomaticSize.X,
-		LayoutOrder = 2,
-	}, pingButton)
+	pingButton, pingText = HUD.hintChip("Ping", "Ping", "cyan", "ping", 1)
 
 	-- Top right, under the level card and roll bar: the cave meters.
 	meters = Widgets.panel({
 		Name = "Meters",
-		Size = UDim2.fromOffset(300, 0),
+		Size = UDim2.fromOffset(230, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 4,
 		Visible = false,

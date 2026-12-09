@@ -5,7 +5,9 @@
 --
 -- A hit is accepted when: the rock is yours, your character is within hitRangeStuds of it,
 -- a swing's worth of time has passed since your last hit, and your backpack is not full.
--- Broken rocks respawn on another free spawn point after 5 to 10 seconds.
+-- Broken rocks respawn on another free spawn point after 5 to 10 seconds: never within 6 studs
+-- of any player's character, and at least 20 studs from the player who broke it when the layer
+-- has such a spot free; if no spot is clear it tries again a second later.
 --
 -- Spawn points: workspace.World.Caves.Cave<N>.Layer<L>.NodeSpawns, thin invisible parts built
 -- in Studio flush with a wall or floor. A marker's position is the surface point and its
@@ -430,15 +432,52 @@ function NodeService.nodesOf(player: Player): { any }
 	return out
 end
 
+-- Where every player's character stands: no rock grows on or next to anyone.
+local function characters(): { Vector3 }
+	local out = {}
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			table.insert(out, root.Position)
+		end
+	end
+	return out
+end
+
+-- The respawn rules for a rock the player broke: clear of every character, far from the
+-- player when the layer has room (Config.Economy.respawn).
+local function respawnRules(player: Player): Field.SpawnRules
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local rules = Config.Economy.respawn
+	return {
+		blocked = characters(),
+		clearStuds = rules.clearStuds,
+		from = if root then root.Position else nil,
+		preferStuds = rules.preferStuds,
+	}
+end
+
 local function respawnLater(player: Player, key: string, avoidPoint: number, brokenId: number)
 	task.delay(rng:NextNumber(Config.Economy.rockRespawnSeconds.min, Config.Economy.rockRespawnSeconds.max), function()
+		local node
+		while true do
+			local state = states[player]
+			local entry = state and state.fields[key]
+			if not (state and entry) then
+				return -- the player left
+			end
+			node = entry.field:spawnOne(avoidPoint, respawnRules(player))
+			if node then
+				break
+			end
+			-- Every free point is next to someone: wait and try again.
+			task.wait(Config.Economy.respawn.retrySeconds)
+		end
 		local state = states[player]
 		local entry = state and state.fields[key]
-		if not (state and entry) then
-			return -- the player left
-		end
-		local node = entry.field:spawnOne(avoidPoint)
-		if node then
+		if node and state and entry then
 			state.owner[node.id] = key
 			local kinds = topUpKinds(state)
 			Net.fire("NodesSpawned", player, { view(node, entry.layer, brokenId, kinds[node.id]) })
@@ -924,7 +963,10 @@ function NodeService.dropRocks(player: Player, cave: number, layer: number, coun
 	end
 	local made = {}
 	for _ = 1, count do
-		local node = entry.field:spawnOne()
+		local node = entry.field:spawnOne(nil, {
+			blocked = characters(),
+			clearStuds = Config.Economy.respawn.clearStuds,
+		})
 		if not node then
 			break
 		end

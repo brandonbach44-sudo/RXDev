@@ -252,7 +252,7 @@ Reveals follow the Celebration levels above (`REVEAL_0` to `REVEAL_6`), plus the
 
 | ID | Trigger | Animation | Sound |
 | --- | --- | --- | --- |
-| ROLL_BAR | Roll bar filling | Bar fills with each break; it glows when 90% full | None until full |
+| ROLL_BAR | Roll bar filling | Bar under the level card fills with each break; it shows for 3 s after it changes, then hides; it glows when 90% full | None until full |
 | ROLL_EARNED | Roll earned | Roll icon (stone, iron, gold, diamond, star) pops from the bar into the HUD | Pop, pitched by roll tier |
 | ROLL_REEL | Opening a roll | Reel of every possible companion with its odds, spins and lands; Stone and Iron under 1 s | Reel ticks, then a landing thunk |
 | HATCH | Companion revealed | Roll cracks (stone cracks, crystal shatters, star bursts), companion jumps out and lands by the player; level by its odds | Crack, then the companion's own call |
@@ -275,7 +275,7 @@ Reveals follow the Celebration levels above (`REVEAL_0` to `REVEAL_6`), plus the
 | BOOK_PAGE | New book page | Book icon flips a page on the HUD | Page flip |
 | SET_DONE | Collection set complete | Trophy pops up and flies to the Vault shelf | Fanfare |
 | JOURNAL | Discovery found | Journal entry inks in, map stamp | Pen scratch and a chime |
-| ZONE_ENTER | New zone found | Title card with the zone's name | Short sting |
+| ZONE_ENTER | Entering a named zone (Mine Entrance, any Journal zone) | The zone's name at top centre for 3 s, then it fades; a first visit adds a "New zone · +Prisms" line; no names stay in the world | Short sting |
 | AURA_UNLOCK | Aura earned | Aura wraps around the player, title card slides in | Shimmer, longer for rarer auras |
 | SECRET_FOUND | Secret gem | "SECRET FOUND" title card, the riddle reveals its answer | Level 5 sound plus a riddle chime |
 
@@ -283,7 +283,7 @@ Reveals follow the Celebration levels above (`REVEAL_0` to `REVEAL_6`), plus the
 
 | ID | Trigger | Animation | Sound |
 | --- | --- | --- | --- |
-| EVENT_START | World event starts | Sky tints, banner slides in, the music shifts | Event sting: Meteor rumble, Frenzy drumroll, Bloom chimes, Blood Moon low drone |
+| EVENT_START | World event starts | Sky tints; a 2 s title card (name and bonus) pops in, holds, then shrinks into the event chip at top centre (dot, name, timer, in the event's tint); the music shifts | Event sting: Meteor rumble, Frenzy drumroll, Bloom chimes, Blood Moon low drone |
 | EVENT_END | Event ends | Banner slides out, countdown to the next | Soft whoosh |
 | METEOR_NODE | Meteor node lands | Streak from the ceiling, impact ring, glowing rock | Whistle and impact |
 | BLOOM_NODE | Bloom node grows | Crystal flower grows from the floor | Soft chimes |
@@ -307,6 +307,10 @@ Reveals follow the Celebration levels above (`REVEAL_0` to `REVEAL_6`), plus the
 | UI_NOTIFY | Red dot on a button | Dot pops in and bounces once | None |
 | UI_TOAST | Small message | Slides in from the top, leaves after 3 s | Soft blip |
 | UI_ERROR | Something not allowed | Shakes, red outline | Bonk |
+| HUD_GLASS | Always | HUD panels are dark crystal glass (base 0.2 transparent, gradient darkening to near black), a 1 px white highlight line along each panel's top inner edge, a bright border at 0.15 transparency; they read over bright sky and dark caves alike | None |
+| CASH_SHIMMER | Every 8 s | A light band sweeps across the Cash panel (1.2 s) | None |
+| HERE_PANEL | Hold Q (gamepad: right stick press), or Menu → Here | The Here panel (luck stats, event bonus, Spotlight gem, mutations here) shows while held, or until toggled off | None |
+| GEODE_BADGE | Closed geodes waiting | A small lilac "◆ count" badge on the bag; hidden at zero | None |
 | UI_TOOLTIP | Hold on an item | Card fades in beside it | None |
 | SHOP_HELLO | Walking up to a stand | Shopkeeper waves, the menu prompt pops | Shopkeeper's own sound (crab click, golem grunt, bat squeak, mole whistle) |
 | VAULT_ENTER | Entering the Vault | Door swings open, lights turn on in a row | Heavy door and a hum |

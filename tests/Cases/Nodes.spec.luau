@@ -92,4 +92,52 @@ return function(t: RunTests.T)
 		local sigma = math.sqrt(p * (1 - p) / n)
 		assert(math.abs(sparkles / n - p) <= 4 * sigma, `sparkle share {sparkles / n}`)
 	end)
+
+	t.test("a respawn never grows within the clear distance of a player", function()
+		-- 30 points 10 studs apart along x (newField puts point i at x = i * 10).
+		local field = newField(30, 7)
+		local blocked = { Vector3.new(100, 0, 0), Vector3.new(200, 0, 0) }
+		for _ = 1, 200 do
+			local node = field:spawnOne(nil, { blocked = blocked, clearStuds = 16 }) :: Field.Node
+			for _, at in blocked do
+				expect.truthy((node.position - at).Magnitude >= 16)
+			end
+			field:damage(node.id, 999)
+		end
+	end)
+
+	t.test("a respawn prefers spots far from the player who broke the rock", function()
+		local field = newField(30, 8)
+		local from = Vector3.new(50, 0, 0)
+		for _ = 1, 200 do
+			local node = field:spawnOne(nil, { from = from, preferStuds = 120 }) :: Field.Node
+			expect.truthy((node.position - from).Magnitude >= 120)
+			field:damage(node.id, 999)
+		end
+	end)
+
+	t.test("with no far spot free, a respawn still uses a clear near one", function()
+		local field = newField(3, 9) -- points at x = 10, 20, 30
+		local node = field:spawnOne(nil, { from = Vector3.new(20, 0, 0), preferStuds = 500 })
+		expect.truthy(node)
+	end)
+
+	t.test("with every free spot next to a player, nothing grows (the caller waits and retries)", function()
+		local field = newField(3, 10)
+		field:spawn(2)
+		local free
+		for i = 1, 3 do
+			local taken = false
+			for _, n in field:list() do
+				if n.point == i then
+					taken = true
+				end
+			end
+			if not taken then
+				free = Vector3.new(i * 10, 0, 0)
+			end
+		end
+		expect.equal(field:spawnOne(nil, { blocked = { free }, clearStuds = 6 }), nil)
+		expect.truthy(field:spawnOne(nil, { blocked = { free + Vector3.new(0, 0, 50) }, clearStuds = 6 }))
+	end)
 end

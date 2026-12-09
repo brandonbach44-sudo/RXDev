@@ -6,7 +6,6 @@
 -- Discoveries pop up as they happen: a title card for a new zone (ZONE_ENTER), a chime and the
 -- entry for everything else (JOURNAL, HIDDEN_FOUND).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -14,6 +13,7 @@ local State = require(script.Parent.Parent.Controllers.State)
 local SoundController = require(script.Parent.Parent.Controllers.SoundController)
 local Widgets = require(script.Parent.Widgets)
 local Theme = require(script.Parent.Theme)
+local ZoneHUD = require(script.Parent.ZoneHUD)
 local ExplorationHUD = require(script.Parent.ExplorationHUD)
 
 local Journal = Config.Journal
@@ -28,7 +28,6 @@ local tabs: ScrollingFrame
 local title: TextLabel
 local list: ScrollingFrame
 local footer: TextLabel
-local card: TextLabel
 local cave = 1
 local found: { [string]: boolean } = {}
 local best: { [string]: number } = {}
@@ -173,28 +172,6 @@ function JournalScreen.toggle()
 	end
 end
 
--- ZONE_ENTER: a title card with the zone's name, like entering a new area.
-local function titleCard(text: string, sub: string)
-	card.Text = `{text}\n<font size="18">{sub}</font>`
-	card.Visible = true
-	card.TextTransparency = 1
-	local stroke = card:FindFirstChildOfClass("UIStroke")
-	if stroke then
-		stroke.Transparency = 1
-		TweenService:Create(stroke, TweenInfo.new(0.5), { Transparency = 0 }):Play()
-	end
-	TweenService:Create(card, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
-	Theme.pop(card)
-	task.delay(2.5, function()
-		if card.Text == `{text}\n<font size="18">{sub}</font>` then
-			TweenService:Create(card, TweenInfo.new(0.8), { TextTransparency = 1 }):Play()
-			if stroke then
-				TweenService:Create(stroke, TweenInfo.new(0.8), { Transparency = 1 }):Play()
-			end
-		end
-	end)
-end
-
 local function onFound(id: string, detail: { [string]: any })
 	found[id] = true
 	local d = Journal.byId[id]
@@ -202,8 +179,8 @@ local function onFound(id: string, detail: { [string]: any })
 		return
 	end
 	if d.kind == "zone" then
-		SoundController.play("ZONE_ENTER")
-		titleCard(d.name, `{Config.Caves.list[d.cave].name} · +{detail.prisms or 0} Prisms`)
+		-- The zone's name card (ZoneHUD) gets the discovery line.
+		ZoneHUD.show(d.name, `New zone · {Config.Caves.list[d.cave].name} · +{detail.prisms or 0} Prisms`)
 	else
 		SoundController.play(if d.kind == "hidden" then "HIDDEN_FOUND" else "JOURNAL")
 		local text = `Journal: {d.name}`
@@ -280,16 +257,6 @@ function JournalScreen.start()
 		Size = UDim2.new(1, -24, 0, 22),
 		TextColor3 = Widgets.MUTED,
 	}, panel)
-	card = Widgets.label("", 44, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.32),
-		Size = UDim2.fromOffset(640, 110),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = Theme.lightText(Theme.tints.teal),
-		Visible = false,
-	}, Theme.layer("Popups"))
-	Theme.text(card, 44, "display", Theme.lightText(Theme.tints.teal))
-	Theme.glow(card, "teal")
 	Theme.menu(panel, {
 		close = JournalScreen.toggle,
 		first = function()

@@ -249,15 +249,15 @@ function PerkHUD.start(_openTree: () -> ())
 	skillsButton = HUD.navButton("skills") :: TextButton
 	pointsBadge = Widgets.label("0", 15, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -4, 1, -6),
-		Size = UDim2.fromOffset(26, 26),
+		Position = UDim2.new(1, 4, 0.5, 6), -- outside the button's edge, clear of its label
+		Size = UDim2.fromOffset(22, 22),
 		BackgroundTransparency = 0,
 		BackgroundColor3 = Theme.tints.gold.light,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
 		ZIndex = 6,
 	}, skillsButton)
-	Widgets.round(pointsBadge, 13)
+	Widgets.round(pointsBadge, 11)
 
 	pityLabel = Widgets.label("", 14, {
 		Size = UDim2.fromOffset(300, 20),
