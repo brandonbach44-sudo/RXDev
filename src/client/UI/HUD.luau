@@ -88,7 +88,7 @@ function HUD.hintChip(name: string, text: string, tint: string, action: string, 
 	Controls.hint(content, action, 24).LayoutOrder = 1
 	-- The action's icon, when it has one (Theme.icons).
 	if ((Theme.icons :: any)[name:lower()] or "") ~= "" then
-		Theme.icon(content, name:lower(), 22, (Theme.tints :: any)[tint].light).LayoutOrder = 2
+		Theme.icon(content, name:lower(), 35, (Theme.tints :: any)[tint].light).LayoutOrder = 2
 	end
 	local label = Widgets.label(text, 16, {
 		Size = UDim2.fromOffset(0, Theme.minTouch),
@@ -107,8 +107,8 @@ local function chip(name: string, tint: string, unit: string, order: number): (F
 		Tint = tint,
 	}, nil)
 	Theme.panel(frame, tint, "chip")
-	local content = row(frame, 32, 8, 10, 6)
-	Theme.icon(content, name:lower(), 16, (Theme.tints :: any)[tint].light).LayoutOrder = 1
+	local content = row(frame, 32, 4, 10, 5)
+	Theme.icon(content, name:lower(), 26, (Theme.tints :: any)[tint].light).LayoutOrder = 1
 	local amount = Widgets.label("0", 18, {
 		Size = UDim2.fromOffset(0, 32),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -133,13 +133,14 @@ local function navButton(name: string, text: string, tint: string, action: strin
 		Tint = tint,
 	}, Theme.slot("left"))
 	Theme.panel(button, tint, "chip")
-	local icon = Theme.icon(button, name, 24, Theme.lightText((Theme.tints :: any)[tint]))
+	-- 34 px icon (y 4-38) with an 11 px label under it (y 41-53) in the 56 px button.
+	local icon = Theme.icon(button, name, 34, Theme.lightText((Theme.tints :: any)[tint]))
 	icon.AnchorPoint = Vector2.new(0.5, 0)
-	icon.Position = UDim2.new(0.5, 0, 0, 7)
-	Widgets.label(string.upper(text), 10, {
+	icon.Position = UDim2.new(0.5, 0, 0, 4)
+	Widgets.label(string.upper(text), 11, {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -5),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.new(0.5, 0, 1, -3),
+		Size = UDim2.new(1, 0, 0, 12),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, button)
 	-- The key badge in the corner.
@@ -166,8 +167,8 @@ local function build()
 		LayoutOrder = 1,
 		Tint = "gold",
 	}, topLeft)
-	local cashRow = row(cashPanel, 48, 12, 18, 8)
-	Theme.icon(cashRow, "cash", 26, Theme.tints.gold.light).LayoutOrder = 1
+	local cashRow = row(cashPanel, 48, 6, 18, 6)
+	Theme.icon(cashRow, "cash", 38, Theme.tints.gold.light).LayoutOrder = 1
 	cashLabel = Widgets.label("$0", 28, {
 		Name = "Amount",
 		Size = UDim2.fromOffset(0, 48),
@@ -237,19 +238,19 @@ local function build()
 		Tint = "orange",
 	}, Theme.slot("bottomCenter"))
 	Theme.panel(bag, "orange", "panel")
-	local bagIcon = Theme.icon(bag, "bag", 24, Theme.tints.orange.light)
+	local bagIcon = Theme.icon(bag, "bag", 35, Theme.tints.orange.light)
 	bagIcon.AnchorPoint = Vector2.new(0, 0.5)
-	bagIcon.Position = UDim2.new(0, 12, 0.5, 0)
+	bagIcon.Position = UDim2.new(0, 8, 0.5, 0)
 	Widgets.label("BAG", 12, {
-		Position = UDim2.fromOffset(40, 0),
-		Size = UDim2.new(0, 36, 1, 0),
+		Position = UDim2.fromOffset(46, 0),
+		Size = UDim2.new(0, 34, 1, 0),
 		TextColor3 = Theme.lightText(Theme.tints.orange),
 	}, bag)
 	local track = Widgets.panel({
 		Name = "Bar",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 76, 0.5, 0),
-		Size = UDim2.new(1, -172, 0, 12),
+		Position = UDim2.new(0, 82, 0.5, 0),
+		Size = UDim2.new(1, -178, 0, 12),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		ClipsDescendants = true,
 	}, bag)
