@@ -45,7 +45,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local TAG = "M8Build"
 -- Caves to (re)build; set to nil to rebuild every cave. Caves 1 to 3 are reworked by hand
 -- (docs/gdd/08-caves.md, Cave rework; docs/caves/); the other caves keep what they have.
-local ONLY = { [3] = true }
+local ONLY = { [4] = true }
 local T = 4 -- wall thickness used by build_caves
 local CORNER_X, CORNER_Z, CORNER_H = 16, 14, 10
 local rng = Random.new(8)
@@ -1335,6 +1335,175 @@ local function crystalContent(caveFolder, journalFolder, entries)
 	end
 end
 
+---------------------------------------------------------------- Cave 4: Magma Veins, the molten delta
+
+-- Built by build_cave4_veins.luau and build_cave4_world.luau (docs/caves/cave04-magma-veins.md).
+-- Stage floors and zone boxes { x0, x1, z0, z1, stage } (three zones per layer).
+local MAGMA_Y = { -254, -274, -294, -314, -334 } -- walking surfaces (build_cave4_veins W)
+local MAGMA_ZONES = {
+	{ { -168, 16, 942, 985, 1 } },
+	{ { -168, 16, 985, 1032, 1 } },
+	{ { 16, 184, 944, 1032, 1 } },
+	{ { -168, -80, 1032, 1100, 2 } },
+	{ { -80, 112, 1032, 1100, 2 } },
+	{ { 112, 184, 1032, 1100, 2 } },
+	{ { -168, -80, 1100, 1172, 3 } },
+	{ { -80, 94, 1100, 1172, 3 } },
+	{ { 94, 184, 1100, 1172, 3 } },
+	{ { -46, 50, 1172, 1244, 4 } },
+	{ { -168, -46, 1172, 1244, 4 } },
+	{ { 50, 184, 1172, 1244, 4 } },
+	{ { -168, -32, 1270, 1352, 5 }, { 48, 184, 1270, 1290, 5 } },
+	{ { 48, 184, 1290, 1352, 5 } },
+	{ { -32, 48, 1270, 1388, 5 } },
+}
+
+local function magmaContent(caveFolder, journalFolder, entries)
+	local marks = caveFolder:FindFirstChild("MagmaMarks")
+	if not marks then
+		warn("[build_exploration] Cave4.MagmaMarks is missing: run build_cave4_veins.luau and build_cave4_world.luau first")
+		return
+	end
+	local function mark(name)
+		local m = marks:FindFirstChild(name)
+		assert(m, `Cave4.MagmaMarks.{name} is missing`)
+		return m
+	end
+	local function shared(parent, name)
+		local f = parent:FindFirstChild(name)
+		if not f then
+			f = Instance.new("Folder")
+			f.Name = name
+			f.Parent = parent
+		end
+		return f
+	end
+	for layer = 1, 5 do
+		shared(shared(caveFolder, `Layer{layer}`), "NodeSpawns")
+	end
+	local Y = MAGMA_Y
+
+	-- Zones.
+	for i, boxes in MAGMA_ZONES do
+		local id = `4.zone.{i}`
+		for _, b in boxes do
+			local z = ghost(journalFolder, "Zone", Vector3.new(b[2] - b[1], ZONE_H, b[4] - b[3]), CFrame.new((b[1] + b[2]) / 2, Y[b[5]] - 1 + ZONE_H / 2, (b[3] + b[4]) / 2))
+			z:SetAttribute("Discovery", id)
+			z:SetAttribute("ZoneName", entries[id] and entries[id].name or "")
+		end
+	end
+
+	-- Hidden area 1: the obsidian altar chamber on the island (the Ember Heart's source).
+	-- Hidden area 2: the sealed forge, L3's pocket room (break its cracked wall to get in).
+	for _, h in { { "Altar", "4.hidden.1", Vector3.new(0, 0, -5) }, { "SealedForge", "4.hidden.2", nil } } do
+		local m = mark(h[1])
+		local size = m:GetAttribute("Size")
+		local box = ghost(journalFolder, "Hidden", Vector3.new(size.X, 12, size.Z), m.CFrame * CFrame.new(0, 6, 0))
+		box:SetAttribute("Discovery", h[2])
+		local at = if h[3] then m.Position + h[3] else m.Position + Vector3.new(math.sign(m.Position.X) * (size.X / 2 - 3), 0, 4)
+		chest(journalFolder, at + (if h[3] then Vector3.new(3.5, 0, 0) else Vector3.zero))
+	end
+
+	-- Notes: the warm anvil (1), by the Ash Run pool (2), in the Slag Pits (3), at the ruined
+	-- cart track on Glass Shore (4), at the start of the exit tunnel (5).
+	local notes = {
+		Vector3.new(-107.5, Y[1] + 2.7, 1006),
+		Vector3.new(-131, Y[2], 1082),
+		Vector3.new(-20, Y[3], 1140),
+		Vector3.new(-104, Y[4], 1212),
+		mark("ExitStart").Position + Vector3.new(5, 0, 2),
+	}
+	for i, at in notes do
+		note(journalFolder, `4.note.{i}`, at)
+	end
+
+	-- The duck, in its fireproof bucket in the Forge Ruins.
+	duck(journalFolder, "4.duck", Vector3.new(-80, Y[1] + 1.4, 1006))
+
+	-- The challenge: hop the basalt columns over the pit's lava from HopStart to HopFinish;
+	-- the catch grating under them is a ChallengeFail part (build_cave4_veins.luau).
+	do
+		local id = "4.challenge"
+		local s, f = mark("HopStart").Position, mark("HopFinish").Position
+		local pad = part(journalFolder, "ChallengeStart", Vector3.new(5, 0.4, 5), CFrame.new(s + Vector3.new(0, 0.2, 0)), Color3.fromRGB(255, 140, 60), Enum.Material.Neon, { CanCollide = false })
+		pad:SetAttribute("Discovery", id)
+		prompt(pad, "Start", entries[id].name)
+		label(pad, "CHALLENGE", Color3.fromRGB(255, 200, 140))
+		local goal = ghost(journalFolder, "ChallengeFinish", Vector3.new(10, 10, 14), CFrame.new(f + Vector3.new(0, 5, 0)))
+		goal:SetAttribute("Discovery", id)
+		local flag = part(journalFolder, "FinishPost", Vector3.new(0.5, 7, 0.5), CFrame.new(f + Vector3.new(3, 3.5, 6)), Color3.fromRGB(60, 52, 48), Enum.Material.Metal, { CanCollide = false })
+		part(flag, "Flag", Vector3.new(0.1, 1.2, 2), CFrame.new(f + Vector3.new(3, 6.2, 7)), Color3.fromRGB(255, 120, 40), Enum.Material.Fabric, { CanCollide = false })
+	end
+
+	-- Pockets: a cracked cooled-lava wall across each doorway, spawn points in the room.
+	local wallColor, wallMat = Color3.fromRGB(40, 34, 32), Enum.Material.Basalt
+	for _, m in marks:GetChildren() do
+		if m.Name ~= "PocketRoom" then
+			continue
+		end
+		local layer = m:GetAttribute("Layer")
+		local entry, entrySize, dir = m:GetAttribute("Entry"), m:GetAttribute("EntrySize"), m:GetAttribute("Dir")
+		local size = m:GetAttribute("Size")
+		local floorY = entry.Y
+		local at = Vector3.new(entry.X, floorY + 7.5, entry.Z)
+		local opening = CFrame.lookAt(at, at + dir)
+		local layerFolder = shared(caveFolder, `Layer{layer}`)
+		local pocketFolder = folder(folder(layerFolder, "Pockets"), "Pocket1")
+		pocketWall(pocketFolder, opening, Vector2.new(entrySize.X + 2, 15.5), 4, layer, wallColor, wallMat)
+		local pocketSpawns = folder(pocketFolder, "NodeSpawns")
+		local side = dir:Cross(Vector3.yAxis)
+		local centre = Vector3.new(m.Position.X, floorY, m.Position.Z)
+		for gx = -1, 1 do
+			for gz = -1, 1 do
+				marker(pocketSpawns, centre + side * gx * 3.5 + dir * gz * 3, Vector3.yAxis, "Floor")
+			end
+		end
+		for _, sOff in { -3.5, 0, 3.5 } do
+			marker(pocketSpawns, centre + dir * (size.X / 2 - 0.2) + side * sOff + Vector3.new(0, 1.5, 0), -dir, "Wall")
+		end
+	end
+
+	-- Cooling pools (MechanicService: standing in one empties the heat bar).
+	local mech = folder(caveFolder, "Mechanics")
+	for _, m in marks:GetChildren() do
+		if m.Name ~= "PoolSpot" then
+			continue
+		end
+		local at = m.Position
+		-- The tagged CoolPool is an invisible box from just under the surface to 5 over it, so a
+		-- character standing (root about 3 up) or jumping in it counts; the water is a slab.
+		local cool = ghost(mech, "CoolPool", Vector3.new(14, 6, 14), CFrame.new(at + Vector3.new(0, 2, 0)))
+		cool:SetAttribute("Layer", m:GetAttribute("Layer"))
+		CollectionService:AddTag(cool, "CoolPool")
+		local pool = part(mech, "PoolWater", Vector3.new(14, 0.6, 14), CFrame.new(at + Vector3.new(0, 0.1, 0)), Color3.fromRGB(70, 230, 150), Enum.Material.Neon, {
+			Transparency = 0.35,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		})
+		part(mech, "PoolRim", Vector3.new(15, 0.4, 15), CFrame.new(at + Vector3.new(0, 0.05, 0)), Color3.fromRGB(30, 60, 50), Enum.Material.Slate, {
+			CanCollide = false,
+			CanQuery = false,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(120, 255, 180)
+		light.Range = 16
+		light.Brightness = 0.8
+		light.Shadows = false
+		light.Parent = pool
+		local steam = Instance.new("ParticleEmitter")
+		steam.Color = ColorSequence.new(Color3.fromRGB(220, 255, 235))
+		steam.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 4) })
+		steam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.8), NumberSequenceKeypoint.new(1, 1) })
+		steam.Lifetime = NumberRange.new(3, 5)
+		steam.Speed = NumberRange.new(0.5, 1.5)
+		steam.Rate = 3
+		steam.EmissionDirection = Enum.NormalId.Top
+		steam.Parent = pool
+		label(pool, "Cool pool", Color3.fromRGB(150, 255, 200))
+	end
+end
+
 ---------------------------------------------------------------- build
 
 local function rebuilding(instance)
@@ -1380,6 +1549,11 @@ for cave = 1, #Config.Caves.list do
 	if cave == 3 then
 		crystalContent(caveFolder, journalFolder, entries)
 		table.insert(counts, "3=crystal")
+		continue
+	end
+	if cave == 4 then
+		magmaContent(caveFolder, journalFolder, entries)
+		table.insert(counts, "4=magma")
 		continue
 	end
 	for layer = 1, 5 do

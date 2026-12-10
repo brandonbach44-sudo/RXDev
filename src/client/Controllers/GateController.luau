@@ -20,6 +20,7 @@
 --   OpenCFrame (CFrame): slides and turns to this
 --   OpenDelay (seconds, default 0), OpenTransparency (default: unchanged)
 --   Chime (a pitch): the piece rings a crystal note (CHIME) as it starts to move
+-- Pieces that stream in after their gate are picked up and set to the gate's state.
 -- A gate's "PeekSeconds" attribute makes its peek camera follow the way ahead for that long
 -- instead of the 2 s look down the ramp (Cave 3's Chime Gate: the bridge grows).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -383,6 +384,37 @@ function GateController.refresh()
 	end
 end
 
+-- One blocker piece, read from its part and attributes.
+local function readPiece(child: BasePart): Piece
+	local closed = child.CFrame
+	local hinge, turn = child:GetAttribute("HingeAt"), child:GetAttribute("HingeTurn")
+	local slide = child:GetAttribute("OpenCFrame")
+	local pose: ((number) -> CFrame)? = nil
+	if typeof(hinge) == "Vector3" and type(turn) == "number" then
+		pose = function(a: number): CFrame
+			return CFrame.new(hinge) * CFrame.Angles(0, math.rad(turn * a), 0) * CFrame.new(-hinge) * closed
+		end
+	elseif typeof(slide) == "CFrame" then
+		pose = function(a: number): CFrame
+			return closed:Lerp(slide, a)
+		end
+	end
+	local fade = child:GetAttribute("OpenTransparency")
+	local delay = child:GetAttribute("OpenDelay")
+	local chime = child:GetAttribute("Chime")
+	return {
+		part = child,
+		cframe = closed,
+		transparency = child.Transparency,
+		color = child.Color,
+		material = child.Material,
+		pose = pose,
+		openTransparency = if type(fade) == "number" then fade else nil,
+		delay = if type(delay) == "number" then delay else 0,
+		chime = if type(chime) == "number" then chime else nil,
+	}
+end
+
 local function track(part: Instance)
 	if not (part:IsA("BasePart") and part.Name == "Gate") then
 		return
@@ -400,39 +432,37 @@ local function track(part: Instance)
 	local pieces: { Piece } = {}
 	for _, child in part:GetChildren() do
 		if child:IsA("BasePart") and child.Name == "Piece" then
-			local closed = child.CFrame
-			local hinge, turn = child:GetAttribute("HingeAt"), child:GetAttribute("HingeTurn")
-			local slide = child:GetAttribute("OpenCFrame")
-			local pose: ((number) -> CFrame)? = nil
-			if typeof(hinge) == "Vector3" and type(turn) == "number" then
-				pose = function(a: number): CFrame
-					return CFrame.new(hinge) * CFrame.Angles(0, math.rad(turn * a), 0) * CFrame.new(-hinge) * closed
-				end
-			elseif typeof(slide) == "CFrame" then
-				pose = function(a: number): CFrame
-					return closed:Lerp(slide, a)
-				end
-			end
-			local fade = child:GetAttribute("OpenTransparency")
-			local delay = child:GetAttribute("OpenDelay")
-			local chime = child:GetAttribute("Chime")
-			table.insert(pieces, {
-				part = child,
-				cframe = closed,
-				transparency = child.Transparency,
-				color = child.Color,
-				material = child.Material,
-				pose = pose,
-				openTransparency = if type(fade) == "number" then fade else nil,
-				delay = if type(delay) == "number" then delay else 0,
-				chime = if type(chime) == "number" then chime else nil,
-			})
+			table.insert(pieces, readPiece(child))
 		end
 	end
 	local gate: Gate =
 		{ part = part, cave = cave, layer = layer, closedTransparency = part.Transparency, pieces = pieces }
 	gates[part] = gate
 	apply(gate, false)
+	-- With streaming on, pieces can arrive after their gate: add each and put it where the
+	-- gate's state says (open: at its open pose, or gone).
+	part.ChildAdded:Connect(function(child)
+		if not (child:IsA("BasePart") and child.Name == "Piece") or gates[part] ~= gate then
+			return
+		end
+		local piece = readPiece(child)
+		table.insert(gate.pieces, piece)
+		if gate.opened then
+			if piece.pose then
+				child.CFrame = piece.pose(1)
+				child.Transparency = piece.openTransparency or piece.transparency
+			else
+				child.Transparency = 1
+			end
+		end
+	end)
+	part.ChildRemoved:Connect(function(child)
+		for i = #gate.pieces, 1, -1 do
+			if gate.pieces[i].part == child then
+				table.remove(gate.pieces, i)
+			end
+		end
+	end)
 end
 
 function GateController.start()

@@ -147,7 +147,7 @@ A world event is always running in every cave, and a new one starts every 15 min
 
 ## Cave rework
 
-Caves are being rebuilt one at a time, starting with Cave 1. Odds, rock counts, prices, rebirth and the economy do not change; only the place itself does. Caves 3–12 keep their current maps until their turn. To make room for Cave 2, Caves 3–12 were moved as one block by (0, −94, +96) studs; their layouts are unchanged. To make room for Cave 3, Caves 4–12 were moved again as one block by (0, −100, +220).
+Caves are being rebuilt one at a time, starting with Cave 1. Odds, rock counts, prices, rebirth and the economy do not change; only the place itself does. Caves 3–12 keep their current maps until their turn. To make room for Cave 2, Caves 3–12 were moved as one block by (0, −94, +96) studs; their layouts are unchanged. To make room for Cave 3, Caves 4–12 were moved again as one block by (0, −100, +220). To make room for Cave 4, Caves 5–12 were moved again as one block by (+22, −56, +376).
 
 ### Cave 1: Sunlit Quarry, the open pit
 
@@ -223,3 +223,27 @@ Caves are being rebuilt one at a time, starting with Cave 1. Odds, rock counts, 
   - The crown-reflection egg is not built: its spot is `EasterEggSpot` at the basin's edge.
 - **Pockets:** one per layer, each behind a cracked wall off the ring.
 - Built by `tools/studio/build_cave3_cathedral.luau` (terrain, every walkable part, curbs and `Cave3.CaveMarks`) and `build_cave3_world.luau` (the King, Areas, the gates, the camp and props), then `build_exploration.luau` (`crystalContent`) and `place_nodes.luau` (both set to Cave 3 only). Per-layer rock counts are unchanged. `tools/studio/check_cave3_route.luau` is the self-check: the route, gates closed, curbs, the King and the layers.
+
+### Cave 4: Magma Veins, the molten delta
+
+- **Shape:** a dark cavern about 350 studs wide, five stages stepping down 20 studs each from Lava Falls (surface −254) to Burning Bedrock (−334), lit almost only by lava. The **Mother Vein** pours in over the dam and, from layer 2 on, splits into West, Middle and East veins that run down the stages side by side and fall over every cliff, then rejoin in a lava basin. Players walk the basalt ridges between the veins.
+- **Entrance, the Slag Sluice:** Cave 3's exit tunnel becomes a ribbed lava tube whose cracks brighten toward an iron sluice in a dam of cooled lava. Bought, the sluice rises on its chains, the winch wheels turn, a surge of lava races down the Mother Vein from the grating, and the tube's cracks flare in a wave from the gate outward.
+- **Main route, the Ridge Road:** the camp and Forge Ruins on the middle ridge, then down four stairs (14 wide, each blocker at its head). It crosses the middle vein on bridges in layers 2 and 3 and the Magma Deep lake on an iron causeway, and ends at the **Crucible**, a bowl 80 across with a rim of basalt teeth and a glowing core. A frosting exit tunnel leads on to Cave 5's gate.
+- **Layers:**
+  - **1 Lava Falls:** the falls, the camp, the Forge Ruins (anvils, furnaces, chimneys, bellows, the duck's fireproof bucket), and the rail causeway with its minecart over the Altar Pool to the obsidian altar on its island.
+  - **2 Ash Run:** grey ash and drifting cinders in the west, cinder cones in Cinder Hall, and the Basalt Teeth hopping course over a lava pit.
+  - **3 Ember Tunnels:** rock pillars and capillary lava under glass in the west, slag mounds in the Slag Pits, and smoke and glowing chimneys in the Smoke Gallery, at whose end is the sealed forge.
+  - **4 Magma Deep:** the lava lake and its causeway, the black glass of Glass Shore (with the ruined cart track), and the yellow sulfur crystals and vents of Brimstone Hall.
+  - **5 Burning Bedrock:** white-hot floor veins and ruby clusters, the **Core Vent**'s plume with its pink glow, and the Crucible.
+- **Layer blockers:** an obsidian slab that shatters (2), a slag dam that crumbles (3), an iron portcullis that lifts in a basalt arch (4), and a fallen basalt column that splits apart (5).
+- **Lava is scenery.** Every lava edge and cliff has a basalt curb with a glowing top and an invisible wall 20 studs tall; bridges and causeways have both on each side. Nothing damages.
+- **Heat:** 18 green cooling pools (the camp's and 2 to 4 per stage), so no walkable spot is more than 141 studs from one. A warm, dim colour mood (client) covers the tube and the cavern.
+- **Journal:**
+  - Zones follow the list above.
+  - Hidden area 1 is the obsidian altar chamber on the island (the Ember Heart, `4.hidden.1`).
+  - Hidden area 2 is the sealed forge, layer 3's pocket behind a cooled-lava wall.
+  - There is one note per stage; the duck is in the fireproof bucket.
+  - "Lava-rock hopping course": touching the catch grating ends a run.
+  - The marshmallow-stick egg is not built: its spot is `EasterEggSpot` by the small lava puddle off Cinder Hall.
+- **Pockets:** one per stage, through the side walls.
+- Built by `tools/studio/build_cave4_veins.luau` (terrain, every walkable part, curbs, lava and `Cave4.MagmaMarks`) and `build_cave4_world.luau` (Areas, the gates, the camp and props), then `build_exploration.luau` (`magmaContent`) and `place_nodes.luau` (both set to Cave 4 only). Per-layer rock counts are unchanged. `tools/studio/check_cave4_route.luau` is the self-check: the route, gates closed, lava, heat coverage and the layers.

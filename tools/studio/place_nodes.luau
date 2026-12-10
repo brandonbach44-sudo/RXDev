@@ -27,7 +27,9 @@
 -- the void find a lower deck and are skipped. Curbs and their invisible walls (Railings) are
 -- never rock. Parts named "LayerVolume" (attribute Layer) mark space that belongs to one layer
 -- only: no other layer's markers go in them. A "Hidden" box with Rocks = true (Cave 3's vault,
--- where the Echo Crystal is mined) is not kept clear.
+-- where the Echo Crystal is mined) is not kept clear. Cave 4 (the molten delta) is sampled like
+-- Cave 3, one band per stage; parts named "NoRock" (over lava, the hopping pit, the stairs) keep
+-- every marker out.
 -- Returns a per-layer summary: wall markers / floor markers (and pillars added).
 --
 -- ONLY limits the run to some caves; set _G.PLACE_NODES_LAYERS = { 2, 3 } before running to do
@@ -47,7 +49,7 @@ local MIN_WALL_POCKET = 14 -- a pocket opens 10 rocks
 local MIN_POCKET_SPAWNS = 12 -- fewer than this and a pocket keeps the markers it was built with
 local FRONT_CLEAR = 2.6 -- studs in front of a wall node that must be open
 local MAX_MARKERS = 360
-local ONLY = { [3] = true } -- nil: every cave
+local ONLY = { [4] = true } -- nil: every cave
 local LAYERS = _G.PLACE_NODES_LAYERS or { 1, 2, 3, 4, 5 }
 local PILLAR = Vector3.new(6, 14, 6)
 
@@ -168,6 +170,8 @@ local function keepouts(caveFolder)
 				table.insert(list, { pos = d.Position, r = 9 })
 			elseif d.Name == "ChallengeStart" or d.Name == "FinishPlatform" or d.Name == "Step" then
 				table.insert(list, { pos = d.Position, r = 6 })
+			elseif d.Name == "NoRock" then
+				table.insert(list, { box = d, margin = 0 }) -- Cave 4: over lava, the hop pit, the stairs
 			elseif d.Name == "FalseWall" then
 				table.insert(list, { pos = d.Position, r = 9 })
 			elseif d.Name == "JournalItem" or d.Name == "Chest" then
@@ -483,7 +487,7 @@ for c = 1, 12 do
 	if not caveFolder or (ONLY and not ONLY[c]) then
 		continue
 	end
-	local quarry = c <= 3 -- hand-built caves: several Area boxes per layer
+	local quarry = c <= 4 -- hand-built caves: several Area boxes per layer
 	local avoid = keepouts(caveFolder)
 	local color, material = wallLook(caveFolder)
 	local row = {}
@@ -497,6 +501,20 @@ for c = 1, 12 do
 		for _, v in caveFolder:GetDescendants() do
 			if v.Name == "LayerVolume" and v:IsA("BasePart") and v:GetAttribute("Layer") ~= l then
 				table.insert(layerAvoid, { box = v, margin = 0 })
+			end
+		end
+		-- Cave 4 (stages one under another along z): no marker in another layer's Area, so none
+		-- sits on a cliff's corner where two stages meet.
+		if c == 4 then
+			for m = 1, 5 do
+				local other = if m == 1 then caveFolder else caveFolder:FindFirstChild(`Layer{m}`)
+				if m ~= l and other then
+					for _, a in other:GetChildren() do
+						if a.Name == "Area" and a:IsA("BasePart") then
+							table.insert(layerAvoid, { box = a, margin = 0 })
+						end
+					end
+				end
 			end
 		end
 		if box and spawns then

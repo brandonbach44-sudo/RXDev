@@ -10,7 +10,7 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 | 1 Sunlit Quarry | `cave01-sunlit-quarry.md` | Built (as-built notes and lessons) |
 | 2 Mossy Tunnels | `cave02-mossy-tunnels.md` | Built (as-built notes at the end) |
 | 3 Crystal Caverns | `cave03-crystal-caverns.md` | Built (as-built notes at the end) |
-| 4 Magma Veins | `cave04-magma-veins.md` | Designed, not built |
+| 4 Magma Veins | `cave04-magma-veins.md` | Built (as-built notes at the end) |
 | 5 Frostbite Depths | `cave05-frostbite-depths.md` | Designed, not built |
 | 6 to 12 | not written yet | Follow the same shape when their turn comes |
 
@@ -18,7 +18,8 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 
 - **Each cave is its own place.** Its own shape, personality and layout; no two caves share a
   floor plan. Cave 1 is an open pit, Cave 2 is a root maze following a stream, Cave 3 is a
-  crystal cathedral stepping down around a sleeping giant.
+  crystal cathedral stepping down around a sleeping giant, Cave 4 is a dark molten delta of lava
+  veins stepping down five stages.
 - **Each cave has a unique entrance set piece.** Players still buy their way in at the gate
   (price and `gateTheme` from config), but the gate and the way in are different every time.
 - **Do not touch the game's numbers.** Prices, odds, rock health, node counts, rebirth and the
@@ -61,3 +62,18 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 - Studio cannot read triangle counts of meshes the account doesn't own; keep props simple.
 - A whole cave's nodes can exceed one Studio MCP call; run `place_nodes.luau` per layer with
   `_G.PLACE_NODES_LAYERS`.
+
+## Lessons from Cave 4 (apply to every cave)
+
+- Smooth terrain draws a flat floor about 2 studs above the voxel line its solid voxels stop at.
+  Carve on the 4-stud grid, but put parts, curbs, pools and marks on the real surface (raycast it).
+- Put every cliff or drop line on the 4-stud grid. Off the grid, a half-filled voxel leaves a lip
+  past the curb that a path can walk round a curb's end on. Let invisible walls reach a few studs
+  below the surface.
+- `MechanicService` tests a player's root (about 3 above the floor) against a tagged part's bounds
+  plus a small reach. Make tagged areas (cool pools and the like) tall invisible boxes, not thin
+  slabs.
+- With streaming on, gate pieces can arrive after their gate. `GateController` now handles that;
+  check every blocker opens for an owner after a fresh join.
+- Studio can drop the MCP connection mid-build (the session id changes; once, unsaved work was
+  lost). Save to Roblox as a checkpoint after each big step.

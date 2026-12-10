@@ -131,6 +131,25 @@ model, so it is not kept in ModelLibrary. The Chime Gate, the blockers, the brid
 the selenite wands, the light beams, the basin and the lights are built in place and are not kept
 in ModelLibrary either.
 
+## Cave 4 (Magma Veins) props
+
+Built from parts by `tools/studio/build_cave4_world.luau` (pools by `build_exploration.luau`) in the
+same low-poly look: Basalt, Metal, Glass and Neon, no textures. One copy of each is kept in
+ModelLibrary (attributes `Cave = 4`, `Source`).
+
+| Name | Folder | Creator | Asset ID | Notes |
+| --- | --- | --- | --- | --- |
+| BasaltColumn, CinderCone, SlagMound | Crystals & Rocks | part-built (Claude) | — | a hexagonal column of three rotated blocks; a stepped cone with a glowing tip; a dark mound with lava spots |
+| ObsidianShard, SulfurCluster, RubyCluster, SpinelCluster | Crystals & Rocks | part-built (Claude) | — | Glass shards and clusters in the cave's gem colours (Glass Shore, Brimstone Hall, Burning Bedrock, the Core Vent) |
+| Anvil, ColdFurnace, Bellows, FireproofBucket, FoundryCrucible | Tools & Machinery | part-built (Claude) | — | the Forge Ruins set (the warm anvil has a faint glow and light; the duck sits in the bucket) and the sealed forge's crucible of molten gold |
+| Minecart, BrokenTrack | Carts & Rails | part-built (Claude) | — | the cart at the altar island; a broken rail section from Glass Shore |
+| MagmaCore, VentPlume, SulfurVent, CoolPool | Water & Effects | part-built (Claude) | — | the Crucible's core on its pedestal; the Core Vent's plume and pink halo; a steaming sulfur vent; a cooling pool's water and rim (the tagged `CoolPool` box is not in the copy) |
+| PortcullisArch, ObsidianAltarChamber | Supports & Structures | part-built (Claude) | — | the layer 4 blocker's arch; the altar chamber's glass walls and dome, the altar and the Ember Heart source |
+| ForgeFrame | Misc | part-built (Claude) | — | an iron post of the burnt-out forge hall |
+
+The Slag Sluice, the blockers, the stairs, bridges, causeways, curbs, lava, falls, the tube's ribs,
+the hopping columns, signs and lights are built in place and are not kept in ModelLibrary.
+
 ## Images
 
 | Name | Asset ID | Used for |

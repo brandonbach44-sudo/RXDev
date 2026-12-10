@@ -295,3 +295,166 @@ folders, spawn points or pockets, and do not let `build_caves.luau` wipe Caves 1
   and the egg marker exist.
 - It is dark but readable on mobile; it plays on touch (hold to mine) and PC; no new console errors;
   the check loop passes.
+
+## As built (2026-12-09)
+
+### Where things are
+
+x runs east, z runs away from Cave 3. The design's "north" is −z (toward Cave 3) and its "south"
+is +z (toward Cave 5). Heights are walking surfaces.
+
+- **Caves 5 to 12 moved** as one block by **(22, −56, 376)** (`tools/studio/move_caves_5_12.luau`,
+  7,439 parts; `build_caves.luau` carries the same offset as `CAVE5_OFFSET` and now skips Caves 1
+  to 4). Cave 5's ramp top went from (−14, −279.8, 1014.5) to (8, −335.8, 1390.5), the end of
+  Cave 4's exit tunnel. Nothing else in Cave 5 changed.
+- **The tube:** Cave 3's exit tunnel carries on 20 wide on a part floor at −256 (level with Cave
+  3's `ExitFloor`) from z 876. Ribbed walls, cracks that brighten toward the gate, embers, a low
+  rumble. The **Slag Sluice** (`Cave4.Gate`, 21 × 22) stands at z 941 in the dam. Past it a ramp
+  rises 2 studs to the cavern.
+- **Stages,** x −168..184, ceilings about 60 up. Every cliff line is on the 4-stud voxel grid.
+
+  | Stage | z | Surface |
+  | --- | --- | --- |
+  | L1 Lava Falls | 944..1032 | −254 |
+  | L2 Ash Run | 1032..1100 | −274 |
+  | L3 Ember Tunnels | 1100..1172 | −294 |
+  | L4 Magma Deep | 1172..1244 | −314 |
+  | L5 Burning Bedrock | 1244..1352 (z 1244..1270 is the lava basin) | −334 |
+
+- **Veins:**
+  - The Mother Vein (x −2..16) pours from a notch over the dam and runs down L1.
+  - From L2 to L4 there are the West (x −98..−80), Middle (−2..16) and East (94..112) veins, falling
+    over every cliff into the next stage and finally into the L5 basin.
+  - L1 has the Altar Pool (x 40..184, z 962..1018) round the island (r 18 at (108, 990)).
+  - L4's middle vein widens into the Magma Deep lake (x −36..40, z 1182..1232) with two rock islets.
+  - L5 has the Core Vent (r 7 at (130, 1316)) with its plume and pink glow.
+  - Lava is Neon parts in trenches 4 deep with a CrackedLava bed; nothing damages.
+- **The Ridge Road:**
+  - Camp at (−50, 966), then the Forge Ruins.
+  - Stair 1 (x −60..−46), the L2 middle bridge, stair 2 (50..64), the L3 middle bridge, stair 3
+    (−76..−62), the Magma Deep iron causeway (z 1199..1213), and stair 4 (50..64) over the basin.
+  - The Crucible (a bowl r 40 at (8, 1312) with a rim of basalt teeth and the core on a pedestal),
+    then the exit tunnel (x 0..16) to Cave 5, frosting over as it goes.
+  - Stairs are 14 wide and 44 long. Each blocker stands at the head of its stair.
+- **Side trips:**
+  - The rail causeway (z 983..997, with track and a minecart) from the Forge Ruins over the Mother
+    Vein and the Altar Pool to the island.
+  - West and east bridges on L2 to L4 (14 wide).
+- **Blockers:** an obsidian slab that shatters (2), a slag dam that crumbles (3), an iron
+  portcullis in a basalt arch that lifts (4), and a fallen basalt column that splits and slides
+  apart (5).
+- **Secrets:**
+  - Hidden 1 is the obsidian altar chamber on the island: a ring of black glass walls with a dome,
+    the doorway facing south, the altar, the Ember Heart source and a chest. Discovering it grants
+    the Ember Heart as before.
+  - Hidden 2 is the sealed forge, L3's pocket room off the east wall at z 1135. Break the
+    cooled-lava wall to get in; it has a foundry crucible, a mould, an anvil and a chest.
+  - Notes:
+    1. On the warm anvil in the Forge Ruins.
+    2. By the Ash Run pool.
+    3. In the Slag Pits.
+    4. At the ruined cart track on Glass Shore.
+    5. At the start of the exit tunnel.
+  - The duck is in the fireproof bucket in the Forge Ruins.
+  - `EasterEggSpot` is at (−24, −274, 1043), by the small curbed lava puddle against the cliff off
+    Cinder Hall.
+  - The Journal's `layer` field says note 1 is on layer 2 and the challenge on layer 1. The places
+    follow this design file (notes 1 to 5 on layers 1 to 5; the challenge in Basalt Teeth on
+    layer 2), as Cave 3's did.
+- **Hopping course (L2, Basalt Teeth):**
+  - Six basalt columns over a lava pit (x 128..172, z 1044..1084), 2 to 3 studs apart.
+  - A catch grating 4 down (`ChallengeFail`) and a ramp back to the start.
+  - Rock spurs close the walk-round, so the finish nook is reached only across the columns.
+- **Pockets:** one per stage, through the side walls: L1 west, L2 west, L3 east (the sealed
+  forge), L4 east and L5 west.
+- **Cooling pools:**
+  - 18 in all: the camp's, plus 2 to 4 per stage.
+  - The tagged `CoolPool` is an invisible box 14 × 6 × 14, from 1 under the surface to 5 over it,
+    over a green `PoolWater` slab with steam and a light.
+  - It is a box because a slab is too thin: a standing character's root is 3 up, outside a thin
+    slab's reach of 3.
+- **Mood:** `MagmaCaveController` (client) eases to a dim warm ambient and a warm colour
+  correction inside the box between `Cave4`'s `MoodMin` and `MoodMax` attributes (the tube and the
+  delta), and eases back on leaving. No flashing.
+- **Built by:**
+  1. `tools/studio/build_cave4_veins.luau`: terrain, every walkable part, curbs, lava, `NoRock`
+     volumes and `Cave4.MagmaMarks`.
+  2. `build_cave4_world.luau`: Areas, gates, the camp, props and lights.
+  3. `build_exploration.luau` (`magmaContent`) and `place_nodes.luau`, both set to Cave 4 only.
+     `place_nodes` treats Cave 4 like Cave 3 (one Area band per stage), keeps markers out of
+     `NoRock` boxes and other layers' Areas, and runs per layer.
+- **Part counts:**
+
+  | Group | Parts |
+  | --- | --- |
+  | Structure (79 floors, 462 curbs and walls, 46 lava, 21 volumes) | 608 |
+  | Dressing (props and lights) | 615 |
+  | Gate pieces (all five gates) | 105 |
+  | Journal, Mechanics (pools), Camp, Marks | 143 |
+  | **Total without spawn markers** | **1,515** |
+  | Spawn markers | 819 |
+  | **Total** | **2,334** |
+
+  Cave 3 has 1,951 parts without its markers. Per-layer rock counts are unchanged; they come from
+  config.
+
+### Lessons (also in `docs/caves/README.md`)
+
+- **Smooth terrain draws a flat floor about 2 studs above the voxel line its solid voxels stop
+  at.** Carve on the grid, but place parts, curbs, pools and marks on the real surface (the builder
+  keeps both: `Y` for terrain, `W` for the surface). The first pass had every curb 2 studs low and
+  every cooling pool out of reach.
+- **Cliff and drop lines must be on the 4-stud grid.** Off it, a half-filled voxel leaves a
+  rounded lip past the curb line that the pathfinder (and a lucky player) can walk round a curb's
+  end on. Invisible walls also reach 4 studs below the surface, and curbs along a vein run 1.5
+  past the cliff.
+- `GateController` built each gate's piece list once, so with streaming on, pieces that arrived
+  later never opened. Layer 3's slag dam stood after it was bought. Gates now pick up pieces that
+  stream in late and set them to the gate's state.
+
+### Self-check (`tools/studio/check_cave4_route.luau`)
+
+The check uses an agent of radius 2 and height 5, with jumping allowed. Final run:
+
+- **Main route, every gate open:** every leg found a path:
+  - Cave 3's exit → tube → Slag Sluice → camp → Forge Ruins.
+  - Stairs 1–4 and the stage between each pair (the middle bridges, the Magma Deep causeway).
+  - L5 → Crucible → exit tunnel → Cave 5's gate → into Cave 5.
+- **Passage size:** no point on the main route is under 10 × 14. The narrowest are the stairs at
+  11.6 wide; the lowest headroom is 16 (the exit tunnel).
+- **Side trips:** all found a path:
+  - the rail causeway to the island and into the altar chamber;
+  - the east strip and the east land past the pool;
+  - the west ledge under the lava curtain;
+  - both ridges on L2, L3 and L4 by their bridges;
+  - Basalt Teeth, the hop start and across the columns to the finish (1 jump);
+  - the marshmallow ledge, Glass Shore, Brimstone Hall;
+  - Burning Bedrock west, the Core Vent and the east end;
+  - all five pocket rooms with their walls broken.
+- **One gate closed:** with only the Slag Sluice or one layer blocker shut, no path reached any of
+  three points past it (15 of 15 NoPath).
+- **Lava:**
+  - No path from any stage reaches any of the 19 lava pools (a waypoint in a pool's footprint
+    more than 1.5 below the surface counts as entering).
+  - Rays across every lava edge and every cliff, 1 to 19 studs up from walkable ground: 1,222
+    hit a curb wall or rock and 176 are where a bridge, causeway or stair carries on, with 0 gaps.
+  - All edge walls are at least 20 tall (24 including the 4 below the surface).
+- **Heat:**
+  - The 2,824 walkable sample points (a 6-stud grid over every stage, the stairs and the
+    pockets) are all within 150 studs of a pool; the farthest is 141, at L1's north-east corner.
+  - A character standing in each of the 18 pools is inside it as `MechanicService` tests.
+- **Areas:**
+  - Each layer has one band Area; layers 2 to 5 also have a Fast Travel Area at the stair's foot.
+  - Every spawn point is inside its own layer's Area, none is in another layer's Area or in a
+    `NoRock` box, and each layer has one pocket with 12 spawns.
+
+### Playtest
+
+- Every layer blocker (2 to 5) was bought at its stair head. All five gates opened for the owner,
+  both on purchase and on a fresh join.
+- Heat rose 0.13 in 12 s on L2 (the 90-second fill) and dropped to 0 after 3 s in a cooling pool.
+- The Crucible reads as cave 4, layer 5.
+- The test profile already owned Cave 4, so the Slag Sluice's buy animation was not seen live.
+  Its pieces were checked at their open pose.
+- No errors in the console. A `ContentId 203785492` warning comes from outside the repo; the id
+  is not set on any instance in the place.
