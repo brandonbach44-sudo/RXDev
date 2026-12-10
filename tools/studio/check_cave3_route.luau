@@ -1,436 +1,556 @@
 --!nocheck
--- Self-check for Cave 3, the crystal cathedral (docs/caves/README.md, How a cave is built;
--- docs/caves/cave03-crystal-caverns.md, Build order). Run in Studio's Edit data model (Studio
--- MCP execute_luau) after build_cave3_world.luau, build_exploration.luau and place_nodes.luau.
--- It changes nothing (gates and pocket walls are put back as they were).
+-- Self-check for Cave 3's caverns (docs/caves/cave03-crystal-caverns.md, "REWORK 2026-12-10",
+-- Self-check). Run in Studio's Edit data model after build_cave3_caverns.luau,
+-- build_cave3_world.luau, build_exploration.luau and place_nodes.luau. Changes nothing for good:
+-- gates and the vault door are opened and closed for the paths, then put back.
 --
---   1. Main route, every gate open: PathfindingService (agent radius 2, height 5, jumping
---      allowed) leg by leg from Cave 2's exit ledge across the Chime Gate bridge, round Echo
---      Hall to the stair, down every flight and layer to the Hum Chamber, out to Cave 4's gate
---      and into Cave 4. Along the main legs: passage width (rays to both sides at 2.5 and 6
---      studs up; the invisible edge walls count) and height against 10 x 14, ground under
---      every waypoint.
---   2. Closed gates: with one gate shut (the others open) no path may reach the far side:
---      the Chime Gate (ledge -> landing) and each layer blocker (layer k -> layer k + 1). A
---      path there would mean a fall, a bridge or a gap round the blocker.
---   3. Curbs: every Railings wall is at least 10 tall; rays out from every deck's inner edge
---      (every 2 degrees, at 1 to 19 studs up) must hit a curb wall, unless a walkway carries
---      on there (a floor under the point 4 studs out).
---   4. The King: nothing in KingStatue collides, is queryable or touchable, and every
---      walkable floor point (Structure.Floors, sampled every 2 studs; the throne floor inside
---      the fence is skipped) is at least 12 studs from every part of him.
---   5. Areas, spawn points and pockets: each layer's spawns inside that layer's Areas (or its
---      own stair flight), none in another layer's flight; one pocket per layer.
--- Returns a report.
+--   1. Main route, every blocker open: PathfindingService (radius 2, height 5, jumping on) from
+--      Cave 2's tunnel over the grown bridge through all five layers to the Hum Chamber and on
+--      into Cave 4's tube; then the side trips (Shard Bridge, Prism Chamber and vault, pockets,
+--      Violet Hollow, Singing Ledge, Halo Cave, the far ends).
+--   2. Passage size on the main route: width (rays left and right at 2.5 up, terrain and walls)
+--      at every waypoint, and headroom there (the better of the waypoint and the passage's
+--      centre: the path hugs inside corners under the ceiling's curve), against 10 x 14.
+--   3. Slopes on the main route: the rise of the floor 4 studs behind to 4 ahead along the
+--      path, at the passage's centre by every waypoint (max 25 degrees).
+--   4. One blocker closed (the Chime Gate or a layer blocker): no path from the layer above
+--      reaches any point on its layer or below. The vault door closed: no path into the vault.
+--   5. Holes: from every walkable sample (a 4-stud grid over each layer's Areas), 8 directions:
+--      where nothing stands within 5 studs and the floor under that point is more than 8 lower
+--      and on another layer, it is a hole (no floor at all under it means it is in rock).
+--   6. The King: none of his parts collide, take queries or touch; no path from the cavern's
+--      floor reaches any floor point within 1.5 studs of his body (the fence stands 2 out).
+--   7. Areas and rocks: every spawn point in its own layer's Area and in no other; each layer's
+--      pocket has 12; the vault holds rocks (the Echo Crystal's place).
+-- Returns a report with a SUMMARY line.
 
 local PathfindingService = game:GetService("PathfindingService")
 
-local Caves = workspace.World.Caves
-local cave3 = Caves.Cave3
-local MIN_W, MIN_H = 10, 14
-local KX, KZ = -14, 690
-local Y = { -130, -152, -174, -196, -218 }
-local R_IN = { 112, 96, 74, 54, 60 }
-local report = {}
+local cave3 = workspace.World.Caves.Cave3
+local marks = cave3.CaveMarks
+local out = {}
 local function say(s)
-	table.insert(report, s)
+	table.insert(out, s)
 end
 
-local function polar(r, deg, y)
-	local t = math.rad(deg)
-	return Vector3.new(KX + r * math.cos(t), y or 0, KZ + r * math.sin(t))
-end
+local geo = RaycastParams.new()
+geo.FilterType = Enum.RaycastFilterType.Include
+geo.FilterDescendantsInstances =
+	{ workspace.Terrain, cave3.Structure.Floors, workspace.World.Caves.Cave4.Structure.Floors }
+local solid = RaycastParams.new() -- terrain, floors, invisible walls, closed gates and doors
+solid.FilterType = Enum.RaycastFilterType.Include
 
--- Gates: every Gate part in Cave 3 and Cave 4, by key ("3:1" for the Chime Gate).
-local gates = {}
-for _, caveFolder in { Caves.Cave3, Caves.Cave4 } do
-	local cave = tonumber(string.match(caveFolder.Name, "%d+"))
-	for _, d in caveFolder:GetDescendants() do
-		if d:IsA("BasePart") and d.Name == "Gate" then
-			local layer = tonumber(string.match(d.Parent.Name, "^Layer(%d+)$")) or 1
-			gates[`{cave}:{layer}`] = d
-			d:SetAttribute("_CanCollide", d.CanCollide)
+local function mark(name, layer)
+	for _, m in marks:GetChildren() do
+		if m.Name == name and (not layer or m:GetAttribute("Layer") == layer) then
+			return m
 		end
+	end
+	error("no mark " .. name)
+end
+local function ground(x, z, y)
+	local r = workspace:Raycast(Vector3.new(x, y + 10, z), Vector3.new(0, -24, 0), geo)
+	return if r then Vector3.new(x, r.Position.Y, z) else nil
+end
+local function g(x, z, y)
+	return ground(x, z, y) or Vector3.new(x, y, z)
+end
+
+-- Gates: every collider, plus the vault door.
+local gates = {}
+for _, d in cave3:GetDescendants() do
+	if d.Name == "Gate" and d:IsA("BasePart") and d.Parent ~= marks then
+		local layer = tonumber(string.match(d.Parent.Name, "^Layer(%d)$")) or 1
+		gates[layer] = d
+	end
+end
+local vaultDoor = cave3.Dressing.Layer1:FindFirstChild("VaultDoor")
+local function setGates(closedLayer)
+	for layer, gp in gates do
+		gp.CanCollide = layer == closedLayer
+	end
+end
+local function refreshSolid()
+	local list = { workspace.Terrain, cave3.Structure, workspace.World.Caves.Cave4.Structure.Floors }
+	if vaultDoor.CanCollide then
+		table.insert(list, vaultDoor)
+	end
+	for _, gp in gates do
+		if gp.CanCollide then
+			table.insert(list, gp)
+		end
+	end
+	for _, d in cave3.Dressing.Layer1:GetChildren() do
+		if d.Name == "ShardTile" or d.Name == "ChallengeFail" then
+			table.insert(list, d)
+		end
+	end
+	solid.FilterDescendantsInstances = list
+end
+
+local AGENT = { AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, AgentCanClimb = false, WaypointSpacing = 4 }
+local function path(a, b)
+	local p = PathfindingService:CreatePath(AGENT)
+	local ok = pcall(function()
+		p:ComputeAsync(a + Vector3.new(0, 3, 0), b + Vector3.new(0, 3, 0))
+	end)
+	if not ok then
+		return "Error", {}
+	end
+	local status = p.Status.Name
+	local wps = if status == "Success" then p:GetWaypoints() else {}
+	if status == "Success" and #wps > 0 and (wps[#wps].Position - (b + Vector3.new(0, 3, 0))).Magnitude > 8 then
+		status = "Short"
+	end
+	return status, wps
+end
+
+---------------------------------------------------------------- the route points
+
+local GATE = {}
+for l = 2, 5 do
+	GATE[l] = mark("Gate", l)
+end
+local function before(l, d)
+	local m = GATE[l]
+	local p = m.Position - m.CFrame.LookVector * (d or 12)
+	return g(p.X, p.Z, m.Position.Y)
+end
+local function after(l, d)
+	local m = GATE[l]
+	local p = m.Position + m.CFrame.LookVector * (d or 12)
+	return g(p.X, p.Z, m.Position.Y)
+end
+
+local MAIN = {
+	{ "Cave 2's tunnel", g(-14, 524, -130) },
+	{ "the ledge", g(-14, 566, -130) },
+	{ "over the grown bridge", g(54, 566, -130) },
+	{ "Echo Hall south", g(118, 592, -129) },
+	{ "Echo Hall middle", g(150, 690, -128) },
+	{ "the camp", mark("Camp").Position + Vector3.new(0, 0, -6) },
+	{ "before blocker 2", before(2) },
+	{ "the Glass Narrows", after(2) },
+	{ "the Narrows' west end", g(-75, 826, -152) },
+	{ "the Chime Gallery", g(-190, 745, -155) },
+	{ "the gallery's south end", g(-177, 664, -162) },
+	{ "before blocker 3", before(3) },
+	{ "the shelf's west end", after(3, 16) },
+	{ "the Mirror Pool", g(-14, 600, -174) },
+	{ "the shelf's east end", g(60, 606, -174) },
+	{ "before blocker 4", before(4) },
+	{ "into Refraction Deep", after(4, 30) },
+	{ "Refraction Deep", g(158, 575, -196) },
+	{ "the Crystal Throat", g(128, 645, -203) },
+	{ "before blocker 5", before(5) },
+	{ "the Great Cavern's floor", after(5, 16) },
+	{ "in front of the throne", g(-10, 655, -218) },
+	{ "round the throne (east)", g(50, 726, -219) },
+	{ "the Hum Chamber", mark("HumChamber").Position },
+	{ "the exit tunnel", g(-55, 852, -240) },
+	{ "Cave 4's tube", g(-14, 874, -256) },
+	{ "into Cave 4", g(-14, 900, -256) },
+}
+local SIDE = {
+	{ "Echo Hall middle", "the Shard Bridge's far end", g(150, 690, -128), mark("ShardFinish").Position },
+	{ "Echo Hall middle", "the Prism Chamber", g(150, 722, -128), mark("PrismChamber").Position },
+	{ "the Prism Chamber", "the vault (door open)", mark("PrismChamber").Position, mark("Vault").Position, "vault" },
+	{ "the camp", "Echo Hall's north-west end", mark("Camp").Position, g(122, 810, -130) },
+	{ "the Chime Gallery", "the workshop", g(-190, 745, -155), mark("Workshop").Position },
+	{ "the Chime Gallery", "the gallery's north end", g(-190, 745, -155), g(-160, 805, -150) },
+	{ "the gallery's south end", "Violet Hollow", g(-177, 664, -162), mark("VioletHollow").Position },
+	{ "the Mirror Pool", "the Quartz Forest", g(-14, 600, -174), mark("QuartzForest").Position },
+	{ "the Mirror Pool", "the Singing Ledge", g(-14, 600, -174), mark("SingingLedge").Position },
+	{ "Refraction Deep", "the Halo Cave", g(158, 575, -196), mark("HaloCave").Position },
+	{ "Refraction Deep", "its south end", g(158, 575, -196), g(165, 540, -197) },
+	{ "the Great Cavern's floor", "its west side", g(60, 680, -218), g(-90, 690, -218) },
+	{ "the Great Cavern's floor", "round the throne (west)", g(-10, 655, -218), g(-70, 726, -219) },
+	{ "the Hum Chamber", "its west side", mark("HumChamber").Position, g(-36, 790, -228) },
+	{ "the Hum Chamber", "the west ramp", mark("HumChamber").Position, g(-70, 726, -219) },
+}
+-- Pocket rooms (their cracked walls are lifted for the path).
+for _, m in marks:GetChildren() do
+	if m.Name == "PocketRoom" then
+		local e = m:GetAttribute("Entry")
+		local d = m:GetAttribute("Dir")
+		table.insert(SIDE, {
+			`layer {m:GetAttribute("Layer")}`,
+			`pocket {m:GetAttribute("Layer")}`,
+			g(e.X - d.X * 12, e.Z - d.Z * 12, e.Y),
+			m.Position,
+			"pocket",
+		})
 	end
 end
 local pocketWalls = {}
-for _, d in cave3:GetDescendants() do
-	if d:IsA("BasePart") and d.Name == "Wall" and d:GetAttribute("Pocket") then
-		table.insert(pocketWalls, d)
-		d:SetAttribute("_CanCollide", d.CanCollide)
-		d.CanCollide = false
-	end
-end
-local function openAll(except)
-	for key, g in gates do
-		g.CanCollide = key == except
-	end
-end
-
-local params = RaycastParams.new()
-params.FilterType = Enum.RaycastFilterType.Exclude
-local excluded = {}
-for _, d in workspace.World:GetDescendants() do
-	if d:IsA("BasePart") and (d.Transparency >= 1 and d.Name ~= "EdgeWall" and d.Name ~= "ChimeBridgeDeck" or d.Name == "Gate" or d.Name == "Piece") then
-		table.insert(excluded, d)
-	end
-end
-params.FilterDescendantsInstances = excluded
-params.IgnoreWater = true
-
-local function ground(p)
-	local r = workspace:Raycast(p + Vector3.new(0, 3, 0), Vector3.new(0, -40, 0), params)
-	return r and r.Position
-end
-
-local function width(at, dir)
-	local right = dir:Cross(Vector3.yAxis)
-	if right.Magnitude < 0.1 then
-		return math.huge
-	end
-	right = right.Unit
-	local best = math.huge
-	for _, h in { 2.5, 6 } do
-		local o = at + Vector3.new(0, h, 0)
-		local a = workspace:Raycast(o, right * 40, params)
-		local b = workspace:Raycast(o, -right * 40, params)
-		best = math.min(best, (if a then (a.Position - o).Magnitude else 40) + (if b then (b.Position - o).Magnitude else 40))
-	end
-	return best
-end
-
-local function height(at)
-	local r = workspace:Raycast(at + Vector3.new(0, 0.5, 0), Vector3.new(0, 60, 0), params)
-	return if r then r.Position.Y - at.Y else 60
-end
-
-local narrow = {}
-local function path(from, to)
-	local p = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 4 })
-	local ok = pcall(function()
-		p:ComputeAsync(from + Vector3.new(0, 2.5, 0), to + Vector3.new(0, 2.5, 0))
-	end)
-	return ok and p.Status == Enum.PathStatus.Success, p
-end
-
-local function leg(name, from, to, main)
-	local ok, p = path(from, to)
-	if not ok then
-		say(`FAIL {name}: {p.Status.Name}`)
-		return false
-	end
-	local wps = p:GetWaypoints()
-	local length, jumps, minW, minH, floating = 0, 0, math.huge, math.huge, 0
-	for i, wp in wps do
-		if i > 1 then
-			length += (wp.Position - wps[i - 1].Position).Magnitude
+for l = 1, 5 do
+	local pf = cave3[`Layer{l}`]:FindFirstChild("Pockets")
+	for _, d in if pf then pf:GetDescendants() else {} do
+		if d:IsA("BasePart") and d.CanCollide then
+			table.insert(pocketWalls, d)
 		end
-		if wp.Action == Enum.PathWaypointAction.Jump then
-			jumps += 1
+	end
+end
+
+---------------------------------------------------------------- 1-3. the main route, sizes, slopes
+
+setGates(nil)
+vaultDoor.CanCollide = true
+refreshSolid()
+local fails, minW, minWAt, minH, minHAt, maxSlope, maxSlopeAt = 0, 1e9, "", 1e9, "", 0, ""
+for i = 1, #MAIN - 1 do
+	local a, b = MAIN[i], MAIN[i + 1]
+	local status, wps = path(a[2], b[2])
+	local nj = 0
+	for k, w in wps do
+		if w.Action == Enum.PathWaypointAction.Jump then
+			nj += 1
 		end
-		if main and i > 1 and i < #wps then
-			local dir = wps[i + 1].Position - wps[i - 1].Position
-			dir = Vector3.new(dir.X, 0, dir.Z)
-			local g = ground(wp.Position)
-			if not g or wp.Position.Y - g.Y > 4 then
-				floating += 1
-			elseif dir.Magnitude > 0.1 then
-				local w, h = width(g, dir.Unit), height(g)
-				minW, minH = math.min(minW, w), math.min(minH, h)
-				if w < MIN_W or h < MIN_H then
-					table.insert(narrow, string.format("%s: %.1f wide, %.1f high at %d,%d,%d", name, w, h, g.X, g.Y, g.Z))
+		local p = w.Position
+		local dn = workspace:Raycast(p + Vector3.new(0, 2, 0), Vector3.new(0, -8, 0), solid)
+		if dn then
+			local fy = dn.Position.Y
+			local nxt = wps[math.min(k + 1, #wps)].Position - wps[math.max(k - 1, 1)].Position
+			nxt = Vector3.new(nxt.X, 0, nxt.Z)
+			if nxt.Magnitude > 0.5 then
+				-- The passage across the waypoint: walls left and right at 2.5 up. Its height and
+				-- slope are read at its centre (the path hugs inside corners, under the ceiling's curve).
+				local u = nxt.Unit
+				local side = u:Cross(Vector3.yAxis)
+				local at = Vector3.new(p.X, fy + 2.5, p.Z)
+				local l = workspace:Raycast(at, side * 60, solid)
+				local r = workspace:Raycast(at, -side * 60, solid)
+				local ld, rd = l and l.Distance or 60, r and r.Distance or 60
+				local width = ld + rd
+				local here = `{a[1]} -> {b[1]} at {math.floor(p.X)}, {math.floor(fy)}, {math.floor(p.Z)}`
+				if width < minW then
+					minW, minWAt = width, here
+				end
+				local c = if l and r then at + side * (ld - rd) / 2 else at
+				local cf = workspace:Raycast(c + Vector3.new(0, 2, 0), Vector3.new(0, -12, 0), geo)
+				if cf then
+					local cy = cf.Position.Y
+					local up = workspace:Raycast(Vector3.new(c.X, cy + 0.5, c.Z), Vector3.new(0, 80, 0), solid)
+					local upHere = workspace:Raycast(Vector3.new(p.X, fy + 0.5, p.Z), Vector3.new(0, 80, 0), solid)
+					local h =
+						math.max(if up then up.Distance + 0.5 else 80, if upHere then upHere.Distance + 0.5 else 80)
+					if h < minH then
+						minH, minHAt = h, here
+					end
+					-- The slope: floor 4 studs behind and 4 ahead along the path (two 4-stud voxels;
+					-- shorter spans read single voxel steps), at the centre.
+					local r1 = workspace:Raycast(Vector3.new(c.X, cy + 5, c.Z) - u * 4, Vector3.new(0, -12, 0), geo)
+					local r2 = workspace:Raycast(Vector3.new(c.X, cy + 5, c.Z) + u * 4, Vector3.new(0, -12, 0), geo)
+					if r1 and r2 and w.Action ~= Enum.PathWaypointAction.Jump then
+						local ang = math.deg(math.atan(math.abs(r2.Position.Y - r1.Position.Y) / 8))
+						if ang > maxSlope then
+							maxSlope, maxSlopeAt = ang, here
+						end
+					end
 				end
 			end
 		end
 	end
-	say(string.format("ok   %s: %d waypoints, %d studs, %d jumps%s", name, #wps, length, jumps, if main
-		then string.format(", min width %.1f, min height %.1f, floating %d", minW, minH, floating)
-		else ""))
-	return true
+	if status ~= "Success" then
+		fails += 1
+	end
+	say(`route  {a[1]} -> {b[1]}: {status} ({#wps} waypoints{if nj > 0 then `, {nj} jumps` else ""})`)
+	task.wait()
 end
+say(string.format("size   narrowest %.1f (%s); lowest headroom %.1f (%s)", minW, minWAt, minH, minHAt))
+say(string.format("slope  steepest ground under the route %.1f degrees (%s)", maxSlope, maxSlopeAt))
 
----------------------------------------------------------------- 1. the main route, gates open
-
-local function stair(name, flight)
-	for _, m in cave3.CaveMarks:GetChildren() do
-		if m.Name == name and m:GetAttribute("Flight") == flight then
-			return m.Position
+local sideFails = 0
+for _, s in SIDE do
+	if s[5] == "vault" then
+		vaultDoor.CanCollide = false
+	elseif s[5] == "pocket" then
+		for _, w in pocketWalls do
+			w.CanCollide = false
 		end
 	end
-end
-local g4 = gates["4:1"]
-local beforeGate4 = g4.Position - g4.CFrame.LookVector * 6 - Vector3.new(0, g4.Size.Y / 2 - 1, 0)
-local afterGate4 = g4.Position + g4.CFrame.LookVector * 8 - Vector3.new(0, g4.Size.Y / 2 - 1, 0)
-local P = {
-	cave2Exit = Vector3.new(-23, -132, 504),
-	ledge = Vector3.new(-14, Y[1], 558),
-	landing = Vector3.new(-14, Y[1], 612),
-	camp = polar(124, 80, Y[1]),
-	t1top = polar(130, 330, Y[1]),
-	l2 = polar(120, 40, Y[2]),
-	t2top = polar(120, 60, Y[2]),
-	l3 = polar(110, 130, Y[3]),
-	t3top = polar(110, 150, Y[3]),
-	l4 = polar(110, 220, Y[4]),
-	t4top = polar(110, 240, Y[4]),
-	l5 = polar(110, 310, Y[5]),
-	humTop = polar(120, 335, Y[5]),
-	hum = Vector3.new(-14, -256, 700),
-	exitEnd = Vector3.new(-14, -256, 860),
-}
-openAll(nil)
-local main = {
-	{ "Cave 2 exit -> ledge", P.cave2Exit, P.ledge },
-	{ "ledge -> Chime Gate bridge -> landing", P.ledge, P.landing },
-	{ "landing -> east bridge -> Echo Hall camp", P.landing, P.camp },
-	{ "camp -> stair 1 top", P.camp, P.t1top },
-	{ "stair 1 -> layer 2", P.t1top, P.l2 },
-	{ "layer 2 -> stair 2 top", P.l2, P.t2top },
-	{ "stair 2 -> layer 3", P.t2top, P.l3 },
-	{ "layer 3 -> stair 3 top", P.l3, P.t3top },
-	{ "stair 3 -> layer 4", P.t3top, P.l4 },
-	{ "layer 4 -> stair 4 top", P.l4, P.t4top },
-	{ "stair 4 -> layer 5", P.t4top, P.l5 },
-	{ "layer 5 -> Hum access", P.l5, P.humTop },
-	{ "Hum access -> Hum Chamber", P.humTop, P.hum },
-	{ "Hum Chamber -> exit tunnel", P.hum, P.exitEnd },
-	{ "exit tunnel -> Cave 4 gate", P.exitEnd, beforeGate4 },
-	{ "Cave 4 gate -> into Cave 4", beforeGate4, afterGate4 },
-}
-say("1. Main route, every gate open")
-for _, l in main do
-	leg(l[1], l[2], l[3], true)
+	local status, wps = path(s[3], s[4])
+	vaultDoor.CanCollide = true
+	for _, w in pocketWalls do
+		w.CanCollide = true
+	end
+	if status ~= "Success" then
+		sideFails += 1
+	end
+	say(`side   {s[1]} -> {s[2]}: {status} ({#wps} waypoints)`)
 	task.wait()
 end
-local side = {
-	{ "landing -> west bridge -> Shard Bridge start", P.landing, polar(124, 180, Y[1]) },
-	{ "Shard Bridge -> shoulder platform", polar(124, 180, Y[1]), Vector3.new(-70, Y[1], 690) },
-	{ "Echo Hall -> Prism Chamber", P.camp, polar(150, 135, Y[1]) },
-	{ "layer 2 -> Glass Narrows -> Violet Hollow", P.l2, polar(160, 225, Y[2]) },
-	{ "layer 2 -> workshop", P.l2, polar(126, 100, Y[2]) },
-	{ "layer 3 -> basin terrace", P.l3, Vector3.new(-14, Y[3], 640) },
-	{ "layer 3 -> Singing Ledge", P.l3, Vector3.new(50, Y[3], 690) },
-	{ "layer 3 -> Quartz Forest", P.l3, polar(110, 200, Y[3]) },
-	{ "layer 4 -> Halo Cave", P.l4, polar(150, 10, Y[4]) },
-	{ "layer 4 -> Crystal Throat end", P.l4, polar(192, 45, Y[4]) },
-	{ "layer 5 -> Glass Root", P.l5, polar(100, 150, Y[5]) },
+
+---------------------------------------------------------------- 4. one blocker closed
+
+-- From the layer above each gate to points on its layer and every layer below.
+local BELOW = {
+	[1] = { MAIN[3][2], MAIN[5][2], MAIN[10][2], MAIN[14][2], MAIN[18][2], MAIN[22][2] },
+	[2] = { MAIN[8][2], MAIN[10][2], MAIN[14][2], MAIN[18][2], MAIN[22][2] },
+	[3] = { MAIN[13][2], MAIN[14][2], MAIN[18][2], MAIN[22][2] },
+	[4] = { MAIN[17][2], MAIN[18][2], MAIN[22][2] },
+	[5] = { MAIN[21][2], MAIN[22][2], MAIN[24][2] },
 }
-for _, m in cave3.CaveMarks:GetChildren() do
-	if m.Name == "PocketRoom" then
-		local l = m:GetAttribute("Layer")
-		local from = ({ P.camp, P.l2, P.l3, P.l4, P.l5 })[l]
-		table.insert(side, { `layer {l} -> pocket room`, from, m.Position })
-	end
-end
-for _, l in side do
-	leg(l[1], l[2], l[3], false)
-	task.wait()
-end
-say(`{#narrow} spots under 10 x 14:`)
-for i = 1, math.min(#narrow, 25) do
-	say("  " .. narrow[i])
-end
-
----------------------------------------------------------------- 2. each gate closed
-
-say("2. One gate closed: no way past it")
-local closed = {
-	{ "3:1", "Chime Gate: ledge -> landing", P.ledge, P.landing },
-	{ "3:2", "layer 2 blocker: Echo Hall -> layer 2", P.camp, P.l2 },
-	{ "3:3", "layer 3 blocker: layer 2 -> layer 3", P.l2, P.l3 },
-	{ "3:4", "layer 4 blocker: layer 3 -> layer 4", P.l3, P.l4 },
-	{ "3:5", "layer 5 blocker: layer 4 -> layer 5", P.l4, P.l5 },
-}
-for _, c in closed do
-	openAll(c[1])
-	local ok, p = path(c[3], c[4])
-	if ok then
-		local wps = p:GetWaypoints()
-		local lowest = math.huge
-		for _, wp in wps do
-			lowest = math.min(lowest, wp.Position.Y)
-		end
-		say(`LEAK {c[2]}: a path of {#wps} waypoints (lowest y {math.floor(lowest)})`)
-	else
-		say(`ok   {c[2]}: no path ({p.Status.Name})`)
-	end
-	-- And no lower point of any kind: from the upper side to every deck below.
-	task.wait()
-end
-openAll(nil)
-
----------------------------------------------------------------- 3. curbs
-
-say("3. Curbs and edge walls")
-local railings = cave3.Structure.Railings
-local short = 0
-for _, w in railings:GetChildren() do
-	if w.Name == "EdgeWall" and w.Size.Y < 10 then
-		short += 1
-	end
-end
-say(`edge walls under 10 studs tall: {short} (of {#railings:GetChildren() // 2})`)
-local wallOnly = RaycastParams.new()
-wallOnly.FilterType = Enum.RaycastFilterType.Include
-wallOnly.FilterDescendantsInstances = { railings }
-local floorOnly = RaycastParams.new()
-floorOnly.FilterType = Enum.RaycastFilterType.Include
-floorOnly.FilterDescendantsInstances = { cave3.Structure.Floors, cave3.Structure.Railings }
-local gaps, openings = {}, 0
+local FROM = { [1] = MAIN[2][2], [2] = MAIN[6][2], [3] = MAIN[11][2], [4] = MAIN[15][2], [5] = MAIN[19][2] }
+local leaks = 0
 for l = 1, 5 do
-	for deg = 0, 359, 2 do
-		if l == 1 and deg > 246 and deg < 294 then
-			continue -- the horseshoe's open south
+	setGates(l)
+	refreshSolid()
+	local res = {}
+	for _, p in BELOW[l] do
+		local status = path(FROM[l], p)
+		if status == "Success" then
+			leaks += 1
 		end
-		local inward = (Vector3.new(KX, 0, KZ) - polar(1, deg)).Unit
-		local from = polar(R_IN[l] + 4, deg, Y[l])
-		local below = workspace:Raycast(from + Vector3.new(0, 1, 0), Vector3.new(0, -3, 0), floorOnly)
-		if not below then
-			continue -- no deck here (should not happen)
-		end
-		local allHit = true
-		for h = 1, 19, 3 do
-			local r = workspace:Raycast(from + Vector3.new(0, h, 0), inward * 8, wallOnly)
-			if not r then
-				allHit = false
-			end
-		end
-		if not allHit then
-			-- A walkway carries on? Then there must be floor 4 studs past the edge.
-			local f
-			for _, back in { 3, 4.5, 6 } do
-				local beyond = polar(R_IN[l] - back, deg, Y[l])
-				f = f or workspace:Raycast(beyond + Vector3.new(0, 1, 0), Vector3.new(0, -3, 0), floorOnly)
-			end
-			if f then
-				openings += 1
-			else
-				table.insert(gaps, `L{l} at {deg} deg`)
-			end
-		end
+		table.insert(res, status)
+		task.wait()
 	end
+	say(`closed {if l == 1 then "the Chime Gate" else `blocker {l}`}: {table.concat(res, ", ")}`)
 end
--- The horseshoe's two ends.
-for _, deg in { 292, 248 } do
-	local along = if deg == 292 then -1 else 1
-	for r = R_IN[1] + 2, 140, 4 do
-		local at = polar(r, deg + along * -2, Y[1])
-		local t = math.rad(deg)
-		local tangent = Vector3.new(-math.sin(t), 0, math.cos(t)) * along
-		for h = 1, 19, 6 do
-			if not workspace:Raycast(at + Vector3.new(0, h, 0), tangent * 10, wallOnly) then
-				table.insert(gaps, `L1 horseshoe end {deg} at r {r} h {h}`)
-			end
-		end
+setGates(nil)
+vaultDoor.CanCollide = true
+refreshSolid()
+do
+	local status = path(mark("PrismChamber").Position, mark("Vault").Position)
+	if status == "Success" then
+		leaks += 1
 	end
-end
-say(`ring edges: {openings} sample points where a bridge or platform carries on, {#gaps} gaps`)
-for i = 1, math.min(#gaps, 20) do
-	say("  gap: " .. gaps[i])
+	say(`closed the vault door: {status}`)
 end
 
----------------------------------------------------------------- 4. the King
+---------------------------------------------------------------- 5. holes and layers
 
-say("4. The King")
-local king = cave3:FindFirstChild("KingStatue")
-local solid = 0
-local kingParts = {}
-for _, p in king:GetDescendants() do
-	if p:IsA("BasePart") then
-		table.insert(kingParts, p)
-		if p.CanCollide or p.CanQuery or p.CanTouch then
-			solid += 1
+local AREAS = {}
+for l = 1, 5 do
+	AREAS[l] = {}
+	for _, a in (if l == 1 then cave3 else cave3[`Layer{l}`]):GetChildren() do
+		if a.Name == "Area" and a:IsA("BasePart") and not a:GetAttribute("FastTravel") then
+			table.insert(AREAS[l], a)
 		end
 	end
 end
-say(`KingStatue: {#kingParts} parts, {solid} collide/query/touch, pivot {tostring(king:GetPivot().Position)}, size {tostring(king:GetExtentsSize())}`)
-local function distToPart(p, at)
-	local lp = p.CFrame:PointToObjectSpace(at)
-	local h = p.Size / 2
-	local d = Vector3.new(math.max(math.abs(lp.X) - h.X, 0), math.max(math.abs(lp.Y) - h.Y, 0), math.max(math.abs(lp.Z) - h.Z, 0))
-	return d.Magnitude
+local function inside(box, p, margin)
+	local q = box.CFrame:PointToObjectSpace(p)
+	local s = box.Size / 2 + Vector3.one * (margin or 0)
+	return math.abs(q.X) <= s.X and math.abs(q.Y) <= s.Y and math.abs(q.Z) <= s.Z
 end
-local nearest, nearestAt, nearestPart = math.huge, nil, nil
-local kingCentre = king:GetPivot().Position
-for _, f in cave3.Structure.Floors:GetChildren() do
-	if f.Name == "ThroneFloor" or (f.Position - kingCentre).Magnitude > 160 then
-		continue
-	end
-	local top = f.CFrame * CFrame.new(0, f.Size.Y / 2, 0)
-	for x = -f.Size.X / 2, f.Size.X / 2, 2 do
-		for z = -f.Size.Z / 2, f.Size.Z / 2, 2 do
-			local at = (top * CFrame.new(x, 0, z)).Position
-			if Vector3.new(at.X - KX, 0, at.Z - KZ).Magnitude > 75 then
-				continue -- far out on the rings
+local function layerAt(p)
+	for l = 1, 5 do
+		for _, a in AREAS[l] do
+			if inside(a, p) then
+				return l
 			end
-			for _, kp in kingParts do
-				local d = distToPart(kp, at)
-				if d < nearest then
-					nearest, nearestAt, nearestPart = d, at, kp.Name
+		end
+	end
+	return nil
+end
+-- A ray that starts inside terrain does not see it: read the voxel instead.
+local function inRock(p)
+	local c = Vector3.new(math.floor(p.X / 4) * 4, math.floor(p.Y / 4) * 4, math.floor(p.Z / 4) * 4)
+	local _, occ = workspace.Terrain:ReadVoxels(Region3.new(c, c + Vector3.new(4, 4, 4)), 4)
+	return occ[1][1][1] > 0.5
+end
+-- A sample standing inside an invisible wall (walls overlap a floor's edge by a stud or two).
+local function inWall(p)
+	for _, w in cave3.Structure.Railings:GetChildren() do
+		local o = w.CFrame:PointToObjectSpace(p)
+		if math.abs(o.X) <= w.Size.X / 2 and math.abs(o.Y) <= w.Size.Y / 2 and math.abs(o.Z) <= w.Size.Z / 2 then
+			return true
+		end
+	end
+	return false
+end
+local holes, samples, holeAt, wrongLayer, wrongAt = 0, 0, {}, 0, {}
+local DIRS = {}
+for k = 0, 7 do
+	local a = k * math.pi / 4
+	table.insert(DIRS, Vector3.new(math.cos(a), 0, math.sin(a)))
+end
+local walkable = {}
+for l = 1, 5 do
+	for _, a in AREAS[l] do
+		local lo, hi = a.Position - a.Size / 2, a.Position + a.Size / 2
+		for x = lo.X + 2, hi.X - 2, 4 do
+			for z = lo.Z + 2, hi.Z - 2, 4 do
+				local y = hi.Y
+				while y > lo.Y do
+					local r = workspace:Raycast(Vector3.new(x, y, z), Vector3.new(0, -(y - lo.Y), 0), geo)
+					if not r then
+						break
+					end
+					local f = r.Position
+					local open = not workspace:Raycast(f + Vector3.new(0, 0.3, 0), Vector3.new(0, 5, 0), solid)
+					if open and r.Normal.Y > 0.6 and inside(a, f + Vector3.new(0, 2, 0)) then
+						samples += 1
+						table.insert(walkable, f)
+						local at = layerAt(f + Vector3.new(0, 3, 0))
+						if at ~= l then
+							wrongLayer += 1
+							if #wrongAt < 6 then
+								table.insert(
+									wrongAt,
+									`{math.floor(f.X)}, {math.floor(f.Y)}, {math.floor(f.Z)} (L{l} in {at or "none"})`
+								)
+							end
+						end
+						for _, d in DIRS do
+							local q = f + Vector3.new(0, 2, 0)
+							if not workspace:Raycast(q, d * 5, solid) then
+								local land = workspace:Raycast(q + d * 5, Vector3.new(0, -300, 0), solid)
+								local drop = if land then f.Y - land.Position.Y else 1e9
+								-- No floor at all under a point in the cave means the point is in rock.
+								if
+									land
+									and drop > 8
+									and not inRock(q + d * 5)
+									and not inWall(q)
+									and layerAt(land.Position + Vector3.new(0, 3, 0)) ~= l
+								then
+									holes += 1
+									if #holeAt < 8 then
+										table.insert(
+											holeAt,
+											`{math.floor(f.X)}, {math.floor(f.Y)}, {math.floor(f.Z)} toward {math.floor(
+												d.X * 10
+											) / 10}, {math.floor(d.Z * 10) / 10}`
+										)
+									end
+									break
+								end
+							end
+						end
+					end
+					y = f.Y - 6
+				end
+			end
+			task.wait()
+		end
+	end
+end
+say(
+	`holes  {samples} walkable samples, {holes} beside a drop to another layer with no wall{if #holeAt > 0
+		then ": " .. table.concat(holeAt, "; ")
+		else ""}`
+)
+say(
+	`layers {wrongLayer} walkable samples outside their own layer's Area{if #wrongAt > 0
+		then ": " .. table.concat(wrongAt, "; ")
+		else ""}`
+)
+
+---------------------------------------------------------------- 6. the King
+
+local kingReach = 0
+do
+	local king = cave3.KingStatue
+	local bad = 0
+	for _, p in king:GetDescendants() do
+		if p:IsA("BasePart") and (p.CanCollide or p.CanQuery or p.CanTouch) then
+			bad += 1
+		end
+	end
+	-- Floor points within 4 studs of his body: can anyone walk there from the cavern's floor?
+	local near = {}
+	for _, f in walkable do
+		local q = f + Vector3.new(0, 2.5, 0)
+		for _, p in king:GetDescendants() do
+			if p:IsA("BasePart") then
+				local o = p.CFrame:PointToObjectSpace(q)
+				if (o - o:Max(-p.Size / 2):Min(p.Size / 2)).Magnitude < 1.5 then
+					table.insert(near, f)
+					break
 				end
 			end
 		end
 	end
-	task.wait()
-end
-say(string.format("nearest walkable point to the King: %.1f studs (%s, at %d,%d,%d)", nearest, nearestPart or "?", nearestAt and nearestAt.X or 0, nearestAt and nearestAt.Y or 0, nearestAt and nearestAt.Z or 0))
-
----------------------------------------------------------------- 5. Areas, spawns, pockets
-
-say("5. Areas, spawn points, pockets")
-local function inside(a, p, m)
-	local lp = a.CFrame:PointToObjectSpace(p)
-	local h = a.Size / 2 + Vector3.one * (m or 0)
-	return math.abs(lp.X) <= h.X and math.abs(lp.Y) <= h.Y and math.abs(lp.Z) <= h.Z
-end
-local vols = cave3.Structure.Volumes:GetChildren()
-for l = 1, 5 do
-	local holder = if l == 1 then cave3 else cave3[`Layer{l}`]
-	local areas, fast = 0, 0
-	for _, a in holder:GetChildren() do
-		if a.Name == "Area" then
-			areas += 1
-			if a:GetAttribute("FastTravel") then
-				fast += 1
-			end
+	local reach, tried = 0, 0
+	local step = math.max(1, math.floor(#near / 24))
+	for n = 1, #near, step do
+		tried += 1
+		if path(MAIN[21][2], near[n]) == "Success" then
+			reach += 1
 		end
+		task.wait()
 	end
+	kingReach = reach
+	say(
+		`king   {bad} parts collide, query or touch; {#near} floor points within 1.5 of his body, {tried} tried, {reach} reachable from the cavern floor`
+	)
+end
+
+---------------------------------------------------------------- 7. Areas and rocks
+
+local spawnBad, spawnOther, counts = 0, 0, {}
+local vaultBox
+for _, h in cave3.Journal:GetChildren() do
+	if h.Name == "Hidden" and h:GetAttribute("Discovery") == "3.hidden.1" then
+		vaultBox = h
+	end
+end
+local inVault = 0
+for l = 1, 5 do
 	local spawns = cave3[`Layer{l}`].NodeSpawns:GetChildren()
-	local stray, foreign = 0, 0
+	counts[l] = #spawns
 	for _, s in spawns do
-		local ok = false
-		for _, a in holder:GetChildren() do
-			if a.Name == "Area" and inside(a, s.Position, 2) then
-				ok = true
+		local own = false
+		for _, a in AREAS[l] do
+			if inside(a, s.Position, 1) then
+				own = true
 			end
 		end
-		for _, v in vols do
-			if inside(v, s.Position) then
-				if v:GetAttribute("Layer") == l then
-					ok = true
-				else
-					foreign += 1
+		if vaultBox and inside(vaultBox, s.Position) then
+			own = true
+			inVault += 1
+		end
+		if not own then
+			spawnBad += 1
+		end
+		for m = 1, 5 do
+			if m ~= l then
+				for _, a in AREAS[m] do
+					if inside(a, s.Position) then
+						spawnOther += 1
+					end
 				end
 			end
 		end
-		if not ok then
-			stray += 1
+	end
+end
+local pocketCounts = {}
+for l = 1, 5 do
+	local n = 0
+	local pf = cave3[`Layer{l}`]:FindFirstChild("Pockets")
+	for _, d in if pf then pf:GetDescendants() else {} do
+		if d.Parent and d.Parent.Name == "NodeSpawns" then
+			n += 1
 		end
 	end
-	local pockets = cave3[`Layer{l}`]:FindFirstChild("Pockets")
-	local pocketSpawns = 0
-	for _, p in pockets and pockets:GetChildren() or {} do
-		pocketSpawns += #p.NodeSpawns:GetChildren()
-	end
-	say(`L{l}: {areas} Areas ({fast} Fast Travel), {#spawns} spawn points, {stray} outside the layer, {foreign} in another layer's flight, {pockets and #pockets:GetChildren() or 0} pocket ({pocketSpawns} spawns)`)
+	table.insert(pocketCounts, `L{l} {n}`)
 end
+say(
+	`spawns per layer {table.concat(counts, " / ")}; {spawnBad} outside their own layer's Area, {spawnOther} in another layer's; {inVault} in the vault`
+)
+say(`pockets {table.concat(pocketCounts, ", ")}`)
 
-for _, g in gates do
-	g.CanCollide = g:GetAttribute("_CanCollide")
-	g:SetAttribute("_CanCollide", nil)
+for _, gp in gates do
+	gp.CanCollide = true
 end
-for _, w in pocketWalls do
-	w.CanCollide = w:GetAttribute("_CanCollide")
-	w:SetAttribute("_CanCollide", nil)
-end
-return table.concat(report, "\n")
+vaultDoor.CanCollide = true
+
+say(
+	string.format(
+		"SUMMARY main-route failures %d, side-trip failures %d, gate/door leaks %d, king reachable %d, holes %d, samples in the wrong layer %d, spawns misplaced %d/%d, narrowest %.1f, lowest %.1f, steepest %.1f",
+		fails,
+		sideFails,
+		leaks,
+		kingReach,
+		holes,
+		wrongLayer,
+		spawnBad,
+		spawnOther,
+		minW,
+		minH,
+		maxSlope
+	)
+)
+return table.concat(out, "\n")

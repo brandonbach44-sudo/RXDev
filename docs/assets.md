@@ -113,23 +113,27 @@ ModelLibrary.
 
 ## Cave 3 (Crystal Caverns) props
 
-Built from parts by `tools/studio/build_cave3_world.luau` in the same low-poly look: faceted Glass
-and Neon crystals, no textures. One copy of each is kept in ModelLibrary (attributes `Cave = 3`,
-`Source`).
+Built from parts by `tools/studio/build_cave3_world.luau` (2026-12-10 rework) in the same low-poly
+look: faceted Glass and Neon crystals on rock, no textures. Every crystal comes from one
+`crystalCluster` function (3 to 9 tapered spires round a base, leaning out, each a different
+height, tilt and shade; small spires are one part, larger ones get a pointed tip), so the props are
+generated in place rather than copied from ModelLibrary.
 
 | Name | Folder | Creator | Asset ID | Notes |
 | --- | --- | --- | --- | --- |
-| QuartzSpire, FluoriteCrystal, CrystalRoot, GarnetSeam | Crystals & Rocks | part-built (Claude) | — | a glass shaft and a neon tip; the colours follow the cave's gems |
+| CrystalCluster | Crystals & Rocks | part-built (Claude) | — | the one crystal function: wall and ceiling clusters, wands, spires, the throne rim's crystals, the duck's crystal |
+| Stalactite, Stalagmite | Crystals & Rocks | part-built (Claude) | — | tapered stacked wedges, random height and lean, on every cavern roof and floor edge |
 | SingingCrystal | Crystals & Rocks | part-built (Claude) | — | one of the five in the Prism Chamber; attributes `Order` and `Pitch` |
-| CrystalChime | Crystals & Rocks | part-built (Claude) | — | a hanging glass chime on a cord; rings as players pass (`CrystalChime` tag) |
-| GeodeHeart, PrismJewel, LapisPlate, MirrorPlate | Crystals & Rocks | part-built (Claude) | — | the geode shell with its pulsing glow; the crown's prism on its pedestal; gold-flecked armour plates; the Glass Narrows mirrors (these collide) |
-| GemCutterWorkshop | Tools & Machinery | part-built (Claude) | — | a cutting wheel on a stand, benches, a crate and a lantern |
+| CrystalChime | Crystals & Rocks | part-built (Claude) | — | a hanging glass chime on a cord in the Chime Gallery; rings as players pass (`CrystalChime` tag) |
+| PrismJewel, PrismBeam, MirrorPlate, CrystalColumn, CrystalRoot, GarnetSeam, Flowstone | Crystals & Rocks | part-built (Claude) | — | the Prism Chamber's hanging prism and its beams; the Glass Narrows' mirror crystals; Refraction Deep's leaning columns; the throne's roots and the bedrock's red seams; the Chime Gallery's glassy flowstone |
+| GeodeHeart, GeodeGlow | Crystals & Rocks | part-built (Claude) | — | the split-open geode's crystal lining and glow |
+| Workshop (CuttingWheel, Bench, Lantern, Crate), TinyPick | Tools & Machinery | part-built (Claude) | — | the gem cutter's wheel, bench and lantern on a flowstone terrace; a dwarf pickaxe half-swallowed by crystal (scale cue) |
 | DuckCrystal, WebPatch | Misc | part-built (Claude) | — | the crystal the Journal duck is frozen in; the Crystal Throat's pale web patches |
 
 The Sleeping King (`Cave3.KingStatue`, 62 parts) is a placeholder that will be replaced by a custom
-model, so it is not kept in ModelLibrary. The Chime Gate, the blockers, the bridges, the curbs,
-the selenite wands, the light beams, the basin and the lights are built in place and are not kept
-in ModelLibrary either.
+model, so it is not kept in ModelLibrary. The Chime Gate and its grown bridge, the blockers, the
+Shard Bridge, the Mirror Pool and the lights are built in place and are not kept in ModelLibrary
+either.
 
 ## Cave 4 (Magma Veins) props
 

@@ -3,7 +3,8 @@
 -- offset so the rebuilt Cave 3 (docs/caves/cave03-crystal-caverns.md) has room: a dome about
 -- 280 studs across inside a rock mass about 430 across, and a Hum Chamber 126 studs under
 -- Cave 2's exit ledge. Run once in Studio's Edit data model (Studio MCP execute_luau), before
--- build_cave3_cathedral.luau.
+-- build_cave3_cathedral.luau (since replaced by build_cave3_caverns.luau, which needed no
+-- further offset).
 --
 -- Everything in workspace.World.Caves.Cave4..Cave12 is part-built (no terrain, no models, no
 -- position attributes; checked before the move), so every BasePart's CFrame moves by OFFSET,

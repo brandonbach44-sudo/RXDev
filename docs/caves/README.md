@@ -9,7 +9,7 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 | --- | --- | --- |
 | 1 Sunlit Quarry | `cave01-sunlit-quarry.md` | Built (as-built notes and lessons) |
 | 2 Mossy Tunnels | `cave02-mossy-tunnels.md` | Built (as-built notes at the end) |
-| 3 Crystal Caverns | `cave03-crystal-caverns.md` | Built once; **being redesigned** (read its "REWORK" section first): felt like a building |
+| 3 Crystal Caverns | `cave03-crystal-caverns.md` | Built (2026-12-10 rework: a chain of natural caverns; as-built notes at the end) |
 | 4 Magma Veins | `cave04-magma-veins.md` | Built; will be reworked after Cave 3 (feels boxy) |
 | 5 Frostbite Depths | `cave05-frostbite-depths.md` | Designed, **needs redesign** before building (the plan was a rectangle) |
 | 6 to 12 | not written yet | Follow the same shape when their turn comes |
@@ -23,7 +23,7 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 
 - **Each cave is its own place.** Its own shape, personality and layout; no two caves share a
   floor plan. Cave 1 is an open pit, Cave 2 is a root maze following a stream, Cave 3 is a
-  crystal cathedral stepping down around a sleeping giant, Cave 4 is a dark molten delta of lava
+  chain of crystal caverns round a sleeping king, Cave 4 is a dark molten delta of lava
   veins stepping down five stages.
 - **Each cave has a unique entrance set piece.** Players still buy their way in at the gate
   (price and `gateTheme` from config), but the gate and the way in are different every time.

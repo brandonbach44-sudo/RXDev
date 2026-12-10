@@ -200,29 +200,29 @@ Caves are being rebuilt one at a time, starting with Cave 1. Odds, rock counts, 
 - **Props** are built from parts in the low-poly style (docs/assets.md): roots, ferns, mushrooms (one talking), fungus, boulders, root-eaten supports, lanterns, a broken cart, bridges, lily pads, frogs and the Appraiser's stall.
 - Built by `tools/studio/build_cave2_tunnels.luau` (terrain and `Cave2.CaveMarks`) and `build_cave2_world.luau` (Areas, gates, camp, props), then `build_exploration.luau` (`mossContent`) and `place_nodes.luau` (both set to Cave 2 only). Rocks: 60–180 wall spawns per layer, about 10% floor, and 12 in each pocket; per-layer rock counts are unchanged. `tools/studio/check_cave2_route.luau` is the pathfinding and passage-size self-check.
 
-### Cave 3: Crystal Caverns, the crystal cathedral
+### Cave 3: Crystal Caverns, the sleeping king's caverns
 
-- **Shape:** a sealed dome about 280 studs across, centred on (−14, 690). In the middle a 100-stud **Sleeping Dwarf King** sits on his throne (a blocky placeholder model, `KingStatue`, to be replaced by a custom model), head bowed toward the entrance. Five ring galleries step down around him, 22 studs apart: Echo Hall (−130), Chime Gallery (−152), Mirror Pool (−174), Refraction Deep (−196) and Prism Bedrock (−218). Each ring reaches from the dome wall in toward him (inner radius 112, 96, 74, 54, 60), and the void between is open, so you always see up and down.
-- **The King is scenery.** The statue collides with nothing. Everything players walk on (rings, bridges, the lap basin terrace, the balcony at his hands) is a separate structure part, so the model can be swapped by its pivot.
-- **Entrance, the Chime Gate:** Cave 2's exit tunnel turns pale, then quartz-threaded and glittering, and the light shifts from green to violet. It opens on a ledge level with the King's brow. Across the gap a wall of seven tuned crystals carries the "CRYSTAL CAVERNS" sign. Bought, the crystals ring a rising scale and rise away, and a glass bridge grows row by row to Echo Hall's landing in front of his face.
-- **Main route:** a spiral stair cut into the dome wall, four flights of about 70° each (one per layer), with each layer's blocker at the top of its flight. Under the throne, the Hum access flight drops to the **Hum Chamber** (−256, about 64 across). From there a warm, red-lit tunnel runs north to Cave 4's gate.
-- **Layers:**
-  - **1 Echo Hall:** a horseshoe gallery with selenite wands and the camp at the far (north) end. The **Shard Bridge** (glass tiles, some glowing) runs west to a platform at his shoulder. The **Prism Chamber** in the north-west wall holds the prism jewel, its beams and five singing crystals; played in order they open the vault behind it.
-  - **2 Chime Gallery:** chimes that ring as you pass, and the gem cutter's workshop. The **Glass Narrows** is lined with mirror plates. In **Violet Hollow** (fluorite and iolite), a glinting seam leads to the geode heart.
-  - **3 Mirror Pool:** a terrace in his lap holds the scrying basin. The **Quartz Forest** has spires and the frozen duck. The **Singing Ledge** is a balcony near his hands, where the pickaxe's prism head glints.
-  - **4 Refraction Deep:** light beams tint the room as you walk through them. Lapis plates line the walls. The **Halo Cave** rings a rock pillar, and the **Crystal Throat** narrows from 26 to 14 wide, with pale web patches.
-  - **5 Prism Bedrock:** a red-veined ring around the throne fence, with crystal roots and garnet seams. The **Glass Root** and the stair down to the Hum Chamber are here.
-- **Layer blockers:** crystal bars that rise into the roof (2), a selenite wall that cracks and slides apart (3), a fallen crystal that bursts (4), and a red-veined door in a ring of lit crystals that sinks (5).
-- **Never fall past a layer:** every open edge has a glass curb and an invisible wall 20 studs tall, and every bridge has side walls. The King cannot be stood on.
+- **Shape:** a descending chain of natural caverns carved from noise-shaped terrain round the **Great Cavern** (about 220 by 150 studs and 145 high, centred on (−10, 690)). A 100-stud **Sleeping Dwarf King** (a blocky placeholder, `KingStatue`) sits on a throne carved into its north wall, facing south. The route visits the Great Cavern three times: across its upper rim at the start, along a shelf at his lap, and on its floor at his boots. No rings, no stairs, no straight walls; floors slope and undulate, ceilings vary and are hung with stalactites and crystal clusters.
+- **The King is scenery.** He collides with nothing; a rock rim 14 tall round his throne keeps everyone off him, so the model can be swapped by its pivot.
+- **Entrance, the Chime Gate:** Cave 2's exit tunnel turns pale and quartz-threaded and opens on a rim ledge (−130) with the King's face across the void. A crack splits the ledge from Echo Hall's mouth; seven tuned crystals stand across it with the "CRYSTAL CAVERNS" sign. Bought, the crystals ring a rising scale and lift away, and a faceted crystal bridge grows across the crack row by row.
+- **Layers** (about 22 studs apart; each layer's blocker sits on the passage out of it):
+  - **1 Echo Hall (−130, north-east):** a long, high gallery with selenite wands and the camp at its north end. The **Shard Bridge** (a ribbon of shards, some glowing) crosses a chasm to a rock spur over the Great Cavern at his shoulder. The **Prism Chamber**, a grotto in the east wall, holds the hanging prism, its beams and five singing crystals; played in order they open the vault behind it.
+  - **2 Chime Gallery (−152, west):** reached by the **Glass Narrows**, a twisting crack lined with mirror crystal. A steep gallery of crystal flowstone hung with chimes, with the gem cutter's workshop. **Violet Hollow** (fluorite and iolite) has a glinting seam that leads to the split-open geode heart.
+  - **3 Mirror Pool (−174):** a natural rock shelf halfway up the Great Cavern's south side, level with his lap: the still blue **Mirror Pool**, the **Quartz Forest** (the frozen duck) and the **Singing Ledge** with the view across the cavern.
+  - **4 Refraction Deep (−196, east):** a tall, narrow cavern of leaning crystal columns where light beams tint the room. The **Halo Cave** has a ring of glowing crystal round its mouth; the **Crystal Throat** slopes down as a narrowing funnel with pale web patches.
+  - **5 Prism Bedrock (−218):** the Great Cavern's floor among the throne's crystal roots and garnet seams. Two ramps round the throne drop to the **Hum Chamber** (−228, about 64 across) under the throne's rock.
+- **Exit:** a warm, red-lit tunnel leaves the Hum Chamber and winds down to Cave 4's tube (−256).
+- **Layer blockers:** a crystal lattice that rises into the roof (2), a selenite wall that cracks and slides apart (3), a fallen crystal that bursts (4), and a red-veined door in a ring of lit crystals that sinks (5).
+- **Never fall past a layer:** every drop of 16 studs or more (every drop to another layer) has an invisible wall 28 tall; smaller drops inside a layer stay open. No layer can be reached except through its blocker.
 - **Journal:**
   - Zones follow the list above.
   - Hidden area 1 is the Prism Chamber vault (singing crystals, a chest). It is the Echo Crystal place, `3.hidden.1`.
-  - Hidden area 2 is the geode heart behind Violet Hollow (a cracked wall, a chest); it is also layer 2's pocket.
+  - Hidden area 2 is the geode heart off Violet Hollow (a cracked wall, a chest); it is also layer 2's pocket.
   - There are five notes, and the duck is frozen in a crystal in the Quartz Forest.
   - "Cross the Shard Bridge clean" fails on a glowing tile.
-  - The crown-reflection egg is not built: its spot is `EasterEggSpot` at the basin's edge.
-- **Pockets:** one per layer, each behind a cracked wall off the ring.
-- Built by `tools/studio/build_cave3_cathedral.luau` (terrain, every walkable part, curbs and `Cave3.CaveMarks`) and `build_cave3_world.luau` (the King, Areas, the gates, the camp and props), then `build_exploration.luau` (`crystalContent`) and `place_nodes.luau` (both set to Cave 3 only). Per-layer rock counts are unchanged. `tools/studio/check_cave3_route.luau` is the self-check: the route, gates closed, curbs, the King and the layers.
+  - The crown-reflection egg is not built: its spot is `EasterEggSpot` at the Mirror Pool's edge.
+- **Pockets:** one per layer, each a short alcove behind a cracked wall.
+- Built by `tools/studio/build_cave3_caverns.luau` (terrain, decks, invisible walls, Areas, gates and `Cave3.CaveMarks`) and `build_cave3_world.luau` (the King, the gate set pieces, the camp, crystals, stalactites and lights), then `build_exploration.luau` (`crystalContent`) and `place_nodes.luau` (both set to Cave 3 only). Per-layer rock counts are unchanged. `tools/studio/check_cave3_route.luau` is the self-check: the route, gates closed, passage size and slope, holes, the King and the layers.
 
 ### Cave 4: Magma Veins, the molten delta
 

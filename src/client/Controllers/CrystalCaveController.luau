@@ -1,6 +1,6 @@
 --!strict
 -- Cave 3's crystal set pieces (docs/caves/cave03-crystal-caverns.md), on this device only.
--- Parts come from tools/studio/build_cave3_world.luau and build_cave3_cathedral.luau, found by
+-- Parts come from tools/studio/build_cave3_world.luau and build_cave3_caverns.luau, found by
 -- tag (and picked up as they stream in):
 --   * SingingCrystal (attributes Order 1-5, Pitch, a ProximityPrompt): each hums louder as you
 --     come near and rings its note when struck. Striking all five in order (the rainbow on the

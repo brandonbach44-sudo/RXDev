@@ -555,3 +555,109 @@ The check uses an agent of radius 2 and height 5, with jumping allowed.
   first option holds, and nobody can stand on him.
 - **Areas:** every spawn point is inside its own layer's Area or flight, and none is in another
   layer's flight.
+
+## As built (2026-12-10 rework)
+
+This replaces the 2026-12-09 build above (the ring cathedral); that section stays only as history.
+`tools/studio/build_cave3_cathedral.luau` is gone; read `build_cave3_caverns.luau` wherever the
+sections above name it.
+
+### How it is built
+
+- **`tools/studio/build_cave3_caverns.luau`** writes the terrain inside x −240 to 240, y −284 to
+  −56, z 516 to 876 from one analytic field (`WriteVoxels`, 4-stud voxels): solid rock, minus
+  **tubes** (wandering centre lines whose radius, floor and ceiling vary node by node, with noise on
+  the walls and floors that rise into the walls), minus **blobs** (noisy ellipsoids with a flat
+  floor: the Great Cavern is five of them, the Hum Chamber one), plus **solids** (the lap shelf, the
+  Singing Ledge, the Shard Bridge's spur, the throne's rock and the 14-tall rim round the throne).
+  A few exact boxes keep Cave 2's tunnel and ledge as they were, clear the room over the grown bridge
+  and join the exit tunnel to Cave 4's tube. It then adds the two invisible bridge decks, the exit
+  floor, the invisible edge walls, the Areas, the gate colliders and `Cave3.CaveMarks`. It deletes
+  only Cave 3's old structure, marks, dressing, King, gates, journal and Areas; Layer folders,
+  spawn points and pockets are kept and repositioned.
+- **Edge walls:** a floor cell inside an Area whose neighbour drops 16 studs or more (every drop to
+  another layer) gets an invisible wall 28 tall in the neighbour, merged along x (57 walls). A drop
+  onto a floor of the same layer within 28 gets none, and no wall stands on a bridge deck.
+- **`build_cave3_world.luau`** places everything on the real surface by raycast: the King (pivoted
+  at his mark, facing south), the Chime Gate set piece, the blockers, the camp, and the dressing. Every
+  crystal is one `crystalCluster` function; stalactites and stalagmites hang and stand on every
+  cavern. Then `build_exploration.luau` (`crystalContent`, everything placed from CaveMarks) and
+  `place_nodes.luau` (layers 1–2, 3 and 4–5 in separate runs), both with `ONLY = { [3] = true }`.
+  `place_nodes` now keeps Cave 3's markers out of other layers' Areas, as it does for Cave 4.
+
+### Where things are
+
+- **Great Cavern:** centre (−10, 690), floor −218, about 220 × 150 and 145 high. The King's mark is
+  (−10, −218, 712), facing −z; the throne's rock fills the north wall above the Hum Chamber.
+- **Route and heights** (floor heights; real floors sit about 2 above the field's nominal floor):
+  Cave 2's ledge (−14, 566, −130) → Chime Gate at x −1 → grown bridge over the crack (x −2 to 50) →
+  **Echo Hall** (x 60–150, z 566–805, −130; camp at (140, 792)) → blocker 2 at (108, 822) → **Glass
+  Narrows** (x 108 to −140 along z 812–834, −131 to −152) → **Chime Gallery** (x −150 to −200,
+  z 640–808, −150 to −164) → blocker 3 at (−145, 625) → **the shelf** (z 598–645, −174, the Mirror
+  Pool at (−14, 600)) → blocker 4 at (100, 600) → **Refraction Deep** (x 140–165, z 545–630, −196) →
+  **Crystal Throat** → blocker 5 at (104, 659) → **Great Cavern floor** (−218) → a ramp on each side
+  of the throne → **Hum Chamber** (−10, 790, −228, 64 × 63) → **exit tunnel** (warm, red-lit) down to
+  Cave 4's tube at (−14, 876, −256).
+- **Side places:** Prism Chamber (182, 722) and the vault (219, 722) behind the VaultDoor; Shard
+  Bridge from (136, 695) to the spur at (72, 695); Violet Hollow (−200, 612) and the geode heart
+  (−195, 558); the workshop (−205, 735); the Quartz Forest (−92, 620); the Singing Ledge
+  (54, 642); the Halo Cave (188, 625); pockets at (184, 766) L1, the geode heart L2, (−85, 572) L3,
+  (198, 548) L4 and (−128, 704) L5.
+- **Journal:** 15 zones (Zone marks), notes at the Prism Chamber's mouth, in the vault, in Violet
+  Hollow, at the Mirror Pool and in the Hum Chamber; the duck in its crystal at (−112, 616); the egg
+  spot `EasterEggSpot` at (−29, 606) on the Mirror Pool's edge; "Cross the Shard Bridge clean" from
+  ShardStart to ShardFinish. The vault's Hidden box keeps `Rocks = true` (the Echo Crystal's place,
+  `3.hidden.1`, with PrismPick).
+- **Offset:** none needed. Everything fits in Cave 3's old space; Caves 4–12 were not moved.
+- **Parts:** 3,798 in Cave 3, of which 1,189 are spawn markers, so **2,609 without them** (Cave 2:
+  2,092). Dressing 2,199 (Echo Hall 624, Chime Gallery 394, Great Cavern 406, Prism Bedrock 315,
+  shelf 214, Refraction Deep 162, entrance 39, lights 14, door ring 11), King 62, structure 60
+  (57 edge walls), marks 68, journal 49, camp 12; 86 lights. Spawn markers per layer:
+  194 / 287 / 137 / 109 / 400. Node counts come from config and did not change.
+
+### Self-check (`tools/studio/check_cave3_route.luau`)
+
+Agent radius 2, height 5, jumping on. Results of the last run:
+
+- **Main route, all blockers open:** 25 of the 26 legs found a path, from Cave 2's tunnel over the
+  grown bridge through all five layers, round the throne, into the Hum Chamber and down the exit
+  tunnel. The one miss, exit tunnel → Cave 4's tube, and the geode heart side trip are breaks in
+  Studio's navigation mesh, not in the cave: the tunnel there is 15–20 wide with 17+ headroom and no
+  parts, and the break sits on a straight line that moves when unrelated geometry changes. Both were
+  walked end to end by a real R15 character with `Humanoid:MoveTo` in a playtest (Hum Chamber → exit
+  → Cave 4's tube, and Violet Hollow → geode heart with its wall lifted).
+- **Side trips:** all found a path except the geode heart (above): Shard Bridge, Prism Chamber,
+  the vault with its door open, Echo Hall's north-west end, the workshop, the gallery's north end,
+  Violet Hollow, the Quartz Forest, the Singing Ledge, the Halo Cave, Refraction Deep's south end,
+  both sides of the Great Cavern floor, the Hum Chamber and its west ramp, and pockets 1, 3, 4 and 5.
+- **One blocker closed:** with only the Chime Gate or one layer blocker shut, no path reaches any
+  point on that layer or below (21 targets). With the vault door shut, no path into the vault.
+- **Passage size:** narrowest 11.6 (over the grown bridge); lowest headroom 17.8. Height is the
+  better of the waypoint and the passage's centre, because the path hugs inside corners under the
+  ceiling's curve.
+- **Slope:** measured over 8 studs along the path at the passage's centre. The steepest is 29.8° at
+  one spot in the Crystal Throat (116, 655), a 4-stud voxel step on a descent that averages 17°;
+  everywhere else is under 25°.
+- **Holes:** 4,477 walkable samples, none beside a drop to another layer without a wall.
+- **Layers:** no walkable sample outside its own layer's Area; no spawn point outside its own
+  layer's Area or inside another's; 3 in the vault.
+- **King:** none of his 62 parts collide, take queries or touch; no path from the cavern floor
+  reaches any floor point within 1.5 studs of him (the rim stands 2 out from his base).
+- **Pockets:** 12 spawn markers in pockets 1, 3, 4 and 5, 14 in the geode heart.
+
+### Playtest
+
+Bought layers report the right layer by `where` at Echo Hall (1), the Chime Gallery (2), the Mirror
+Pool (3), Refraction Deep (4), the Great Cavern floor and Hum Chamber (5), the vault (1) and the geode
+heart (2). On the client every owned blocker is in its open position and all 16 bridge rows have
+grown. No console errors came from the cave. Cave 2's ledge itself, west of the Chime Gate, is in
+no Area, so `where` reports no cave there (Cave 2's own Areas end at its tunnel).
+
+### Lessons
+
+- Studio's navigation mesh breaks along straight lines where a part's edge meets terrain or near
+  thin tall parts (a 1-stud invisible fence closed a 15-wide ramp beside it). Overlap decks into the
+  terrain, prefer terrain rims to thin invisible parts, and walk a real character where pathfinding
+  and raycasts disagree.
+- Long `execute_luau` calls make the Studio MCP plugin reconnect, which kills threads started with
+  `task.spawn`. Run each build step in its own call.

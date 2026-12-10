@@ -23,13 +23,13 @@
 -- ground is not inside the box is skipped), no pillars are added, and a layer keeps at most
 -- MAX_MARKERS markers (a random subsample). Cave 2 (the root maze) is sampled the same way:
 -- each layer is several halls at stepped floors, one Area box per hall or group of halls.
--- Cave 3 (the crystal cathedral) too: each layer is one height band over the dome; columns over
--- the void find a lower deck and are skipped. Curbs and their invisible walls (Railings) are
+-- Cave 3 (the crystal caverns) too: each layer is a few boxes round its caverns; columns over
+-- the Great Cavern's void find a lower floor and are skipped. Curbs and their invisible walls (Railings) are
 -- never rock. Parts named "LayerVolume" (attribute Layer) mark space that belongs to one layer
 -- only: no other layer's markers go in them. A "Hidden" box with Rocks = true (Cave 3's vault,
 -- where the Echo Crystal is mined) is not kept clear. Cave 4 (the molten delta) is sampled like
 -- Cave 3, one band per stage; parts named "NoRock" (over lava, the hopping pit, the stairs) keep
--- every marker out.
+-- every marker out. In Caves 3 and 4 no marker goes in another layer's Area.
 -- Returns a per-layer summary: wall markers / floor markers (and pillars added).
 --
 -- ONLY limits the run to some caves; set _G.PLACE_NODES_LAYERS = { 2, 3 } before running to do
@@ -49,7 +49,7 @@ local MIN_WALL_POCKET = 14 -- a pocket opens 10 rocks
 local MIN_POCKET_SPAWNS = 12 -- fewer than this and a pocket keeps the markers it was built with
 local FRONT_CLEAR = 2.6 -- studs in front of a wall node that must be open
 local MAX_MARKERS = 360
-local ONLY = { [4] = true } -- nil: every cave
+local ONLY = { [3] = true } -- nil: every cave
 local LAYERS = _G.PLACE_NODES_LAYERS or { 1, 2, 3, 4, 5 }
 local PILLAR = Vector3.new(6, 14, 6)
 
@@ -503,9 +503,9 @@ for c = 1, 12 do
 				table.insert(layerAvoid, { box = v, margin = 0 })
 			end
 		end
-		-- Cave 4 (stages one under another along z): no marker in another layer's Area, so none
-		-- sits on a cliff's corner where two stages meet.
-		if c == 4 then
+		-- Caves 3 and 4 (layers beside and under each other): no marker in another layer's Area,
+		-- so none sits on a ledge or corner where two layers meet.
+		if c == 3 or c == 4 then
 			for m = 1, 5 do
 				local other = if m == 1 then caveFolder else caveFolder:FindFirstChild(`Layer{m}`)
 				if m ~= l and other then
