@@ -7,6 +7,121 @@ ledge is Cave 3's first view). Where this file and `docs/gdd/08-caves.md` disagr
 `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config`; **do not change any of them.** Do not
 change the gem list either: a gem overhaul is being designed separately.
 
+## REWORK 2026-12-10: read this section first, it wins
+
+The first build (see "As built" at the end) is being replaced. It read as a **building**, not a
+cave: a round dome with five concentric ring galleries, flat floors, straight curbs, a symmetric
+plan. The owner wants it to feel like a real cave and to be **unique among the caves** (a true maze
+is for a later cave, so this one is not a maze). Where this section disagrees with "One-line idea",
+"Shape and size", "Layers" (geometry only), "Exit to Cave 4" or "As built", **this section wins.**
+Everything else below still stands: the fixed config and docs, the Chime Gate idea, the blocker
+themes, secrets, notes, gems and look, the King placeholder rules, registration, done-when.
+
+### The new idea: a chain of five vast natural caverns around one great cavern
+
+Cave 3 is a **descending chain of huge natural crystal caverns**, each a different shape, joined by
+short natural passages and ramps, with **one clear route down** and a few side alcoves for rocks and
+secrets. No rings, no domes, no stairs hugging a wall. The **King sits in the Great Cavern**, a vast,
+irregular, bean-shaped chamber about 220 x 160 studs and 140 high. The route does not circle him.
+It **visits the Great Cavern three times, from three different sides and heights**, and in between it
+goes off into other caverns. He is seen from the crown, from the lap and from the boots.
+
+How it differs from the others: Cave 1 is an open pit under the sky, Cave 2 is a low root maze along
+a stream, Cave 4 is a dark lava delta. Cave 3 is **scale and glow**: big, high, glittering caverns
+where you feel small, with one giant sleeper at the heart. Palette deep sapphire-violet.
+
+### Layout (a vertical zigzag, not a ring)
+
+Total descent about 100 studs, about 20 per layer, as before. Route order and what each layer is:
+
+1. **Echo Hall (layer 1), north-east, high.** The cave mouth and a long vaulted gallery (about 220
+   long, 40 wide, 50 high) with a forest of tall selenite wands; footsteps and swings chime back.
+   - The **Chime Gate** stands at the mouth, on the upper rim of the Great Cavern: a **rim ledge**
+     where Cave 2's exit tunnel opens, with the King's sleeping face across about 120 studs of void
+     (the reveal). A **crack in the rim, 40 to 60 studs wide**, separates the ledge from Echo Hall's
+     mouth. Buying grows the crystal bridge over the crack (see Entrance below).
+   - **Shard Bridge:** a glass bridge across a chasm part-way down the gallery to a platform on the
+     lip of the Great Cavern at his shoulder (the challenge, never required).
+   - **Prism Chamber:** a vaulted side grotto in the gallery wall. A giant **prism crystal** hangs
+     from its ceiling and splits the light from the King's crown into coloured beams on the floor;
+     the five singing crystals ring it. The vault (hidden area 1) opens behind it, Echo Crystal inside.
+2. **Chime Gallery (layer 2), west.** A steep, sloping, cascading cave of **crystal flowstone
+   terraces**, like a frozen waterfall of glass, hung with chimes of every size. The gem cutter's
+   workshop sits on a wide terrace.
+   - **Glass Narrows:** a tight twisting crack with mirrored crystal walls (still 10 wide, 14 high).
+   - **Violet Hollow:** a hall of banded fluorite and iolite. The hidden **geode heart** (hidden
+     area 2) is now a **split-open giant geode** you can walk into, off the hollow, found by a
+     glinting seam. (It is no longer inside his chest.)
+3. **Mirror Pool (layer 3), the Great Cavern's far wall, at lap height.** The route comes out of a
+   passage onto a wide natural **rock shelf** halfway up the Great Cavern, level with the King's lap.
+   - **Mirror Pool:** the **scrying basin** is a still, deep-blue pool on the shelf, reflecting
+     the King and the crystal ceiling. The crown crystal (egg marker) stands at its edge.
+   - **Quartz Forest:** tall quartz spires on the shelf's back half; the duck in a crystal is here.
+   - **Singing Ledge:** a high ledge on the shelf with a view across the whole cavern and good rocks.
+4. **Refraction Deep (layer 4), east.** The route leaves the Great Cavern into a **separate, tall,
+   narrow cavern of leaning crystal columns** where beams from the pickaxe's prism head cross in a
+   lattice; walking through them tints the room.
+   - **Halo Cave:** a cave with a ring of glowing crystal around its opening.
+   - **Crystal Throat:** a long narrowing funnel sloping down, pale web patches (a foreshadow only).
+5. **Prism Bedrock (layer 5), the Great Cavern's floor.** The funnel opens back into the Great
+   Cavern at the bottom, among the throne's crystal roots, the glass turning smoky and the floor
+   glowing red from a Garnet vein.
+   - **Glass Root:** the throne's roots running into the floor.
+   - **Hum Chamber:** the hollow under and around the throne, at least 60 studs across, open and
+     clear (the Crystal Spider Queen will use it later).
+   - The exit tunnel to Cave 4 leaves from here as before.
+
+Each layer's blocker sits on the passage that leads out of that layer into the next (same themes as
+the Layer blockers table, fitted to a cave passage; the stair blocker becomes a passage blocker).
+
+### How to make it feel like a cave (build rules)
+
+- **Carve the cave from terrain, not from parts.** Fill solid rock, then carve each cavern with
+  overlapping ellipsoids and blobs along a wandering centre line, with radii that vary a lot
+  (for example 14 to 45 studs) and noise on the walls. No perfect circles, rectangles, straight
+  walls or flat repeated floors. Floors slope and undulate (walkable slope, about 25 degrees at most),
+  ceilings vary in height, passages pinch and swell. Keep every carve on the 4-stud grid (see Cave 4
+  lessons), then place parts on the real surface by raycast.
+- **Ceilings matter.** Hang **stalactites** and crystal clusters from every cavern roof, add low
+  overhangs and rock shelves, and let the Great Cavern's roof glitter. A cave is enclosed.
+- **Natural edges, not curbs.** Drops and chasms end in **raised rock rims** (at least 12 studs, taller
+  than any jump) or crystal outcrops, with invisible walls behind them where a rim is not possible.
+  The no-layer-skipping rule is unchanged: nothing walkable reaches a lower layer except through its
+  blocker; a fall inside a layer lands in a rubble pit on the same layer with a ramp back up.
+- **One clear route.** A player can always see which way is down: lighter crystal, a wider passage or a
+  glow ahead. Side alcoves are short dead ends with a reward (rocks, a chest, a note), never a maze.
+- **Great Cavern lighting.** The King's chest glow and crown jewel are the main sources, large soft
+  breathing lights. Each other cavern has its own accent colour; nothing is pure black.
+- **Scale cues.** Put a few tiny things (the gem cutter's lantern, a dwarf pickaxe in a crystal) beside
+  huge things so the caverns read as vast.
+- **Footprint.** Rebuild inside the space Cave 3 already occupies. If the chain needs more room, move
+  Caves 4 to 12 back as one block with one offset, as before, and report it. Delete only Cave 3's old
+  terrain and structure parts inside its bounds. Do **not** delete Layer folders, spawn points, pockets
+  or Cave 4 and later; reposition spawn points, Areas and pockets to the new layout and rerun
+  `build_exploration.luau` and `place_nodes.luau` with `ONLY` set to Cave 3. Node counts stay exactly
+  as configured.
+
+### Prop look rules (this is why the old props looked like squares)
+
+- No plain cubes for natural things. Build every crystal from a **`CrystalCluster` function**: 5 to 9
+  tapered spires (wedges, cylinders or MeshParts from the ModelLibrary) at varied tilts and heights,
+  one function reused everywhere (wall rocks, singing crystals, wands, spires, geodes).
+- Stalactites and stalagmites are tapered cones or stacked wedges, random height and lean.
+- Vary scale, tilt and colour on every instance; cluster, don't grid. Glass and Neon for crystals.
+- These are still placeholders. Better meshes (Gemini image, then Hunyuan3D, then decimated) can replace
+  the props later without changing the cave, because every prop sits on a marker. The terrain carries
+  the cave look, so a good cave shape matters more than prop quality.
+
+### Self-check (replaces the ring and spiral checks in "Build order")
+
+PathfindingService (radius about 2, height 5, jumping on) from the entrance ledge over the grown
+bridge through all five layers with blockers open to the Hum Chamber and Cave 4's gate; with any
+blocker closed no path reaches a lower layer; every passage at least 10 wide and 14 high by raycast;
+no walkable route reaches the King's body; slopes on the main route at most 25 degrees; no holes or
+floating pieces; report part count and the offset if one was needed.
+
+---
+
 ## One-line idea
 
 A sealed crystal cathedral built around a colossal **Sleeping Dwarf King**, crystallised and seated

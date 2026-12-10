@@ -9,12 +9,17 @@ still come only from `docs/gdd/02-numbers-and-balance.md` and `src/shared/Config
 | --- | --- | --- |
 | 1 Sunlit Quarry | `cave01-sunlit-quarry.md` | Built (as-built notes and lessons) |
 | 2 Mossy Tunnels | `cave02-mossy-tunnels.md` | Built (as-built notes at the end) |
-| 3 Crystal Caverns | `cave03-crystal-caverns.md` | Built (as-built notes at the end) |
-| 4 Magma Veins | `cave04-magma-veins.md` | Built (as-built notes at the end) |
-| 5 Frostbite Depths | `cave05-frostbite-depths.md` | Designed, not built |
+| 3 Crystal Caverns | `cave03-crystal-caverns.md` | Built once; **being redesigned** (read its "REWORK" section first): felt like a building |
+| 4 Magma Veins | `cave04-magma-veins.md` | Built; will be reworked after Cave 3 (feels boxy) |
+| 5 Frostbite Depths | `cave05-frostbite-depths.md` | Designed, **needs redesign** before building (the plan was a rectangle) |
 | 6 to 12 | not written yet | Follow the same shape when their turn comes |
 
 ## Rules for every cave
+
+- **A cave must feel like a cave, not a building.** No perfect circles, rectangles, concentric rings or
+  straight walls. Carve irregular caverns from terrain with noise, slope the floors, vary the ceiling
+  height, hang stalactites. Natural rock rims instead of straight curbs. Cave 3's "REWORK" section is
+  the model for this. A maze is its own cave later, not a feature every cave shares.
 
 - **Each cave is its own place.** Its own shape, personality and layout; no two caves share a
   floor plan. Cave 1 is an open pit, Cave 2 is a root maze following a stream, Cave 3 is a
