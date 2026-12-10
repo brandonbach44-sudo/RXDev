@@ -101,6 +101,32 @@ the Layer blockers table, fitted to a cave passage; the stair blocker becomes a 
   `build_exploration.luau` and `place_nodes.luau` with `ONLY` set to Cave 3. Node counts stay exactly
   as configured.
 
+### Magical, but underground and natural (not a castle)
+
+The owner's test: it must feel like a **special, magical place that is naturally a cavern**, never a
+building or castle that happens to be underground. The magic comes from light, colour, glitter, sound
+and scale, not from architecture.
+
+- **No architecture.** No straight walls, columns in rows, arches, battlements, balconies with
+  railings, square rooms, tiled floors or doorways. Everything players walk on is rock or crystal that
+  looks grown or carved by water.
+- **The few made things look grown, not built.**
+  - Bridges: the Chime Gate bridge **grows out of crystal** with uneven, faceted edges; the Shard
+    Bridge is a **natural rock span or crystal ribbon** with glowing shards, not flat tiles with rails.
+  - The Chime Gate wall is a **natural cluster of tuned crystals** blocking the crack, not a gate frame.
+  - Edges use rock rims and crystal outcrops, not railings (see "Natural edges").
+- **The King is the one great made thing, and he belongs to the rock.** His throne is **carved from the
+  living cavern wall and crystal**, with rough rock still showing, roots of crystal running into the
+  floor, and the cavern growing around and over him. The cave is older than he is.
+- **Magic through light and life.** Breathing glow from the chest and crown, colour-shifting opal
+  walls, light beams from the prism, floating glints and slow dust motes (light particles, nothing
+  strobing), crystals that hum or chime. Pools that glow. The wonder should come from how a natural
+  cave looks when it is lit by gems.
+- **Rock first.** Most of what the player sees is stone with crystal growing out of it: walls, floors,
+  ceilings, flowstone, stalactites. Crystal is the jewellery on a cave, not the cave itself.
+- Small signs of the dwarves (the cutter's lantern and wheel, a pickaxe in a crystal) stay few and
+  half-swallowed by the cave.
+
 ### Prop look rules (this is why the old props looked like squares)
 
 - No plain cubes for natural things. Build every crystal from a **`CrystalCluster` function**: 5 to 9
